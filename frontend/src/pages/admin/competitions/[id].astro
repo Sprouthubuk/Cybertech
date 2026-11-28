@@ -1,0 +1,73 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import CompetitionForm from '../../../components/CompetitionForm.astro';
+import Flash from '../../../components/Flash.astro';
+import { adminApi, adminAction } from '../../../lib/admin';
+import { competitionPayload } from '../../../lib/competitionForm';
+import { money, num } from '../../../lib/format';
+const A = adminApi(Astro);
+const id = Astro.params.id;
+let errors: Record<string, string> = {};
+const r = await adminAction(Astro, async (f) => {
+  if (f.action === 'instant') {
+    await A(`/competitions/${id}/instant-wins`, { body: { prizes: [{ name: f.iw_name, type: f.iw_type, value_pence: Math.round(Number(f.iw_value || 0) * 100), count: Number(f.iw_count), image_url: f.iw_image || null }] } });
+    return 'Instant wins added and hidden in random ticket numbers.';
+  }
+  if (f.action === 'postal') {
+    const res = await A(`/competitions/${id}/postal-entry`, { body: { email: f.postal_email, skill_answer: Number(f.postal_answer) } });
+    return `Postal entry added: ${res.ticket.code}${res.ticket.is_valid ? '' : ' (incorrect answer, invalid)'}.`;
+  }
+  if (f.action === 'delete') {
+    await A(`/competitions/${id}`, { method: 'DELETE' });
+    return Astro.redirect('/admin/competitions');
+  }
+  await A(`/competitions/${id}`, { method: 'PUT', body: competitionPayload(f) });
+  return 'Drop saved';
+});
+if ('response' in r && r.response) return r.response;
+const { competition: c } = await A(`/competitions/${id}`);
+---
+<Admin title={c.title} active="comps">
+  <div slot="actions" class="row"><a href={`/competitions/${c.slug}`} target="_blank" class="btn bo">VIEW LIVE PAGE</a></div>
+  <Flash error={r.error} success={r.ok} />
+  <div class="kpis">
+    <div class="card"><span class="lbl">SOLD</span><b>{num(c.sold)}{c.max_tickets ? ` / ${num(c.max_tickets)}` : ''}</b></div>
+    <div class="card"><span class="lbl">GROSS (APPROX.)</span><b class="ac">{money(c.sold * c.price_pence)}</b></div>
+    <div class="card"><span class="lbl">INSTANT WINS</span><b>{c.instant_wins?.filter((w: any) => !w.won).length ?? 0} / {c.instant_wins?.length ?? 0}</b><span class="mut">still sealed</span></div>
+    <div class="card"><span class="lbl">DRAW</span><b>{c.draw?.drawn_at ? 'Drawn' : c.draw ? 'Seed committed' : 'Not prepared'}</b><a href="/admin/draws">Draw room →</a></div>
+  </div>
+  <form method="post" class="stack">
+    <CompetitionForm c={c} errors={errors} />
+    <button class="btn bp" style="align-self:flex-start">SAVE CHANGES</button>
+  </form>
+  <div class="g2">
+    <form method="post" class="card stack">
+      <input type="hidden" name="action" value="instant" />
+      <h2 style="font-size:17px">ADD INSTANT WINS</h2>
+      <p class="mut" style="margin:0;font-size:14px">Prizes are locked to random unsold ticket numbers. Credit prizes pay to the winner's wallet automatically.</p>
+      <div class="g2">
+        <input name="iw_name" class="inp" placeholder="Prize name, e.g. £10 site credit" required />
+        <select name="iw_type" class="inp"><option value="credit">Site credit</option><option value="physical">Physical prize</option></select>
+        <input name="iw_value" type="number" step="0.01" min="0" class="inp" placeholder="Credit value £ (credit only)" />
+        <input name="iw_count" type="number" min="1" max="5000" class="inp" placeholder="How many" required />
+      </div>
+      <input name="iw_image" class="inp" placeholder="Image URL (optional)" />
+      <button class="btn bo" style="align-self:flex-start">ADD TO PRIZE POOL</button>
+      {c.instant_wins?.length > 0 && <div class="scroll-x"><table class="t"><tbody>{c.instant_wins.map((w: any) => <tr><td>{w.prize_name}</td><td>{w.prize_type === 'credit' ? money(w.value_pence) : 'Physical'}</td><td>{w.won ? <span class="ok">Won by {w.winner} · <span class="code">{w.code}</span></span> : <span class="mut">Sealed</span>}</td></tr>)}</tbody></table></div>}
+    </form>
+    <div class="stack">
+      <form method="post" class="card stack">
+        <input type="hidden" name="action" value="postal" />
+        <h2 style="font-size:17px">ADD POSTAL ENTRY</h2>
+        <input name="postal_email" type="email" class="inp" placeholder="Player's account email" required />
+        <select name="postal_answer" class="inp" aria-label="Answer on the postcard">{(c.skill_options ?? []).map((o: string, i: number) => <option value={i}>{'ABCD'[i]}) {o}</option>)}</select>
+        <button class="btn bo" style="align-self:flex-start">ISSUE POSTAL TICKET</button>
+      </form>
+      <form method="post" class="card stack" onsubmit="return confirm('Delete this drop? Only possible when it has no entries.')">
+        <input type="hidden" name="action" value="delete" />
+        <h2 style="font-size:17px">DANGER ZONE</h2>
+        <button class="btn bd" style="align-self:flex-start">DELETE DROP</button>
+      </form>
+    </div>
+  </div>
+</Admin>

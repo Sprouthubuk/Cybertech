@@ -1,0 +1,42 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import Flash from '../../../components/Flash.astro';
+import { adminApi, adminAction } from '../../../lib/admin';
+import { money, num, date, dateTime } from '../../../lib/format';
+const A = adminApi(Astro);
+const id = Astro.params.id;
+const r = await adminAction(Astro, async (f) => {
+  if (f.action === 'wallet') { await A(`/players/${id}/wallet`, { body: { amount_pence: Math.round(Number(f.amount) * 100), reason: f.reason } }); return 'Wallet adjusted'; }
+  await A(`/players/${id}/suspend`, { body: { suspended: f.action === 'suspend' } }); return f.action === 'suspend' ? 'Player suspended' : 'Player reinstated';
+});
+const d = await A(`/players/${id}`);
+const p = d.player;
+---
+<Admin title={p.username ?? p.name} active="players">
+  <Flash error={r.error} success={r.ok} />
+  <div class="kpis">
+    <div class="card"><span class="lbl">TIER</span><b>{p.tier.tier_name}</b><span class="mut">{num(p.tier.points)} points</span></div>
+    <div class="card"><span class="lbl">WALLET</span><b class="ac">{money(p.wallet_pence)}</b></div>
+    <div class="card"><span class="lbl">SPENT THIS MONTH</span><b>{money(p.spent_this_month_pence)}</b><span class="mut">Limit: {p.monthly_limit_pence !== null ? money(p.monthly_limit_pence) : 'none'}</span></div>
+    <div class="card"><span class="lbl">STATUS</span><b class={p.suspended ? 'bad' : 'ok'}>{p.suspended ? 'Suspended' : 'Active'}</b><span class="mut">Joined {date(p.joined)}</span></div>
+  </div>
+  <div class="g2">
+    <section class="card stack" style="gap:6px">
+      <h2 style="font-size:17px">DETAILS</h2>
+      <div>{p.name} · <a href={`mailto:${p.email}`}>{p.email}</a></div>
+      <div class="mut">DOB {p.date_of_birth} · {p.phone ?? 'no phone'} · Discord {p.discord_handle ?? '—'}</div>
+      {p.self_excluded_until && <div class="gold">Self-excluded until {dateTime(p.self_excluded_until)}</div>}
+      {p.cooling_off_until && <div class="gold">Cooling off until {dateTime(p.cooling_off_until)}</div>}
+      <form method="post"><button class={`btn btn-sm ${p.suspended ? 'bo' : 'bd'}`} name="action" value={p.suspended ? 'reinstate' : 'suspend'}>{p.suspended ? 'REINSTATE' : 'SUSPEND ACCOUNT'}</button></form>
+    </section>
+    <form method="post" class="card stack">
+      <input type="hidden" name="action" value="wallet" />
+      <h2 style="font-size:17px">ADJUST WALLET</h2>
+      <div class="g2"><input name="amount" type="number" step="0.01" class="inp" placeholder="£ amount (negative to debit)" required /><input name="reason" class="inp" placeholder="Reason (shown to player)" required /></div>
+      <button class="btn bo" style="align-self:flex-start">APPLY</button>
+    </form>
+  </div>
+  <section class="card scroll-x"><h2 style="font-size:17px;margin-bottom:8px">ORDERS</h2><table class="t" style="min-width:700px"><tbody>{d.orders.map((o: any) => <tr><td class="code" style="font-size:13px">{o.reference}</td><td class="mut" style="font-size:13px">{o.items}</td><td>{money(o.subtotal_pence)}</td><td>{o.status}</td><td class="mut">{dateTime(o.created_at)}</td></tr>)}</tbody></table></section>
+  <section class="card scroll-x"><h2 style="font-size:17px;margin-bottom:8px">WALLET HISTORY</h2><table class="t"><tbody>{d.transactions.map((t: any) => <tr><td>{t.description}</td><td class={t.amount_pence > 0 ? 'ok' : ''}>{money(t.amount_pence)}</td><td>{money(t.balance_after_pence)}</td><td class="mut">{dateTime(t.created_at)}</td></tr>)}</tbody></table></section>
+  <section class="card"><h2 style="font-size:17px;margin-bottom:8px">PRIZE CLAIMS</h2>{d.claims.length ? d.claims.map((c: any) => <div class="between" style="padding:6px 0;border-bottom:1px solid var(--line-3)"><span>{c.prize_name} <span class="code" style="font-size:12px">{c.code}</span></span><span class="chip">{c.status}</span></div>) : <span class="mut">None</span>}</section>
+</Admin>

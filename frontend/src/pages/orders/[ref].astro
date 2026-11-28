@@ -1,0 +1,67 @@
+---
+import Site from '../../layouts/Site.astro';
+import { api } from '../../lib/api';
+import { money } from '../../lib/format';
+const { ref } = Astro.params;
+let order: any;
+try {
+  order = (await api(`/orders/${ref}`, { token: Astro.locals.token })).order;
+} catch {
+  return Astro.rewrite('/404');
+}
+const paid = order.status === 'paid';
+const keycards = order.tickets.filter((t: any) => ['safe', 'free'].includes(t.competition.type) && t.is_valid && !t.revealed);
+const invalid = order.items.filter((i: any) => !i.skill_correct);
+const groups = order.items.map((i: any) => ({ ...i, tickets: order.tickets.filter((t: any) => t.competition.slug === i.slug) }));
+---
+<Site title={paid ? 'Access granted' : 'Order status'}>
+  <div class="wrap" style="max-width:1100px">
+    <div class="card-g ch stack" style="align-items:center;text-align:center;padding:40px">
+      <img src="/images/logo-mark-glow.webp" alt="" width="64" height="69" />
+      {paid ? (
+        <>
+          <span class="lbl ok">PAYMENT CONFIRMED · ORDER {order.reference}</span>
+          <h1 style="font-size:clamp(32px,4vw,48px);letter-spacing:.08em">ACCESS GRANTED</h1>
+          <p class="sub" style="margin:0;max-width:620px">Your encrypted entry codes are below and saved to your account. {keycards.length > 0 && `You have ${keycards.length} Security Keycard${keycards.length > 1 ? 's' : ''} ready to scratch.`}</p>
+          <div class="row" style="justify-content:center">
+            {keycards.length > 0 && <a href={`/breach?code=${keycards[0].code}`} class="btn btn-lg bp glow">BREACH THE SAFE NOW</a>}
+            <a href="/account/entries" class="btn btn-lg bo">VIEW ALL MY CODES</a>
+          </div>
+        </>
+      ) : order.status === 'pending' ? (
+        <>
+          <span class="lbl gold">AWAITING PAYMENT CONFIRMATION</span>
+          <h1 style="font-size:36px">Hold tight…</h1>
+          <p class="sub">We're waiting for {Astro.locals.settings.gateway ?? 'Cashflows'} to confirm your payment. This page refreshes automatically.</p>
+          <meta http-equiv="refresh" content="5" />
+        </>
+      ) : (
+        <>
+          <span class="lbl bad">PAYMENT {order.status.toUpperCase()}</span>
+          <h1 style="font-size:36px">Breach failed</h1>
+          <p class="sub">No money has been taken. You can try again from your basket.</p>
+          <a href="/competitions" class="btn bp">BACK TO DROPS</a>
+        </>
+      )}
+    </div>
+
+    {invalid.length > 0 && <div class="alert alert-err chs" style="margin-top:20px">The skill answer for {invalid.map((i: any) => i.title).join(', ')} was incorrect, so those entries are not valid for the draw.</div>}
+
+    {paid && (
+      <div class="stack" style="margin-top:24px">
+        {groups.map((g: any) => (
+          <section class="card ch">
+            <div class="between" style="margin-bottom:12px"><h2 style="font-size:19px">{g.title}</h2><span class="lbl">{g.quantity} {g.quantity === 1 ? 'CODE' : 'CODES'} · {money(g.line_pence)}</span></div>
+            <div class="codes">{g.tickets.map((t: any) => <span class="code chs">{t.code}<small>#{String(t.number).padStart(4, '0')}</small></span>)}</div>
+          </section>
+        ))}
+        <div class="card ch between"><span class="sub">Paid {money(order.total_pence)} by card{order.wallet_pence ? ` + ${money(order.wallet_pence)} wallet credit` : ''}{order.discount_pence ? ` (${money(order.discount_pence)} discount)` : ''}.</span><a href="/competitions">Keep breaching →</a></div>
+      </div>
+    )}
+  </div>
+</Site>
+<style>
+  .codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  .codes .code{display:flex;justify-content:space-between;padding:10px 12px;background:var(--bg);border:1px solid var(--line-2)}
+  .codes small{color:var(--mut)}
+</style>

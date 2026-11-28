@@ -1,0 +1,237 @@
+---
+import Site from '../layouts/Site.astro';
+import Countdown from '../components/Countdown.astro';
+import BundlePicker from '../components/BundlePicker.astro';
+import { api } from '../lib/api';
+import { money, moneyShort, num, short } from '../lib/format';
+import type { Competition } from '../lib/types';
+
+const home = await api<{ vault: Competition | null; safe: Competition | null; free: Competition | null; rapid: Competition[]; recent_breaches: any[] }>('/home', { token: Astro.locals.token });
+const winners = await api<{ featured: any[]; winners: any[] }>('/winners');
+const s = Astro.locals.settings;
+const { vault, safe, free, rapid } = home;
+const latestMain = winners.winners.find((w) => w.source === 'main');
+const featuredPhoto = winners.featured[0];
+const tiers = (s.tiers ?? []) as { key: string; name: string; points: number; perks: string[] }[];
+const tierColor: Record<string, string> = { bronze: '#D99A6C', silver: '#C9D6D4', gold: '#F2C94C' };
+const nextDraw = [vault, safe, ...rapid].filter(Boolean).map((c) => c!.draw_at).filter(Boolean).sort()[0];
+const safePool = (safe?.instant_wins ?? []).reduce((acc: any[], w) => {
+  const hit = acc.find((a) => a.prize_name === w.prize_name);
+  if (hit) hit.count++; else acc.push({ ...w, count: 1 });
+  return acc;
+}, []);
+const rapidBundles = rapid[0]?.bundles ?? [];
+---
+<Site>
+  <div class="wrap" style="padding-bottom:0">
+    <div class="tagline"><span>UNLOCK <span class="ac">THE VAULT</span></span><span aria-hidden="true" class="sep"></span><span>UPGRADE YOUR GAME</span></div>
+
+    {vault && (
+      <section id="vault" class="hero ch">
+        <div class="hero-glow"></div>
+        <div class="hero-art">
+          <img class="cv-glow door" src="/images/vault-door-round.webp" alt={vault.title} />
+          <img class="mascot hide-sm" src="/images/mascot-standing.webp" alt="CyberTech Vaults mascot standing guard" />
+        </div>
+        <div class="stack" style="gap:20px;position:relative">
+          <div class="row">
+            <img src="/images/banner-vault.webp" alt="The Vault" style="height:58px;width:auto" />
+            <span class="lbl ok" style="display:inline-flex;align-items:center;gap:6px"><span class="dot pulse"></span>{vault.block === 'locked' ? 'UNLOCKING SOON' : 'BREACH ACTIVE'}</span>
+          </div>
+          <h1 class="h1">{vault.title.split(':')[0]}{vault.title.includes(':') && <>:<br /><span class="ac">{vault.title.split(':').slice(1).join(':').trim()}</span></>}</h1>
+          <p class="sub" style="margin:0;font-size:17px;max-width:520px">{vault.subtitle}</p>
+          <div class="stats">
+            <div class="chs"><span class="lbl">TICKET PRICE</span><b class="ac">{money(vault.price_pence)}</b></div>
+            <div class="chs"><span class="lbl">MAX TICKETS</span><b>{num(vault.max_tickets)}</b></div>
+            <div class="chs"><span class="lbl">CLOSING IN</span><b data-until={vault.closes_at} data-short>{short(vault.closes_at)}</b></div>
+          </div>
+          <div>
+            <div class="between lbl" style="margin-bottom:6px"><span>VAULT INTEGRITY</span><span style="color:var(--ink)">{vault.percent}% BREACHED</span></div>
+            <div class="bar"><i style={`width:${vault.percent}%`}></i></div>
+          </div>
+          <BundlePicker c={vault} cta="BREACH THE VAULT" />
+          <p class="mut" style="margin:0;font-size:14px">Wallet balance can be applied at checkout. Every entry is issued as an encrypted code, e.g. <span class="code">CTV-7F3A-91C2-D04E</span> · <a href={`/competitions/${vault.slug}`}>Full drop details →</a></p>
+        </div>
+      </section>
+    )}
+
+    {free && (
+      <section id="launch" class="launch ch">
+        <img src={free.image_url ?? ''} alt="ASUS ROG Xbox Ally handheld console" class="launch-img" />
+        <div class="stack" style="gap:10px">
+          <span class="lbl ok" style="font-size:14px;letter-spacing:.18em">LAUNCH SPECIAL · FREE ENTRY</span>
+          <h2 style="font-size:clamp(26px,3vw,38px);line-height:1.05;text-transform:uppercase">Win an ASUS ROG Xbox Ally <span class="ac">free</span></h2>
+          <p class="sub" style="margin:0">{free.subtitle}</p>
+        </div>
+        <div class="stack" style="gap:14px">
+          <div class="between lbl"><span>DRAW CLOSES IN</span><span style="color:var(--ink)">UNLIMITED ENTRIES</span></div>
+          <Countdown until={free.closes_at} tone="green" small />
+          <a href={`/competitions/${free.slug}`} class="btn btn-lg bg">CLAIM FREE TICKET · £0.00</a>
+          <span class="mut" style="font-size:13px;text-align:center">One free entry per account. 18+ only.</span>
+        </div>
+      </section>
+    )}
+
+    <div class="duo">
+      {safe && (
+        <section id="safe" class="safe ch">
+          <div class="between" style="align-items:flex-start">
+            <div>
+              <h2><img src="/images/banner-safe.webp" alt="The Safe: instant-win extractions" style="height:86px;width:auto;display:block" /></h2>
+              <div class="lbl ac" style="font-size:14px;letter-spacing:.16em;margin-top:6px">SCRATCH KEYCARD INSTANT WINS · WEEKLY DRAW</div>
+            </div>
+            <div style="text-align:right"><div class="d ac" style="font-size:26px">{money(safe.price_pence)}</div><div class="lbl" style="font-size:13px">PER ENTRY · {num(safe.max_tickets)} CAP</div></div>
+          </div>
+          <div class="row" style="gap:20px">
+            <img src={safe.image_url ?? ''} alt="ASUS ROG Xbox Ally X" style="width:220px;height:auto;filter:drop-shadow(0 14px 24px rgba(0,0,0,.7))" />
+            <div style="flex:1 1 180px"><div class="lbl">MAIN PRIZE</div><div class="d" style="font-size:22px;line-height:1.15">ASUS ROG Ally X</div><div class="sub" style="font-size:15px">Plus {safe.instant_wins_left} of {safe.instant_wins_total} instant wins still sealed</div></div>
+          </div>
+          <div>
+            <div class="lbl" style="margin-bottom:10px">INSTANT-WIN POOL</div>
+            <div class="pool">
+              {safePool.map((p) => (
+                <div class="chs">
+                  {p.image_url ? <img src={p.image_url} alt={p.prize_name} /> : <b class="d ac">{moneyShort(p.value_pence)}</b>}
+                  <span>{p.count > 1 ? `${p.count} × ` : ''}{p.prize_name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <a href={`/competitions/${safe.slug}`} class="btn btn-lg bp" style="margin-top:auto">BREACH THE SAFE</a>
+        </section>
+      )}
+
+      <section id="rapid" class="rapid ch">
+        <div class="between" style="align-items:flex-start">
+          <div>
+            <h2><img src="/images/banner-rapid.webp" alt="Rapid Extraction" style="height:54px;width:auto;max-width:100%;display:block" /></h2>
+            <div class="lbl ac" style="font-size:14px;letter-spacing:.16em;margin-top:6px">FAST TURNOVER DROPS</div>
+          </div>
+          <div style="text-align:right"><div class="d ac" style="font-size:26px">{money(rapid[0]?.price_pence ?? 149)}</div><div class="lbl" style="font-size:13px">PER ENTRY · EVERY DROP</div></div>
+        </div>
+        <div class="rb">
+          {rapidBundles.map((b) => (<div class="chs"><div>{b.qty} {b.qty === 1 ? 'ENTRY' : 'ENTRIES'}</div><strong>{money(b.price_pence)}</strong><small>{b.save_percent ? `SAVE ${b.save_percent}%` : ''}</small></div>))}
+        </div>
+        <div class="rgrid">
+          {rapid.slice(0, 4).map((r, i) => (
+            <a href={`/competitions/${r.slug}`} class="rcard chs">
+              <div class="between lbl" style="font-size:13px"><span>DROP 0{i + 1}</span><span>{num(r.max_tickets)} CAP</span></div>
+              <img src={r.image_url ?? ''} alt={r.title} loading="lazy" />
+              <div class="d" style="font-weight:600;font-size:16px;line-height:1.2;min-height:40px">{r.title}</div>
+              <div class="bar" style="height:6px"><i style={`width:${r.percent}%;background:var(--teal);box-shadow:none`}></i></div>
+              <div class="between lbl" style="font-size:14px"><span data-until={r.closes_at} data-short>{short(r.closes_at)}</span><span class="ac">OVERRIDE DROP →</span></div>
+            </a>
+          ))}
+        </div>
+      </section>
+    </div>
+
+    <section id="winners" style="margin-top:56px">
+      <div class="rule-h"><span></span><h2><img src="/images/banner-breaches.webp" alt="Recent vault breaches (winners)" style="height:62px;width:auto;display:block" /></h2><span></span></div>
+      <div class="grid-auto">
+        {latestMain && (
+          <div class="ch flagship">
+            {featuredPhoto?.photo_url ? <img src={featuredPhoto.photo_url} alt="Winner unboxing photo" class="photo" /> : <img src={latestMain.image_url ?? '/images/vault-door-round.webp'} alt="" class="photo" style="object-fit:contain;padding:12px" />}
+            <div class="stack" style="gap:8px;flex:1 1 200px">
+              <span class="lbl ac">LATEST FLAGSHIP WINNER</span>
+              <span class="d" style="font-size:22px">{latestMain.winner}</span>
+              <span class="sub" style="font-size:15px">{latestMain.competition} · winning code <span class="code">{latestMain.code}</span></span>
+              <a href="/results" class="btn btn-sm bt" style="align-self:flex-start">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M7 4l12 8-12 8z"></path></svg>VERIFY THE DRAW
+              </a>
+            </div>
+          </div>
+        )}
+        {home.recent_breaches.slice(0, 4).map((w) => (
+          <div class="ch wcard">
+            <span class="lbl">{w.competition}</span>
+            {w.image_url ? <img src={w.image_url} alt={w.prize_name} loading="lazy" /> : <b class="d ac" style="font-size:34px;height:96px;display:flex;align-items:center;justify-content:center">{w.prize_name.split(' ')[0]}</b>}
+            <span class="d" style="font-weight:600;font-size:16px">{w.prize_name}</span>
+            <span class="between" style="font-size:14px"><span>{w.winner}</span><span class="lbl ok" style="font-size:13px">BREACH CONFIRMED</span></span>
+            <span class="code" style="font-size:13px">{w.code}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <div id="community" class="duo" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+      <section class="ch stream">
+        <img src="/images/banner-countdown.webp" alt="Live stream breach countdown" style="height:64px;width:auto;align-self:center" />
+        {nextDraw && <div style="max-width:420px;margin:0 auto;width:100%"><Countdown until={nextDraw} /></div>}
+        <div class="row" style="justify-content:center">
+          <a href={s.socials?.discord ?? '#'} class="btn btn-sm bo">JOIN DISCORD</a>
+          <a href={s.socials?.tiktok ?? '#'} class="btn btn-sm bo">WATCH ON TIKTOK</a>
+          <a href="/community" class="btn btn-sm bo">STREAM SCHEDULE</a>
+        </div>
+      </section>
+      <section class="ch card stack">
+        <div><h2 style="font-size:26px;letter-spacing:.08em">VAULT CLEARANCE</h2><div class="sub" style="font-size:15px">Earn {s.points_per_pound ?? 100} points for every £1 spent and unlock perks on The Vault and The Safe.</div></div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+          {tiers.map((t) => (
+            <a href="/tiers" style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;color:inherit">
+              <img src={`/images/tier-${t.key}.webp`} alt={`${t.name} badge`} style="width:100%;max-width:120px;height:auto" />
+              <span class="d" style={`font-size:16px;letter-spacing:.08em;color:${tierColor[t.key] ?? '#fff'}`}>{t.name.toUpperCase()}</span>
+              <span class="mut" style="font-size:12px">{t.points ? `${num(t.points)} points` : 'On sign-up'}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+    </div>
+
+    <section style="margin-top:56px">
+      <h2 style="font-size:26px;letter-spacing:.12em;text-align:center;margin-bottom:20px">HOW A BREACH WORKS</h2>
+      <ol class="steps">
+        {[
+          ['01', 'Pick your drop', 'Choose The Vault, The Safe or a Rapid Extraction drop and select a bundle.'],
+          ['02', 'Answer & secure', 'Answer the skill question, then pay securely. Wallet credit can be applied.'],
+          ['03', 'Get your codes', 'Every entry is issued as a unique encrypted code, sealed to one ticket number.'],
+          ['04', 'Breach & win', 'Scratch your Security Keycard for Safe instant wins. Main draws run live on stream.'],
+        ].map(([n, t, d]) => (<li class="ch"><span class="d ac" style="font-size:34px;line-height:1">{n}</span><span class="d" style="font-size:19px">{t}</span><span class="sub" style="font-size:15px">{d}</span></li>))}
+      </ol>
+    </section>
+  </div>
+</Site>
+
+<style>
+  .tagline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 20px;margin-bottom:24px;font-family:var(--f-display);font-weight:600;font-size:22px;letter-spacing:.14em;color:var(--mut)}
+  .sep{width:1px;height:22px;background:var(--line)}
+  .hero{position:relative;background:linear-gradient(135deg,#0E1518 0%,#081012 60%,#06100F 100%);border:1px solid var(--line);padding:40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:40px;align-items:center;overflow:hidden}
+  .hero-glow{position:absolute;inset:0;background:radial-gradient(600px 400px at 25% 50%,rgba(0,244,200,.14),transparent 70%);pointer-events:none}
+  .hero-art{position:relative;display:flex;align-items:center;min-height:460px}
+  .door{width:82%;max-width:420px;height:auto;opacity:.92}
+  .mascot{position:absolute;right:0;bottom:-10px;height:92%;max-height:440px;width:auto;filter:drop-shadow(0 18px 28px rgba(0,0,0,.75)) drop-shadow(0 0 22px rgba(0,244,200,.18))}
+  .h1{font-size:clamp(34px,4.4vw,56px);line-height:1.02;letter-spacing:.02em;text-transform:uppercase}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .stats>div{background:var(--panel);border:1px solid var(--line-2);padding:12px 14px;display:flex;flex-direction:column}
+  .stats b{font-family:var(--f-display);font-size:26px;font-variant-numeric:tabular-nums}
+  .launch{margin-top:32px;position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(59,240,122,.12),rgba(30,143,255,.08)),#0A0F10;border:1px solid var(--line);padding:28px 36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;align-items:center}
+  .launch-img{width:100%;max-width:380px;height:auto;justify-self:center;filter:drop-shadow(0 18px 30px rgba(0,0,0,.6))}
+  .duo{margin-top:32px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:24px}
+  .safe{border:1px solid var(--line);padding:28px;display:flex;flex-direction:column;gap:20px;background-image:linear-gradient(90deg,rgba(5,7,8,.97) 0%,rgba(5,7,8,.86) 45%,rgba(5,7,8,.35) 100%),url(/images/safe-front.webp);background-size:100% 100%,auto 92%;background-repeat:no-repeat;background-position:center,right 18px center;background-color:#080B0D}
+  .pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+  .pool>div{background:rgba(10,13,15,.85);border:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+  .pool img{height:56px;width:100%;object-fit:contain}
+  .pool b{height:56px;display:flex;align-items:center;font-size:24px}
+  .pool span{font-size:12px;line-height:1.25;color:#C9D6D4}
+  .rapid{background:linear-gradient(180deg,#0E1417,#0A0D0F);border:1px solid var(--line);padding:28px;display:flex;flex-direction:column;gap:20px}
+  .rb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .rb>div{background:var(--bg);border:1px solid var(--line);padding:8px 4px;text-align:center;font-family:var(--f-label);font-weight:700}
+  .rb div div{font-size:12px;letter-spacing:.12em;color:var(--mut)}
+  .rb strong{display:block;font-family:var(--f-display);font-size:17px}
+  .rb small{display:block;font-size:11px;letter-spacing:.1em;color:var(--green);min-height:14px}
+  .rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .rcard{display:flex;flex-direction:column;gap:8px;background:#0F1518;border:1px solid var(--line);padding:14px;color:var(--ink);transition:filter .15s,transform .15s}
+  .rcard:hover{filter:brightness(1.12);transform:translateY(-1px);color:var(--ink)}
+  .rcard img{height:110px;width:100%;object-fit:contain}
+  .rule-h{display:flex;align-items:center;gap:20px;margin-bottom:24px}
+  .rule-h>span{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line))}
+  .rule-h>span:last-child{background:linear-gradient(90deg,var(--line),transparent)}
+  .flagship{grid-column:1/-1;min-width:0;background:linear-gradient(135deg,#0F1A1C,#0A0D0F);border:1px solid var(--teal);padding:22px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+  .photo{flex:0 0 auto;width:150px;height:150px;object-fit:cover;border:1px solid var(--line)}
+  .wcard{background:var(--panel);border:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:10px}
+  .wcard img{height:96px;width:100%;object-fit:contain}
+  .stream{background:linear-gradient(135deg,#0E1518,#0A0D0F);border:1px solid var(--line);padding:28px;display:flex;flex-direction:column;justify-content:center;gap:16px;text-align:center}
+  .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
+  .steps li{background:var(--panel);border:1px solid var(--line-2);padding:24px;display:flex;flex-direction:column;gap:8px}
+  @media (max-width:760px){.hero{padding:24px}.hero-art{min-height:260px}.rgrid,.rb{grid-template-columns:repeat(2,minmax(0,1fr))}.launch{padding:24px}}
+</style>

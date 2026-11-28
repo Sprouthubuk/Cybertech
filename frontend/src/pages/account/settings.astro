@@ -1,0 +1,58 @@
+---
+import Account from '../../layouts/Account.astro';
+import Flash from '../../components/Flash.astro';
+import { api, ApiError } from '../../lib/api';
+const { locals, request, redirect } = Astro;
+let error: string | null = null;
+let ok: string | null = Astro.url.searchParams.get('ok');
+if (request.method === 'POST') {
+  const f = Object.fromEntries((await request.formData()).entries()) as Record<string, string>;
+  try {
+    if (f.action === 'password') {
+      await api('/account/password', { method: 'PUT', token: locals.token, body: { current_password: f.current_password, password: f.password, password_confirmation: f.password_confirmation } });
+      return redirect('/account/settings?ok=Password+updated');
+    }
+    await api('/account/profile', { method: 'PUT', token: locals.token, body: { first_name: f.first_name, last_name: f.last_name, email: f.email, phone: f.phone || null, discord_handle: f.discord_handle || null, marketing_opt_in: f.marketing_opt_in === 'on', delivery_address: { line1: f.line1, line2: f.line2, city: f.city, postcode: f.postcode } } });
+    return redirect('/account/settings?ok=Profile+saved');
+  } catch (e) {
+    error = e instanceof ApiError ? e.first : 'Could not save changes.';
+  }
+}
+const u = locals.user!;
+const a = u.delivery_address ?? {};
+---
+<Account title="Settings" active="settings">
+  <div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">Settings</h1></div>
+  <Flash error={error} success={ok} />
+  <form method="post" class="card ch stack">
+    <h2 style="font-size:20px">PROFILE</h2>
+    <div class="g2">
+      <label class="fld"><span class="lbl">First name</span><input class="inp" name="first_name" value={u.first_name} required /></label>
+      <label class="fld"><span class="lbl">Last name</span><input class="inp" name="last_name" value={u.last_name} required /></label>
+      <label class="fld"><span class="lbl">Email</span><input class="inp" type="email" name="email" value={u.email} required /></label>
+      <label class="fld"><span class="lbl">Phone</span><input class="inp" name="phone" value={u.phone} /></label>
+      <label class="fld"><span class="lbl">Username</span><input class="inp" value={u.username} disabled /></label>
+      <label class="fld"><span class="lbl">Date of birth</span><input class="inp" value={u.date_of_birth} disabled /></label>
+      <label class="fld"><span class="lbl">Discord handle</span><input class="inp" name="discord_handle" value={u.discord_handle} /></label>
+    </div>
+    <h2 style="font-size:20px;margin-top:8px">DEFAULT DELIVERY ADDRESS</h2>
+    <div class="g2">
+      <input class="inp" name="line1" placeholder="Address line 1" value={a.line1} /><input class="inp" name="line2" placeholder="Address line 2" value={a.line2} />
+      <input class="inp" name="city" placeholder="Town / city" value={a.city} /><input class="inp" name="postcode" placeholder="Postcode" value={a.postcode} />
+    </div>
+    <label class="check"><input type="checkbox" name="marketing_opt_in" checked={u.marketing_opt_in} /><span>Send me drop alerts and offers by email.</span></label>
+    <button class="btn bp" style="align-self:flex-start">SAVE PROFILE</button>
+  </form>
+  <form method="post" class="card ch stack">
+    <input type="hidden" name="action" value="password" />
+    <h2 style="font-size:20px">PASSWORD</h2>
+    <div class="g2">
+      <label class="fld"><span class="lbl">Current password</span><input class="inp" type="password" name="current_password" autocomplete="current-password" required /></label>
+      <span></span>
+      <label class="fld"><span class="lbl">New password</span><input class="inp" type="password" name="password" autocomplete="new-password" minlength="8" required /></label>
+      <label class="fld"><span class="lbl">Confirm new password</span><input class="inp" type="password" name="password_confirmation" autocomplete="new-password" required /></label>
+    </div>
+    <button class="btn bo" style="align-self:flex-start">UPDATE PASSWORD</button>
+  </form>
+</Account>
+<style>.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:640px){.g2{grid-template-columns:1fr}}</style>

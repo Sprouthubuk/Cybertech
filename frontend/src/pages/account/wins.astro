@@ -1,0 +1,90 @@
+---
+import Account from '../../layouts/Account.astro';
+import Flash from '../../components/Flash.astro';
+import { api, ApiError } from '../../lib/api';
+import { money, date } from '../../lib/format';
+import type { Claim } from '../../lib/types';
+
+const { locals, request, redirect } = Astro;
+let error: string | null = null;
+let ok: string | null = Astro.url.searchParams.get('ok');
+const photoCredit = locals.settings.winner_photo_credit_pence ?? 150;
+
+if (request.method === 'POST') {
+  const f = await request.formData();
+  const id = f.get('claim_id');
+  try {
+    if (f.get('action') === 'photo') {
+      const fd = new FormData();
+      fd.append('photo', f.get('photo') as File);
+      await api(`/account/claims/${id}/photo`, { token: locals.token, form: fd });
+      return redirect('/account/wins?ok=' + encodeURIComponent('Photo sent! Credit lands in your wallet once the team approves it.'));
+    }
+    const fd = new FormData();
+    for (const k of ['line1', 'line2', 'city', 'postcode']) fd.append(`delivery_address[${k}]`, String(f.get(k) ?? ''));
+    const doc = f.get('id_document') as File | null;
+    if (doc && doc.size > 0) fd.append('id_document', doc);
+    await api(`/account/claims/${id}`, { token: locals.token, form: fd });
+    return redirect('/account/wins?ok=' + encodeURIComponent('Claim details saved. We\'ll verify and dispatch your prize.'));
+  } catch (e) {
+    error = e instanceof ApiError ? e.first : 'Upload failed. Please try again.';
+  }
+}
+const { claims } = await api<{ claims: Claim[] }>('/account/claims', { token: locals.token });
+const statusSteps = ['pending', 'approved', 'shipped', 'delivered'];
+const statusLabel: Record<string, string> = { pending: 'VERIFYING', approved: 'APPROVED', shipped: 'DISPATCHED', delivered: 'DELIVERED' };
+---
+<Account title="My wins & prize claims" active="wins">
+  <div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">My wins &amp; prize claims</h1><p class="sub" style="margin:4px 0 0">Confirm your delivery details and ID so we can release your prize. Credit wins go straight to your wallet.</p></div>
+  <Flash error={error} success={ok} />
+  {!claims.length && <div class="card ch"><p class="sub" style="margin:0">No physical prizes yet. Your next breach could be the one. <a href="/competitions">Enter a drop</a>.</p></div>}
+  {claims.map((c) => (
+    <section class="card ch stack">
+      <div class="between">
+        <div class="row"><img src={c.image_url ?? '/images/vault-door-round.webp'} alt="" style="width:80px;height:80px;object-fit:contain" /><div><span class="lbl" style="font-size:12px">{c.source === 'main' ? 'MAIN DRAW WIN' : 'INSTANT WIN'} · {date(c.created_at)}</span><div class="d" style="font-size:20px">{c.prize_name}</div><span class="code" style="font-size:13px">{c.code}</span></div></div>
+        <span class="chip" style={`color:${c.status === 'delivered' ? 'var(--green)' : c.status === 'pending' ? 'var(--gold)' : 'var(--teal)'}`}>{statusLabel[c.status]}</span>
+      </div>
+      <ol class="steps">{statusSteps.map((s, i) => <li class={statusSteps.indexOf(c.status) >= i ? 'on' : ''}>{statusLabel[s]}</li>)}</ol>
+      {c.tracking_ref && <div class="sub">Tracking: <span class="code">{c.tracking_ref}</span></div>}
+
+      {c.status === 'pending' && (
+        <form method="post" enctype="multipart/form-data" class="stack" style="gap:12px">
+          <input type="hidden" name="claim_id" value={c.id} />
+          <span class="lbl">DELIVERY DETAILS</span>
+          <div class="g2">
+            <input class="inp" name="line1" placeholder="Address line 1" required value={c.delivery_address?.line1 ?? ''} />
+            <input class="inp" name="line2" placeholder="Address line 2" value={c.delivery_address?.line2 ?? ''} />
+            <input class="inp" name="city" placeholder="Town / city" required value={c.delivery_address?.city ?? ''} />
+            <input class="inp" name="postcode" placeholder="Postcode" required value={c.delivery_address?.postcode ?? ''} />
+          </div>
+          <label class="fld"><span class="lbl">PHOTO ID (PASSPORT OR DRIVING LICENCE){c.has_id_document && ' · RECEIVED ✓'}</span><input type="file" name="id_document" accept="image/*,application/pdf" class="inp" /></label>
+          <button class="btn bp" style="align-self:flex-start">SAVE CLAIM DETAILS</button>
+        </form>
+      )}
+
+      <div class="photo chs">
+        <div class="stack" style="gap:6px;flex:1 1 300px">
+          <span class="lbl ac">SHARE YOUR WIN · EARN {money(photoCredit)}</span>
+          <span class="d" style="font-size:18px">Upload a winner or unboxing photo</span>
+          <span class="sub" style="font-size:14px">{c.photo_status === 'approved' ? `Approved, ${money(photoCredit)} credit added. Thanks for sharing!` : c.photo_status === 'pending' ? 'Photo received, awaiting review.' : c.photo_status === 'rejected' ? 'Your last photo wasn\'t approved. Try another one.' : `When the team approves it, ${money(photoCredit)} site credit lands in your wallet and it may feature in the Winners Archive.`}</span>
+        </div>
+        {c.photo_url && <img src={c.photo_url} alt="Your winner photo" style="width:120px;height:120px;object-fit:cover" />}
+        {['none', 'rejected'].includes(c.photo_status) && (
+          <form method="post" enctype="multipart/form-data" class="stack" style="gap:8px">
+            <input type="hidden" name="action" value="photo" /><input type="hidden" name="claim_id" value={c.id} />
+            <input type="file" name="photo" accept="image/*" required class="inp" />
+            <button class="btn btn-sm bp">UPLOAD PHOTO</button>
+          </form>
+        )}
+      </div>
+    </section>
+  ))}
+</Account>
+<style>
+  .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .steps li{padding:8px;text-align:center;border-top:3px solid var(--line);font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.12em;color:var(--dim)}
+  .steps li.on{border-color:var(--teal);color:var(--teal)}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .photo{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px;border:1px dashed #2A5A55;background:var(--bg)}
+  @media (max-width:640px){.g2{grid-template-columns:1fr}}
+</style>

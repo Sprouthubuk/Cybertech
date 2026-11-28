@@ -1,0 +1,52 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Flash from '../../components/Flash.astro';
+import { adminApi, adminAction } from '../../lib/admin';
+import { money, date } from '../../lib/format';
+const A = adminApi(Astro);
+const photos = Astro.url.searchParams.get('photos') === '1';
+const status = Astro.url.searchParams.get('status') ?? '';
+const credit = Astro.locals.settings.winner_photo_credit_pence ?? 150;
+const r = await adminAction(Astro, async (f) => {
+  if (f.action === 'photo') { await A(`/claims/${f.id}/photo`, { body: { decision: f.decision, featured: f.featured === 'on' } }); return f.decision === 'approve' ? `Photo approved and ${money(credit)} credited.` : 'Photo rejected.'; }
+  await A(`/claims/${f.id}`, { method: 'PUT', body: { status: f.status, tracking_ref: f.tracking_ref || null } }); return 'Claim updated';
+});
+const { claims } = await A('/claims?' + new URLSearchParams({ status, ...(photos ? { photos: '1' } : {}) }));
+const next: Record<string, [string, string]> = { pending: ['approved', 'APPROVE WINNER'], approved: ['shipped', 'MARK DISPATCHED'], shipped: ['delivered', 'MARK DELIVERED'] };
+---
+<Admin title="Winners & photos" active="winners">
+  <Flash error={r.error} success={r.ok} />
+  <nav class="row"><a href="/admin/winners" class={`btn btn-sm ${!photos && !status ? 'bt' : 'bo'}`}>ALL</a>{['pending', 'approved', 'shipped', 'delivered'].map((s) => <a href={`/admin/winners?status=${s}`} class={`btn btn-sm ${status === s ? 'bt' : 'bo'}`}>{s}</a>)}<a href="/admin/winners?photos=1" class={`btn btn-sm ${photos ? 'bt' : 'bo'}`}>PHOTOS TO REVIEW</a></nav>
+  <div class="list">
+    {claims.map((c: any) => (
+      <div class="card item">
+        <img src={c.image_url ?? '/images/vault-door-round.webp'} alt="" class="pi" />
+        <div class="stack" style="gap:4px;flex:1 1 260px">
+          <span class="lbl" style="font-size:12px">{c.source === 'main' ? 'MAIN DRAW' : 'INSTANT WIN'} · {date(c.created_at)}</span>
+          <b>{c.prize_name}</b>
+          <span>{c.winner} · <span class="mut">{c.player_email}</span></span>
+          <span class="code" style="font-size:13px">{c.code}</span>
+          <span class="mut" style="font-size:13px">{c.delivery_address ? Object.values(c.delivery_address).filter(Boolean).join(', ') : 'No delivery address yet'} · ID {c.has_id_document ? 'received ✓' : 'missing'}</span>
+        </div>
+        <form method="post" class="stack" style="gap:6px;min-width:220px">
+          <input type="hidden" name="id" value={c.id} />
+          <span class="chip" style="align-self:flex-start">{c.status}</span>
+          {next[c.status] && <>{c.status === 'approved' && <input name="tracking_ref" class="inp" placeholder="Tracking reference" />}<input type="hidden" name="status" value={next[c.status][0]} /><button class="btn btn-sm bp">{next[c.status][1]}</button></>}
+        </form>
+        <div class="stack" style="gap:6px;min-width:220px">
+          <span class="lbl" style="font-size:12px">WINNER PHOTO · {c.photo_status.toUpperCase()}</span>
+          {c.photo_url ? <a href={c.photo_url} target="_blank"><img src={c.photo_url} alt="Winner photo" style="width:120px;height:90px;object-fit:cover" /></a> : <span class="mut" style="font-size:13px">Not uploaded</span>}
+          {c.photo_status === 'pending' && (
+            <form method="post" class="stack" style="gap:6px">
+              <input type="hidden" name="id" value={c.id} /><input type="hidden" name="action" value="photo" />
+              <label class="check" style="font-size:13px"><input type="checkbox" name="featured" checked />Feature on winners page</label>
+              <div class="row"><button class="btn btn-sm bp" name="decision" value="approve">APPROVE &amp; CREDIT {money(credit)}</button><button class="btn btn-sm bd" name="decision" value="reject">REJECT</button></div>
+            </form>
+          )}
+        </div>
+      </div>
+    ))}
+    {!claims.length && <div class="card mut">Nothing here.</div>}
+  </div>
+</Admin>
+<style>.list{display:flex;flex-direction:column;gap:12px}.item{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}.pi{width:72px;height:72px;object-fit:contain}</style>

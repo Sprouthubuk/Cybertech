@@ -1,0 +1,61 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Flash from '../../components/Flash.astro';
+import { adminApi, adminAction } from '../../lib/admin';
+const A = adminApi(Astro);
+const r = await adminAction(Astro, async (f) => {
+  const cur = (await A('/settings')).settings;
+  const p = (v: string) => Math.round(Number(v) * 100);
+  const tiers = cur.tiers.map((t: any, i: number) => ({ ...t, points: Number(f[`tier_points_${i}`]), bonus_pence: p(f[`tier_bonus_${i}`]), perks: f[`tier_perks_${i}`].split('\n').map((x: string) => x.trim()).filter(Boolean) }));
+  await A('/settings', { method: 'PUT', body: { settings: {
+    company_name: f.company_name, company_number: f.company_number, registered_address: f.registered_address, postal_entry_address: f.postal_entry_address, support_email: f.support_email,
+    points_per_pound: Number(f.points_per_pound), min_basket_with_credit_pence: p(f.min_basket), winner_photo_credit_pence: p(f.photo_credit), basket_hold_minutes: Number(f.hold),
+    tiers, socials: { discord: f.discord, twitch: f.twitch, tiktok: f.tiktok, instagram: f.instagram },
+    stream_schedule: f.schedule.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [day, time, ...t] = l.split('|').map((x) => x.trim()); return { day, time, title: t.join(' | ') }; }),
+  } } });
+  return 'Settings saved. The public site picks them up within a minute.';
+});
+const s = (await A('/settings')).settings;
+const pounds = (p: number) => (p / 100).toFixed(2);
+---
+<Admin title="Site settings" active="settings">
+  <Flash error={r.error} success={r.ok} />
+  <form method="post" class="stack">
+    <section class="card stack">
+      <h2 style="font-size:17px">COMPANY &amp; SUPPORT</h2>
+      <div class="g2">
+        <label class="fld"><span class="lbl">Company</span><input class="inp" name="company_name" value={s.company_name} /></label>
+        <label class="fld"><span class="lbl">Company number</span><input class="inp" name="company_number" value={s.company_number} /></label>
+        <label class="fld"><span class="lbl">Registered address</span><input class="inp" name="registered_address" value={s.registered_address} /></label>
+        <label class="fld"><span class="lbl">Postal entry address</span><input class="inp" name="postal_entry_address" value={s.postal_entry_address} /></label>
+        <label class="fld"><span class="lbl">Support email</span><input class="inp" type="email" name="support_email" value={s.support_email} /></label>
+        <label class="fld"><span class="lbl">Payment gateway</span><input class="inp" value={`${s.gateway} · cards, Apple Pay, Google Pay`} disabled /></label>
+      </div>
+    </section>
+    <section class="card stack">
+      <h2 style="font-size:17px">WALLET &amp; CHECKOUT</h2>
+      <div class="g3">
+        <label class="fld"><span class="lbl">Minimum basket when using site credit (£)</span><input class="inp" type="number" step="0.01" name="min_basket" value={pounds(s.min_basket_with_credit_pence)} /></label>
+        <label class="fld"><span class="lbl">Winner photo credit (£)</span><input class="inp" type="number" step="0.01" name="photo_credit" value={pounds(s.winner_photo_credit_pence)} /></label>
+        <label class="fld"><span class="lbl">Basket hold (minutes)</span><input class="inp" type="number" name="hold" value={s.basket_hold_minutes} /></label>
+      </div>
+    </section>
+    <section class="card stack">
+      <h2 style="font-size:17px">VAULT CLEARANCE</h2>
+      <label class="fld" style="max-width:260px"><span class="lbl">Points per £1 spent</span><input class="inp" type="number" name="points_per_pound" value={s.points_per_pound} /></label>
+      <div class="g3">{s.tiers.map((t: any, i: number) => (
+        <div class="stack" style="gap:8px"><span class="lbl">{t.name.toUpperCase()}</span>
+          <label class="fld"><span class="mut" style="font-size:13px">Points to unlock</span><input class="inp" type="number" name={`tier_points_${i}`} value={t.points} /></label>
+          <label class="fld"><span class="mut" style="font-size:13px">Bonus credit on unlock (£)</span><input class="inp" type="number" step="0.01" name={`tier_bonus_${i}`} value={pounds(t.bonus_pence)} /></label>
+          <label class="fld"><span class="mut" style="font-size:13px">Perks (one per line)</span><textarea class="inp" name={`tier_perks_${i}`} rows="4">{t.perks.join('\n')}</textarea></label>
+        </div>
+      ))}</div>
+    </section>
+    <section class="card stack">
+      <h2 style="font-size:17px">COMMUNITY</h2>
+      <div class="g2">{['discord', 'twitch', 'tiktok', 'instagram'].map((k) => <label class="fld"><span class="lbl">{k}</span><input class="inp" name={k} value={s.socials?.[k]} /></label>)}</div>
+      <label class="fld"><span class="lbl">Stream schedule (one per line: Day | Time | Title)</span><textarea class="inp" name="schedule" rows="3">{(s.stream_schedule ?? []).map((x: any) => `${x.day} | ${x.time} | ${x.title}`).join('\n')}</textarea></label>
+    </section>
+    <button class="btn bp" style="align-self:flex-start">SAVE SETTINGS</button>
+  </form>
+</Admin>

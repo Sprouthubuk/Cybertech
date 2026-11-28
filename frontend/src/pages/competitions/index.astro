@@ -1,0 +1,43 @@
+---
+import Site from '../../layouts/Site.astro';
+import PageHead from '../../components/PageHead.astro';
+import CompetitionCard from '../../components/CompetitionCard.astro';
+import { api } from '../../lib/api';
+import type { Competition } from '../../lib/types';
+const type = Astro.url.searchParams.get('type') ?? '';
+const sort = Astro.url.searchParams.get('sort') ?? 'ending';
+const qs = new URLSearchParams({ ...(type ? { type } : {}), sort });
+const { competitions } = await api<{ competitions: Competition[] }>('/competitions?' + qs, { token: Astro.locals.token });
+const filters = [['', 'All drops'], ['vault', 'The Vault'], ['safe', 'The Safe'], ['rapid', 'Rapid Extraction'], ['free', 'Free entry']];
+const heads: Record<string, [string, string]> = {
+  '': ['ALL DROPS', 'Every live competition in one grid. Filter by drop type, sort by ending soon or price.'],
+  vault: ['THE VAULT', 'Flagship gaming PC drops, drawn live on stream.'],
+  safe: ['THE SAFE', 'Scratch Security Keycards for instant wins, plus a weekly main draw.'],
+  rapid: ['RAPID EXTRACTION', 'Fast-turnover drops on top gaming gear.'],
+  free: ['LAUNCH SPECIAL', 'Free entry, no cap. One ticket per account.'],
+};
+---
+<Site title={heads[type]?.[0] ?? 'All drops'}>
+  <div class="wrap">
+    <PageHead kicker="COMPETITIONS" title={heads[type]?.[0] ?? 'ALL DROPS'} sub={heads[type]?.[1]} />
+    <div class="between" style="margin-bottom:20px">
+      <nav class="row" aria-label="Filter drops">
+        {filters.map(([k, l]) => <a href={`/competitions?${new URLSearchParams({ ...(k ? { type: k } : {}), sort })}`} class={`btn btn-sm ${k === type ? 'bt' : 'bo'}`} aria-current={k === type ? 'page' : undefined}>{l}</a>)}
+      </nav>
+      <form method="get" class="row">
+        {type && <input type="hidden" name="type" value={type} />}
+        <label class="lbl" for="sort">SORT</label>
+        <select id="sort" name="sort" class="inp" style="width:auto;min-height:40px" onchange="this.form.submit()">
+          <option value="ending" selected={sort === 'ending'}>Ending soon</option>
+          <option value="price" selected={sort === 'price'}>Price: low to high</option>
+          <option value="newest" selected={sort === 'newest'}>Newest</option>
+        </select>
+      </form>
+    </div>
+    {competitions.length ? (
+      <div class="grid-auto" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))">{competitions.map((c) => <CompetitionCard c={c} />)}</div>
+    ) : (
+      <div class="card ch" style="text-align:center;padding:48px"><p class="sub">No live drops here right now. New drops land every week.</p></div>
+    )}
+  </div>
+</Site>

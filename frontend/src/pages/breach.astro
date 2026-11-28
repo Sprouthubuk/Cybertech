@@ -1,0 +1,230 @@
+---
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+import { api } from '../lib/api';
+import { money } from '../lib/format';
+import type { TicketView } from '../lib/types';
+
+const { locals, url } = Astro;
+const all = (await api<{ tickets: TicketView[] }>('/account/tickets', { token: locals.token })).tickets
+  .filter((t) => ['safe', 'free'].includes(t.competition.type) && t.is_valid);
+const unrevealed = all.filter((t) => !t.revealed);
+const want = url.searchParams.get('code');
+const ticket = all.find((t) => t.code === want) ?? unrevealed[0] ?? null;
+const index = ticket ? unrevealed.findIndex((t) => t.code === ticket.code) : -1;
+const user = locals.user!;
+---
+<Base title="Breach The Safe">
+  <div class="gbg page">
+    <header class="bh">
+      <div class="row" style="gap:16px"><Logo size="sm" /><span class="d hide-sm" style="font-size:18px;letter-spacing:.08em">THE SAFE · <span class="ac">SCRATCH KEYCARD INSTANT WIN</span></span></div>
+      <a href="/account/wallet" class="wallet chs"><span class="lbl" style="font-size:12px">USER WALLET</span><b class="d ac" data-wallet>{money(user.wallet_pence)}</b></a>
+    </header>
+
+    {!ticket ? (
+      <div class="wrap" style="max-width:760px;text-align:center">
+        <div class="card-g ch stack" style="align-items:center;padding:48px">
+          <img src="/images/safe-front.webp" alt="" style="width:260px" />
+          <h1 style="font-size:28px">NO KEYCARDS TO SCRATCH</h1>
+          <p class="sub" style="margin:0">Every Security Keycard you own has been decrypted. Enter The Safe to get more.</p>
+          <div class="row" style="justify-content:center"><a href="/competitions?type=safe" class="btn bp">ENTER THE SAFE</a><a href="/account/entries" class="btn bo">MY CODES</a></div>
+        </div>
+      </div>
+    ) : (
+      <div class="stage" data-stage data-code={ticket.code} data-revealed={ticket.revealed ? '1' : '0'} data-result={ticket.instant_win ? JSON.stringify(ticket.instant_win) : ''}>
+        <!-- KEYCARD -->
+        <section class="stack" style="gap:16px">
+          <div class="keycard">
+            <div class="between"><img src="/images/logo-mark-white.webp" alt="" width="34" height="36" /><span class="lbl" style="font-size:11px;color:#9FB2B0;max-width:220px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{ticket.competition.type === 'free' ? 'LAUNCH SPECIAL' : 'THE SAFE'}</span></div>
+            <div><div class="d" style="font-size:18px;letter-spacing:.12em">CYBERTECH VAULTS</div><div class="lbl ac" style="font-size:12px">SECURITY KEYCARD</div></div>
+            <div class="chip-gold" aria-hidden="true"></div>
+            <div class="scratch" data-scratch>
+              <span class="code" style="font-size:22px">{ticket.code}</span>
+              <canvas data-foil aria-hidden="true"></canvas>
+              <span class="foil-label" data-foil-label>SCRATCH TO DECRYPT</span>
+            </div>
+            <div class="between lbl" style="font-size:11px"><span>ACCESS LEVEL: {ticket.competition.type === 'free' ? 'LAUNCH' : 'SAFE'}</span><span>CARD {index >= 0 ? index + 1 : '–'} / {unrevealed.length || 1}</span></div>
+          </div>
+          <button class="btn btn-lg bp glow" data-scratch-btn>SCRATCH KEYCARD</button>
+          <p class="mut" style="margin:0;font-size:14px;text-align:center">Drag across the foil or press the button. Ticket #{String(ticket.number).padStart(4, '0')}.</p>
+        </section>
+
+        <!-- SAFE -->
+        <section class="safe-col">
+          <div class="burst" data-burst></div>
+          <img src="/images/safe-front.webp" alt="The Safe" class="safe door-idle" data-safe />
+          <div class="result chs" data-result-panel hidden>
+            <span class="lbl" data-result-kicker>BREACH RESULT</span>
+            <img data-result-img alt="" hidden />
+            <b class="d" data-result-title style="font-size:30px"></b>
+            <span class="sub" data-result-sub></span>
+          </div>
+        </section>
+
+        <!-- LOG -->
+        <section class="card ch stack log-col" style="gap:12px">
+          <span class="lbl">BREACH LOG</span>
+          <ol class="log" data-log>
+            <li class="ok">Keycard issued &amp; verified</li>
+            <li>Awaiting scratch…</li>
+          </ol>
+          <div class="stack" style="gap:8px;margin-top:auto" data-after hidden>
+            {unrevealed.length > 1 || (unrevealed.length === 1 && unrevealed[0].code !== ticket.code)
+              ? <a class="btn bp" data-next href="/breach">SCRATCH NEXT KEYCARD</a>
+              : <a class="btn bp" href="/competitions?type=safe">GET MORE KEYCARDS</a>}
+            <a class="btn bo" href="/account/wins">MY WINS</a>
+          </div>
+        </section>
+      </div>
+    )}
+  </div>
+</Base>
+
+<script>
+  const stage = document.querySelector<HTMLElement>('[data-stage]');
+  if (stage) {
+    const code = stage.dataset.code!;
+    const canvas = stage.querySelector<HTMLCanvasElement>('[data-foil]')!;
+    const label = stage.querySelector<HTMLElement>('[data-foil-label]')!;
+    const btn = stage.querySelector<HTMLButtonElement>('[data-scratch-btn]')!;
+    const safe = stage.querySelector<HTMLImageElement>('[data-safe]')!;
+    const burst = stage.querySelector<HTMLElement>('[data-burst]')!;
+    const log = stage.querySelector<HTMLOListElement>('[data-log]')!;
+    const panel = stage.querySelector<HTMLElement>('[data-result-panel]')!;
+    const after = stage.querySelector<HTMLElement>('[data-after]')!;
+    const ctx = canvas.getContext('2d')!;
+    let done = false;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const addLog = (text: string, cls = '') => { const li = document.createElement('li'); li.textContent = text; li.className = cls; log.appendChild(li); };
+
+    // Draw striped foil.
+    const size = () => {
+      const r = canvas.parentElement!.getBoundingClientRect();
+      canvas.width = r.width; canvas.height = r.height;
+      const g = ctx.createLinearGradient(0, 0, r.width, r.height);
+      for (let i = 0; i <= 20; i++) g.addColorStop(i / 20, i % 2 ? '#B9C6CB' : '#8C9AA0');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, r.width, r.height);
+    };
+    size();
+
+    const scratchAt = (x: number, y: number) => {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.fill();
+      label.style.opacity = '0';
+    };
+    const cleared = () => {
+      const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let clear = 0;
+      for (let i = 3; i < d.length; i += 32) if (d[i] === 0) clear++;
+      return clear / (d.length / 32);
+    };
+    let down = false;
+    canvas.addEventListener('pointerdown', (e) => { down = true; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointerup', () => { down = false; if (!done && cleared() > 0.45) reveal(); });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!down || done) return;
+      const r = canvas.getBoundingClientRect();
+      scratchAt(e.clientX - r.left, e.clientY - r.top);
+    });
+    btn.addEventListener('click', () => reveal());
+
+    async function reveal() {
+      if (done) return;
+      done = true;
+      btn.disabled = true;
+      btn.textContent = 'DECRYPTING KEYCARD…';
+      canvas.style.transition = 'opacity .9s, clip-path .9s';
+      canvas.style.clipPath = 'inset(0 0 0 100%)';
+      canvas.style.opacity = '0';
+      label.style.opacity = '0';
+
+      log.lastElementChild?.remove();
+      addLog('Keycard scratched & verified', 'ok');
+      safe.className = 'safe door-decrypt';
+      addLog('Decrypting keycard code…');
+
+      let data: any = null;
+      if (stage!.dataset.revealed === '1') data = { ticket: { instant_win: stage!.dataset.result ? JSON.parse(stage!.dataset.result) : null } };
+      else {
+        try {
+          const res = await fetch(`/api/tickets/${encodeURIComponent(code)}/reveal`, { method: 'POST' });
+          data = await res.json();
+          if (!res.ok) throw new Error(data.message);
+        } catch (e) {
+          addLog('Connection lost. Refresh to try again.', 'bad');
+          return;
+        }
+      }
+      await sleep(1400);
+      addLog('Bypassing safe bolts…');
+      safe.className = 'safe door-unlock';
+      await sleep(1300);
+
+      const win = data.ticket.instant_win;
+      const title = panel.querySelector<HTMLElement>('[data-result-title]')!;
+      const sub = panel.querySelector<HTMLElement>('[data-result-sub]')!;
+      const kicker = panel.querySelector<HTMLElement>('[data-result-kicker]')!;
+      const img = panel.querySelector<HTMLImageElement>('[data-result-img]')!;
+      if (win) {
+        safe.className = 'safe door-open';
+        burst.classList.add('go');
+        addLog('BREACH SUCCESSFUL', 'ok');
+        kicker.textContent = 'SAFE BREACHED · INSTANT WIN';
+        kicker.className = 'lbl ok';
+        title.textContent = win.prize_name;
+        sub.textContent = win.prize_type === 'credit' ? 'Credit has been added to your wallet.' : 'Claim your prize from My Wins.';
+        if (win.image_url) { img.src = win.image_url; img.hidden = false; }
+      } else {
+        safe.className = 'safe door-locked';
+        addLog('Safe held. No instant win on this keycard.');
+        kicker.textContent = 'SAFE HELD';
+        title.textContent = 'No instant win this time';
+        sub.textContent = 'This code is still in the main draw.';
+      }
+      panel.hidden = false;
+      panel.classList.add('reveal');
+      after.hidden = false;
+      btn.textContent = 'KEYCARD DECRYPTED';
+      const next = after.querySelector<HTMLAnchorElement>('[data-next]');
+      if (next && data.next) next.href = `/breach?code=${data.next}`;
+    }
+
+    if (stage.dataset.revealed === '1') reveal();
+  }
+</script>
+
+<style>
+  .page{min-height:100vh}
+  .bh{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 32px;border-bottom:1px solid var(--line-2);background:rgba(5,7,8,.94)}
+  .wallet{display:flex;flex-direction:column;align-items:flex-end;padding:6px 14px;background:var(--panel-2);border:1px solid var(--line);line-height:1.2}
+  .wallet b{font-size:20px}
+  .stage{max-width:1360px;margin:0 auto;padding:32px;display:grid;grid-template-columns:340px minmax(0,1fr) 300px;gap:28px;align-items:center}
+  .keycard{position:relative;aspect-ratio:1.586/1;width:100%;padding:18px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(135deg,#13262A,#0A1214 55%,#061012);border:1px solid #2A5A55;border-radius:14px;box-shadow:0 20px 40px rgba(0,0,0,.6),0 0 30px rgba(0,244,200,.15)}
+  .chip-gold{position:absolute;right:20px;top:76px;width:44px;height:34px;border-radius:6px;background:linear-gradient(135deg,#F2C94C,#B8902A);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+  .scratch{position:relative;height:54px;display:flex;align-items:center;justify-content:center;background:var(--bg);border:1px solid var(--line);overflow:hidden;touch-action:none}
+  .scratch canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+  .foil-label{position:absolute;pointer-events:none;font-family:var(--f-label);font-weight:700;font-size:15px;letter-spacing:.18em;color:#1A2226;transition:opacity .3s}
+  .safe-col{position:relative;display:flex;align-items:center;justify-content:center;min-height:540px}
+  .safe{width:100%;max-width:520px;height:auto;position:relative;z-index:1}
+  .door-idle{animation:breathe 3.2s ease-in-out infinite}
+  @keyframes breathe{0%,100%{filter:drop-shadow(0 0 18px rgba(0,244,200,.25))}50%{filter:drop-shadow(0 0 42px rgba(0,244,200,.55))}}
+  .door-decrypt{animation:jitter .12s linear infinite;filter:drop-shadow(0 0 36px rgba(30,143,255,.6))}
+  @keyframes jitter{25%{transform:translate(1px,-1px)}50%{transform:translate(-1px,1px)}75%{transform:translate(1px,1px)}}
+  .door-unlock{animation:spin 1.3s cubic-bezier(.6,0,.2,1) forwards;filter:drop-shadow(0 0 60px rgba(0,244,200,.9))}
+  @keyframes spin{40%{transform:scale(1.04)}70%{transform:scale(.98)}100%{transform:scale(1.06)}}
+  .door-open{animation:open .9s cubic-bezier(.5,0,.2,1) forwards}
+  @keyframes open{from{transform:scale(1.06);opacity:1;filter:drop-shadow(0 0 60px rgba(0,244,200,.9)) brightness(1.2)}to{transform:scale(1.35);opacity:0;filter:drop-shadow(0 0 120px #00F4C8) brightness(2)}}
+  .door-locked{animation:shake .5s ease-in-out 2;filter:drop-shadow(0 0 40px rgba(255,90,90,.6))}
+  @keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  .burst{position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(0,244,200,.8),transparent 65%);opacity:0;pointer-events:none}
+  .burst.go{animation:burst 1.2s ease-out both}
+  @keyframes burst{from{opacity:.9;transform:scale(.3)}to{opacity:0;transform:scale(2.2)}}
+  .result{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:24px 28px;background:rgba(5,7,8,.94);border:1px solid var(--teal);max-width:420px}
+  .result img{max-height:140px;object-fit:contain}
+  .result.reveal{animation:rev .7s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes rev{from{opacity:0;transform:scale(.85) translateY(20px)}to{opacity:1;transform:none}}
+  .log-col{align-self:stretch;min-height:420px}
+  .log{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:8px;font-family:var(--f-label);font-weight:600;font-size:14px;letter-spacing:.04em;color:var(--sub)}
+  .log .ok{color:var(--green)}.log .bad{color:var(--red)}
+  @media (max-width:1100px){.stage{grid-template-columns:1fr;padding:20px}.safe-col{min-height:360px}.log-col{min-height:0}}
+</style>

@@ -1,0 +1,37 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Flash from '../../components/Flash.astro';
+import { adminApi, adminAction } from '../../lib/admin';
+import { money, date } from '../../lib/format';
+const A = adminApi(Astro);
+const r = await adminAction(Astro, async (f) => {
+  if (f.action === 'toggle') { await A(`/discount-codes/${f.id}`, { method: 'PUT', body: { active: f.active === '1' } }); return 'Updated'; }
+  await A('/discount-codes', { body: { code: f.code, type: f.type, value: f.type === 'percent' ? Number(f.value) : Math.round(Number(f.value) * 100), max_uses: f.max_uses ? Number(f.max_uses) : null, min_basket_pence: f.min_basket ? Math.round(Number(f.min_basket) * 100) : 0, expires_at: f.expires_at || null, active: true } });
+  return 'Code created';
+});
+const { codes } = await A('/discount-codes');
+const { competitions } = await A('/competitions?status=live');
+const bundleTypes = ['vault', 'safe', 'rapid'].map((t) => competitions.find((c: any) => c.type === t)).filter(Boolean);
+---
+<Admin title="Promotions" active="promos">
+  <Flash error={r.error} success={r.ok} />
+  <section class="card">
+    <h2 style="font-size:17px;margin-bottom:10px">BUNDLE PRICING (PER DROP)</h2>
+    <div class="g3">{bundleTypes.map((c: any) => <div class="stack" style="gap:6px"><span class="lbl">{c.type.toUpperCase()} · {money(c.price_pence)} EACH</span>{c.bundles.map((b: any) => <div class="between"><span>{b.qty} for {money(b.price_pence)}</span><span class="ok">{b.save_percent ? `−${b.save_percent}%` : ''}</span></div>)}<a href={`/admin/competitions/${c.id}`} style="font-size:13px">Edit on drop →</a></div>)}</div>
+  </section>
+  <form method="post" class="card stack">
+    <h2 style="font-size:17px">NEW DISCOUNT CODE</h2>
+    <div class="g3">
+      <input name="code" class="inp" placeholder="CODE" required style="text-transform:uppercase" />
+      <select name="type" class="inp"><option value="percent">% off</option><option value="fixed">£ off</option></select>
+      <input name="value" type="number" step="0.01" min="0" class="inp" placeholder="Value (% or £)" required />
+      <input name="max_uses" type="number" min="1" class="inp" placeholder="Max uses (blank = unlimited)" />
+      <input name="min_basket" type="number" step="0.01" min="0" class="inp" placeholder="Min basket £" />
+      <input name="expires_at" type="date" class="inp" aria-label="Expires" />
+    </div>
+    <button class="btn bp" style="align-self:flex-start">CREATE CODE</button>
+  </form>
+  <div class="card scroll-x"><table class="t" style="min-width:700px"><thead><tr><th>CODE</th><th>VALUE</th><th>USED</th><th>MIN BASKET</th><th>EXPIRES</th><th>STATUS</th><th></th></tr></thead><tbody>
+    {codes.map((c: any) => <tr><td class="code">{c.code}</td><td>{c.type === 'percent' ? `${c.value}%` : money(c.value)}</td><td>{c.used}{c.max_uses ? ` / ${c.max_uses}` : ''}</td><td>{money(c.min_basket_pence)}</td><td class="mut">{c.expires_at ? date(c.expires_at) : 'Never'}</td><td>{c.active ? <span class="ok">Active</span> : <span class="mut">Off</span>}</td><td><form method="post"><input type="hidden" name="action" value="toggle" /><input type="hidden" name="id" value={c.id} /><input type="hidden" name="active" value={c.active ? '0' : '1'} /><button class="btn btn-sm bo">{c.active ? 'DISABLE' : 'ENABLE'}</button></form></td></tr>)}
+  </tbody></table></div>
+</Admin>

@@ -1,0 +1,16 @@
+---
+import Base from './Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import Ticker from '../components/Ticker.astro';
+interface Props { title?: string; description?: string; ticker?: boolean; wide?: boolean }
+const { title, description, ticker = true } = Astro.props;
+---
+<Base title={title} description={description}>
+  <div class="gbg" style="min-height:100vh">
+    {ticker && <Ticker />}
+    <SiteHeader />
+    <main id="main"><slot /></main>
+    <SiteFooter />
+  </div>
+</Base>

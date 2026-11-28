@@ -1,0 +1,76 @@
+---
+import { typeLabel } from '../lib/format';
+interface Props { c?: any; errors?: Record<string, string> }
+const { c = {}, errors = {} } = Astro.props;
+const local = (iso: string | null | undefined) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
+const bundles = (c.bundles ?? []).filter((b: any) => b.qty !== 1);
+while (bundles.length < 3) bundles.push({ qty: '', price_pence: '' });
+const opts = [...(c.skill_options ?? []), '', '', '', ''].slice(0, 4);
+const pounds = (p: number | null | undefined) => (p === null || p === undefined || p === '' ? '' : (Number(p) / 100).toFixed(2));
+const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
+const E = (k: string) => errors[k] && `<span class="err">${errors[k]}</span>`;
+---
+<div class="stack">
+  <section class="card stack">
+    <h2 style="font-size:17px">DROP DETAILS</h2>
+    <div class="g3">
+      <label class="fld"><span class="lbl">Type</span><select name="type" class="inp">{['vault', 'safe', 'rapid', 'free'].map((t) => <option value={t} selected={c.type === t}>{typeLabel[t]}</option>)}</select></label>
+      <label class="fld"><span class="lbl">Status</span><select name="status" class="inp">{['draft', 'live', 'closed', 'drawn'].map((t) => <option value={t} selected={(c.status ?? 'draft') === t}>{t}</option>)}</select></label>
+      <label class="fld"><span class="lbl">Slug (URL)</span><input name="slug" class="inp" value={c.slug} placeholder="auto from title" /></label>
+    </div>
+    <label class="fld"><span class="lbl">Title</span><input name="title" class="inp" value={c.title} required /><Fragment set:html={E('title')} /></label>
+    <label class="fld"><span class="lbl">Subtitle</span><input name="subtitle" class="inp" value={c.subtitle} /></label>
+    <label class="fld"><span class="lbl">Description</span><textarea name="description" class="inp" rows="4">{c.description}</textarea></label>
+    <div class="g2">
+      <label class="fld"><span class="lbl">Main image URL</span><input name="image_url" class="inp" value={c.image_url} placeholder="/images/prize.webp" /></label>
+      <label class="fld"><span class="lbl">Gallery image URLs (one per line)</span><textarea name="gallery" class="inp" rows="2" style="min-height:42px">{(c.gallery ?? []).join('\n')}</textarea></label>
+    </div>
+    <label class="fld"><span class="lbl">Specs (one per line, "LABEL: value")</span><textarea name="specs" class="inp" rows="4" placeholder="GRAPHICS: [GPU to be confirmed]">{specs}</textarea></label>
+  </section>
+
+  <section class="card stack">
+    <h2 style="font-size:17px">PRICING &amp; BUNDLES</h2>
+    <div class="g3">
+      <label class="fld"><span class="lbl">Price per entry (£)</span><input name="price" type="number" step="0.01" min="0" class="inp" value={pounds(c.price_pence ?? 0)} required /></label>
+      <label class="fld"><span class="lbl">Max tickets (blank = uncapped)</span><input name="max_tickets" type="number" min="1" class="inp" value={c.max_tickets} /><Fragment set:html={E('max_tickets')} /></label>
+      <label class="fld"><span class="lbl">Max per player</span><input name="max_per_user" type="number" min="1" class="inp" value={c.max_per_user} /></label>
+    </div>
+    <span class="lbl">BUNDLES (QTY 1 ALWAYS USES THE BASE PRICE)</span>
+    <div class="g3">{bundles.slice(0, 3).map((b: any, i: number) => (
+      <div class="row" style="flex-wrap:nowrap"><input name={`bundle_qty_${i}`} type="number" min="2" class="inp" placeholder="Qty" value={b.qty} aria-label={`Bundle ${i + 1} quantity`} /><input name={`bundle_price_${i}`} type="number" step="0.01" min="0" class="inp" placeholder="£ total" value={pounds(b.price_pence)} aria-label={`Bundle ${i + 1} price`} /></div>
+    ))}</div>
+    <div class="g3">
+      <label class="fld"><span class="lbl">Cash alternative (£)</span><input name="cash_alternative" type="number" step="0.01" min="0" class="inp" value={pounds(c.cash_alternative_pence)} /></label>
+      <label class="fld"><span class="lbl">Instant-win number range (uncapped drops)</span><input name="instant_win_range" type="number" min="1" class="inp" value={c.instant_win_range} /></label>
+      <label class="fld"><span class="lbl">Sort order</span><input name="sort" type="number" class="inp" value={c.sort ?? 0} /></label>
+    </div>
+  </section>
+
+  <section class="card stack">
+    <h2 style="font-size:17px">SCHEDULE &amp; CLEARANCE ACCESS</h2>
+    <div class="g3">
+      <label class="fld"><span class="lbl">Public open time (Bronze)</span><input name="opens_at" type="datetime-local" class="inp" value={local(c.opens_at)} /></label>
+      <label class="fld"><span class="lbl">Closes</span><input name="closes_at" type="datetime-local" class="inp" value={local(c.closes_at)} /></label>
+      <label class="fld"><span class="lbl">Live draw</span><input name="draw_at" type="datetime-local" class="inp" value={local(c.draw_at)} /></label>
+    </div>
+    <div class="g3">
+      <label class="fld"><span class="lbl">Silver &amp; Gold early access</span><select name="early_access_hours" class="inp">{[0, 12, 24, 48].map((h) => <option value={h} selected={(c.early_access_hours ?? 0) === h}>{h ? `${h} hours before public` : 'Off'}</option>)}</select></label>
+      <label class="fld"><span class="lbl">Draw method</span><input name="draw_method" class="inp" value={c.draw_method ?? 'Live stream'} /></label>
+      <label class="fld"><span class="lbl">Stream URL</span><input name="stream_url" class="inp" value={c.stream_url} /></label>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" name="gold_only" checked={c.gold_only} /><span>Gold-only drop</span></label>
+      <label class="check"><input type="checkbox" name="featured" checked={c.featured} /><span>Feature on homepage</span></label>
+    </div>
+    <span class="mut" style="font-size:13px">Bronze members see a locked card with an unlock countdown until the public open time.</span>
+  </section>
+
+  <section class="card stack">
+    <h2 style="font-size:17px">SKILL QUESTION (GAMBLING ACT 2005 S.14(3))</h2>
+    <label class="fld"><span class="lbl">Question</span><input name="skill_question" class="inp" value={c.skill_question} required /><Fragment set:html={E('skill_question')} /></label>
+    <div class="g2">{opts.map((o: string, i: number) => (
+      <label class="row" style="flex-wrap:nowrap"><input type="radio" name="skill_answer" value={i} checked={c.skill_answer === i || (c.skill_answer === undefined && i === 0)} aria-label={`Option ${'ABCD'[i]} is correct`} style="width:20px;height:20px;accent-color:var(--teal)" /><input name={`option_${i}`} class="inp" value={o} placeholder={`Option ${'ABCD'[i]}${i > 1 ? ' (optional)' : ''}`} required={i < 2} /></label>
+    ))}</div>
+    <span class="mut" style="font-size:13px">Select the radio button next to the correct answer.</span>
+  </section>
+</div>

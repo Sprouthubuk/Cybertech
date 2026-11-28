@@ -1,0 +1,8 @@
+---
+import Auth from '../../components/AuthPage.astro';
+import { handleAuth } from '../../lib/auth';
+if (Astro.locals.user?.is_admin) return Astro.redirect('/admin');
+const r = await handleAuth(Astro, 'login');
+if (r.response) return r.response;
+---
+<Auth mode="login" errors={r.errors} values={r.values} />

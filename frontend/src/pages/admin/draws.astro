@@ -1,0 +1,31 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Flash from '../../components/Flash.astro';
+import { adminApi, adminAction } from '../../lib/admin';
+import { num, dateTime, typeLabel } from '../../lib/format';
+const A = adminApi(Astro);
+const r = await adminAction(Astro, async (f) => {
+  if (f.action === 'prepare') { await A(`/competitions/${f.id}/draw/prepare`, { method: 'POST' }); return 'Seed committed. Publish the fingerprint before going live.'; }
+  const res = await A(`/competitions/${f.id}/draw/run`, { method: 'POST' });
+  return `Winner: ${res.draw.winner} · ticket #${res.draw.winning_number} · ${res.draw.winning_code}`;
+});
+const { draws } = await A('/draws');
+---
+<Admin title="Draw room" active="draws">
+  <Flash error={r.error} success={r.ok} />
+  <div class="card mut" style="font-size:14px">1) <b>Commit seed</b> before the stream: a secret seed is generated and only its SHA-256 fingerprint is shown publicly. 2) On stream, press <b>Run draw</b>: the seed is revealed and the winner is picked from valid entries only. Anyone can re-check it on the results page.</div>
+  <div class="card scroll-x"><table class="t" style="min-width:1000px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>ENTRIES (VALID)</th><th>FINGERPRINT</th><th>RESULT</th><th></th></tr></thead><tbody>
+    {draws.map((d: any) => (
+      <tr>
+        <td>{d.title}</td><td class="lbl" style="font-size:12px">{typeLabel[d.type]}</td><td class="mut">{dateTime(d.draw_at)}</td>
+        <td>{num(d.entries)} ({num(d.valid_entries)})</td>
+        <td class="code" style="font-size:12px">{d.draw?.seed_hash ? d.draw.seed_hash.slice(0, 20) + '…' : '—'}</td>
+        <td>{d.draw?.drawn_at ? <span class="ok">{d.draw.winner} · <span class="code">{d.draw.winning_code}</span></span> : <span class="mut">Pending</span>}</td>
+        <td>
+          {!d.draw && <form method="post"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="prepare">COMMIT SEED</button></form>}
+          {d.draw && !d.draw.drawn_at && <form method="post" onsubmit="return confirm('Run the live draw now? This cannot be undone.')"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bp" name="action" value="run" disabled={!d.valid_entries}>RUN DRAW</button></form>}
+        </td>
+      </tr>
+    ))}
+  </tbody></table></div>
+</Admin>

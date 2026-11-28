@@ -1,0 +1,35 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { adminApi } from '../../lib/admin';
+import { money, num, dateTime, short, typeLabel } from '../../lib/format';
+const d = await adminApi(Astro)('/dashboard');
+const s = d.stats;
+---
+<Admin title="Dashboard" active="home">
+  <a slot="actions" href="/admin/competitions/new" class="btn bp">+ NEW DROP</a>
+  <div class="kpis">
+    <div class="card"><span class="lbl">REVENUE TODAY</span><b class="ac">{money(s.revenue_today_pence)}</b><span class="mut">{s.orders_today} orders</span></div>
+    <div class="card"><span class="lbl">REVENUE THIS MONTH</span><b>{money(s.revenue_month_pence)}</b></div>
+    <div class="card"><span class="lbl">TICKETS TODAY</span><b>{num(s.tickets_today)}</b></div>
+    <div class="card"><span class="lbl">PLAYERS</span><b>{num(s.players)}</b><span class="mut">+{s.new_players_today} today</span></div>
+    <div class="card"><span class="lbl">CLAIMS TO VERIFY</span><b class="gold">{s.claims_pending}</b><a href="/admin/winners">Review →</a></div>
+    <div class="card"><span class="lbl">PHOTOS TO APPROVE</span><b class="gold">{s.photos_pending}</b><a href="/admin/winners?photos=1">Review →</a></div>
+    <div class="card"><span class="lbl">WALLET LIABILITY</span><b>{money(s.wallet_liability_pence)}</b><a href="/admin/wallet">Ledger →</a></div>
+  </div>
+  <section class="card">
+    <div class="between" style="margin-bottom:10px"><h2 style="font-size:17px">LIVE DROPS</h2><a href="/admin/competitions">All drops →</a></div>
+    <div class="scroll-x"><table class="t" style="min-width:760px"><thead><tr><th>DROP</th><th>TYPE</th><th>SOLD</th><th>PROGRESS</th><th>ENDS</th><th></th></tr></thead><tbody>
+      {d.live.map((c: any) => <tr><td>{c.title}{c.block === 'locked' && <span class="chip gold" style="margin-left:6px">EARLY ACCESS</span>}</td><td class="lbl" style="font-size:12px">{typeLabel[c.type]}</td><td>{num(c.sold)}{c.max_tickets ? ` / ${num(c.max_tickets)}` : ''}</td><td style="width:160px"><div class="bar" style="height:6px"><i style={`width:${c.percent ?? 100}%`}></i></div></td><td data-until={c.closes_at} data-short>{short(c.closes_at)}</td><td><a href={`/admin/competitions/${c.id}`}>Edit</a></td></tr>)}
+    </tbody></table></div>
+  </section>
+  <div class="g2">
+    <section class="card">
+      <h2 style="font-size:17px;margin-bottom:10px">RECENT ORDERS</h2>
+      <table class="t"><tbody>{d.recent_orders.map((o: any) => <tr><td class="code" style="font-size:13px">{o.reference}</td><td>{o.player}</td><td class="mut" style="font-size:13px">{o.items}</td><td style="text-align:right">{money(o.subtotal_pence)}</td><td><span class={`chip ${o.status === 'paid' ? 'ok' : o.status === 'pending' ? 'gold' : 'bad'}`}>{o.status}</span></td></tr>)}</tbody></table>
+    </section>
+    <section class="card">
+      <h2 style="font-size:17px;margin-bottom:10px">UPCOMING DRAWS</h2>
+      <table class="t"><tbody>{d.upcoming_draws.map((c: any) => <tr><td>{c.title}</td><td class="mut">{dateTime(c.draw_at)}</td><td><a href="/admin/draws">Draw room →</a></td></tr>)}</tbody></table>
+    </section>
+  </div>
+</Admin>

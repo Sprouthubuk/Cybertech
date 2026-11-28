@@ -1,0 +1,39 @@
+---
+import Site from '../layouts/Site.astro';
+import PageHead from '../components/PageHead.astro';
+import Flash from '../components/Flash.astro';
+import { api, ApiError } from '../lib/api';
+const s = Astro.locals.settings;
+const u = Astro.locals.user;
+let error: string | null = null, sent = false, v: Record<string, string> = { topic: Astro.url.searchParams.get('topic') ?? '' };
+if (Astro.request.method === 'POST') {
+  v = Object.fromEntries((await Astro.request.formData()).entries()) as Record<string, string>;
+  try { await api('/contact', { body: v }); sent = true; } catch (e) { error = e instanceof ApiError ? e.first : 'Could not send your message.'; }
+}
+const topics = ['Orders & payments', 'Prize claims', 'Account', 'Draws & results', 'Responsible play', 'Something else'];
+---
+<Site title="Contact the Vault team">
+  <div class="wrap">
+    <PageHead kicker="SUPPORT" title="Contact the Vault team" sub="We reply within one working day." />
+    <div class="duo">
+      <form method="post" class="card ch stack">
+        <Flash error={error} success={sent ? 'Message sent. We\'ll be in touch shortly.' : null} />
+        <div class="g2">
+          <label class="fld"><span class="lbl">Name</span><input class="inp" name="name" required value={v.name ?? u?.name} /></label>
+          <label class="fld"><span class="lbl">Email</span><input class="inp" type="email" name="email" required value={v.email ?? u?.email} /></label>
+          <label class="fld"><span class="lbl">Topic</span><select class="inp" name="topic">{topics.map((t) => <option selected={v.topic === t}>{t}</option>)}</select></label>
+          <label class="fld"><span class="lbl">Order reference (optional)</span><input class="inp" name="order_reference" value={v.order_reference} /></label>
+        </div>
+        <label class="fld"><span class="lbl">Message</span><textarea class="inp" name="message" required>{v.message}</textarea></label>
+        <button class="btn bp" style="align-self:flex-start">SEND MESSAGE</button>
+      </form>
+      <div class="stack">
+        <div class="card ch"><span class="lbl">EMAIL</span><div><a href={`mailto:${s.support_email}`}>{s.support_email}</a></div></div>
+        <div class="card ch"><span class="lbl">POSTAL ENTRIES &amp; REGISTERED OFFICE</span><div class="sub">{s.company_name}<br />{s.registered_address}</div><div class="mut" style="font-size:13px;margin-top:6px">Company no. {s.company_number}</div></div>
+        <div class="card ch"><span class="lbl">DISCORD</span><div class="sub">Fastest for quick questions. <a href={s.socials?.discord ?? '#'}>Join the server</a></div></div>
+        <div class="card ch"><span class="lbl">HELP</span><div class="sub"><a href="/how-it-works">Read the FAQs</a></div></div>
+      </div>
+    </div>
+  </div>
+</Site>
+<style>.duo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:900px){.duo,.g2{grid-template-columns:1fr}}</style>

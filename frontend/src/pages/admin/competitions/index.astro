@@ -1,0 +1,29 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { adminApi } from '../../../lib/admin';
+import { money, num, dateTime, typeLabel } from '../../../lib/format';
+const status = Astro.url.searchParams.get('status') ?? '';
+const type = Astro.url.searchParams.get('type') ?? '';
+const { competitions } = await adminApi(Astro)('/competitions?' + new URLSearchParams({ status, type }));
+---
+<Admin title="All drops" active="comps">
+  <a slot="actions" href="/admin/competitions/new" class="btn bp">+ NEW DROP</a>
+  <form method="get" class="row">
+    <select name="type" class="inp" style="width:auto" onchange="this.form.submit()"><option value="">All types</option>{['vault', 'safe', 'rapid', 'free'].map((t) => <option value={t} selected={t === type}>{typeLabel[t]}</option>)}</select>
+    <select name="status" class="inp" style="width:auto" onchange="this.form.submit()"><option value="">All statuses</option>{['draft', 'live', 'closed', 'drawn'].map((t) => <option value={t} selected={t === status}>{t}</option>)}</select>
+  </form>
+  <div class="card scroll-x"><table class="t" style="min-width:960px"><thead><tr><th>DROP</th><th>TYPE</th><th>STATUS</th><th>PRICE</th><th>SOLD</th><th>INSTANT WINS</th><th>OPENS (PUBLIC)</th><th>CLOSES</th><th></th></tr></thead><tbody>
+    {competitions.map((c: any) => (
+      <tr>
+        <td><div class="row" style="flex-wrap:nowrap"><img src={c.image_url} alt="" style="width:40px;height:40px;object-fit:contain" /><span>{c.title}</span></div></td>
+        <td class="lbl" style="font-size:12px">{typeLabel[c.type]}</td>
+        <td><span class={`chip ${c.status === 'live' ? 'ok' : c.status === 'draft' ? 'gold' : ''}`}>{c.status}</span>{c.early_access_hours > 0 && <span class="chip ac" style="margin-left:4px">{c.early_access_hours}H EARLY</span>}{c.gold_only && <span class="chip gold" style="margin-left:4px">GOLD</span>}</td>
+        <td>{c.price_pence ? money(c.price_pence) : 'Free'}</td>
+        <td>{num(c.sold)}{c.max_tickets ? ` / ${num(c.max_tickets)}` : ' (no cap)'}</td>
+        <td>{c.instant_wins_total ? `${c.instant_wins_left} / ${c.instant_wins_total} left` : '—'}</td>
+        <td class="mut">{dateTime(c.opens_at)}</td><td class="mut">{dateTime(c.closes_at)}</td>
+        <td><a href={`/admin/competitions/${c.id}`}>Edit</a> · <a href={`/competitions/${c.slug}`} target="_blank">View</a></td>
+      </tr>
+    ))}
+  </tbody></table></div>
+</Admin>

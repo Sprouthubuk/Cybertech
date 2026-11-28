@@ -1,0 +1,62 @@
+---
+import Site from '../layouts/Site.astro';
+import PageHead from '../components/PageHead.astro';
+import { api, ApiError } from '../lib/api';
+import { num, date, dateTime, typeLabel } from '../lib/format';
+const data = await api('/results');
+const q = Astro.url.searchParams.get('code')?.trim() ?? '';
+let check: any = null;
+if (q) {
+  try { check = await api(`/verify/${encodeURIComponent(q)}`); } catch (e) { check = { found: false }; }
+}
+---
+<Site title="Draw results & verification">
+  <div class="wrap">
+    <PageHead kicker="PROVABLY FAIR" title="Draw results & verification" sub="Every completed draw publishes its seed, fingerprint and winning code. Paste any ticket code to check it." />
+    <section id="verify" class="card-g ch stack">
+      <h2 style="font-size:20px;letter-spacing:.06em">VERIFY AN ENCRYPTED CODE</h2>
+      <form method="get" action="/results#verify" class="row"><label class="visually-hidden" for="code">Ticket code</label><input id="code" name="code" class="inp" placeholder="CTV-XXXX-XXXX-XXXX" value={q} style="max-width:420px;font-family:'Chakra Petch',monospace;letter-spacing:.08em;text-transform:uppercase" /><button class="btn bp">VERIFY CODE</button></form>
+      {check && (check.found ? (
+        <div class="vgrid">
+          <div><span class="lbl">CODE</span><span class="code">{check.code}</span></div>
+          <div><span class="lbl">DROP</span><span>{check.competition}</span></div>
+          <div><span class="lbl">TICKET</span><span>#{String(check.number).padStart(4, '0')}</span></div>
+          <div><span class="lbl">HOLDER</span><span>{check.holder}</span></div>
+          <div><span class="lbl">ISSUED</span><span>{dateTime(check.issued_at)}</span></div>
+          <div><span class="lbl">STATUS</span><span class={check.draw_status === 'winner' ? 'ok' : ''}>{!check.is_valid ? 'Invalid (skill answer)' : check.draw_status === 'winner' ? 'WINNING TICKET' : check.draw_status === 'pending' ? 'Sealed · awaiting draw' : 'Drawn · not the winner'}{check.instant_win && ` · instant win: ${check.instant_win}`}</span></div>
+          {check.check && <div style="grid-column:1/-1"><span class="lbl">RE-CHECK THE MATHS</span><span class="mut" style="font-size:14px">Winner index = HMAC-SHA256(seed, competition id) mod {num(check.check.entries)} valid entries = <b class="ac">{check.check.winning_index}</b> (counting valid tickets in number order from 0). Seed: <span class="code" style="word-break:break-all;font-size:12px">{check.check.seed}</span></span></div>}
+        </div>
+      ) : <div class="alert alert-err chs">We couldn't find that code. Check it and try again.</div>)}
+    </section>
+
+    <h2 style="font-size:22px;letter-spacing:.08em;margin:40px 0 16px">UPCOMING LIVE DRAWS</h2>
+    <div class="card ch scroll-x" style="padding:8px"><table class="t" style="min-width:700px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>METHOD</th><th>SEED FINGERPRINT</th></tr></thead><tbody>
+      {data.upcoming.map((u: any) => <tr><td><a href={`/competitions/${u.slug}`} style="color:var(--ink)">{u.title}</a></td><td class="lbl" style="font-size:12px">{typeLabel[u.type]}</td><td>{dateTime(u.draw_at)}</td><td class="mut">{u.method}</td><td class="code" style="font-size:12px">{u.seed_hash ? u.seed_hash.slice(0, 16) + '…' : 'Published before the draw'}</td></tr>)}
+    </tbody></table></div>
+
+    <h2 style="font-size:22px;letter-spacing:.08em;margin:40px 0 16px">COMPLETED DRAWS</h2>
+    <div class="stack">
+      {data.completed.length ? data.completed.map((r: any) => (
+        <div class="card ch res">
+          <img src={r.competition.image_url} alt="" />
+          <div class="stack" style="gap:6px;flex:1 1 320px">
+            <span class="lbl">{typeLabel[r.competition.type]} · DRAWN {date(r.draw.drawn_at)} · {num(r.draw.entries)} VALID ENTRIES</span>
+            <span class="d" style="font-size:20px">{r.competition.title}</span>
+            <span>Winner <b>{r.draw.winner}</b> · ticket #{String(r.draw.winning_number).padStart(4, '0')} · <span class="code">{r.draw.winning_code}</span></span>
+            <span class="mut" style="font-size:13px;word-break:break-all">Fingerprint {r.draw.seed_hash}<br />Seed {r.draw.seed}</span>
+          </div>
+          <div class="stack" style="gap:8px">
+            <a href={`/results?code=${r.draw.winning_code}#verify`} class="btn btn-sm bt">VERIFY</a>
+            {r.draw.replay_url && <a href={r.draw.replay_url} class="btn btn-sm bo">WATCH REPLAY</a>}
+          </div>
+        </div>
+      )) : <div class="card ch sub">No draws completed yet.</div>}
+    </div>
+  </div>
+</Site>
+<style>
+  .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;border-top:1px solid var(--line-2);padding-top:16px}
+  .vgrid>div{display:flex;flex-direction:column;gap:2px}
+  .res{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+  .res img{width:110px;height:110px;object-fit:contain}
+</style>

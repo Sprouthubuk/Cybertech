@@ -1,0 +1,44 @@
+---
+import Site from '../layouts/Site.astro';
+import PageHead from '../components/PageHead.astro';
+import { api } from '../lib/api';
+import { money, num, date } from '../lib/format';
+const data = await api('/winners');
+---
+<Site title="Winners Archive">
+  <div class="wrap">
+    <div class="center"><img src="/images/banner-breachlog.webp" alt="Breach log" style="height:70px;width:auto" /></div>
+    <PageHead kicker="WINNERS ARCHIVE" title="Every breach, on the record" sub="Real winners, real codes. Unboxing photos earn winners site credit." center />
+    <div class="stats">
+      <div class="card ch"><b class="ac">{num(data.stats.prizes_won)}</b><span class="lbl">PRIZES WON</span></div>
+      <div class="card ch"><b class="ok">{money(data.stats.credit_paid_pence)}</b><span class="lbl">CREDIT PAID OUT</span></div>
+      <div class="card ch"><b>{num(data.stats.draws_completed)}</b><span class="lbl">LIVE DRAWS COMPLETED</span></div>
+    </div>
+    {data.featured.length > 0 && (
+      <>
+        <h2 style="font-size:22px;letter-spacing:.08em;margin:36px 0 16px">WINNER PHOTOS</h2>
+        <div class="grid-auto">{data.featured.map((w: any) => <figure class="card ch ph"><img src={w.photo_url} alt={`${w.winner} with ${w.prize_name}`} loading="lazy" /><figcaption><b>{w.winner}</b> · {w.prize_name}</figcaption></figure>)}</div>
+      </>
+    )}
+    <h2 style="font-size:22px;letter-spacing:.08em;margin:36px 0 16px">RECENT WINNERS</h2>
+    <div class="grid-auto" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))">
+      {data.winners.map((w: any) => (
+        <div class="card ch wc">
+          <span class="lbl" style="font-size:12px">{w.source === 'main' ? 'MAIN DRAW' : 'INSTANT WIN'} · {date(w.created_at)}</span>
+          <img src={w.image_url ?? '/images/vault-door-round.webp'} alt={w.prize_name} loading="lazy" />
+          <span class="d" style="font-weight:600;font-size:16px">{w.prize_name}</span>
+          <span class="between" style="font-size:14px"><span>{w.winner}</span><span class="lbl ok" style="font-size:12px">BREACH CONFIRMED</span></span>
+          <a href={`/results?code=${w.code}#verify`} class="code" style="font-size:13px">{w.code}</a>
+        </div>
+      ))}
+    </div>
+  </div>
+</Site>
+<style>
+  .center{display:flex;justify-content:center;margin-bottom:12px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .stats .card{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+  .stats b{font-family:var(--f-display);font-size:34px}
+  .ph{margin:0;padding:10px}.ph img{width:100%;aspect-ratio:1/1;object-fit:cover}.ph figcaption{padding:8px 4px 0;font-size:14px}
+  .wc{display:flex;flex-direction:column;gap:10px;padding:18px}.wc img{height:110px;object-fit:contain}
+</style>

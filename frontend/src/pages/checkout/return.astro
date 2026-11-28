@@ -1,0 +1,11 @@
+---
+// Landing page after the Cashflows hosted payment page. Status is always re-checked server-side.
+import { api } from '../../lib/api';
+const { url, locals, redirect } = Astro;
+const ref = url.searchParams.get('order');
+if (!ref) return redirect('/account');
+if (!locals.user) return redirect(`/login?next=${encodeURIComponent(url.pathname + url.search)}`);
+const params = Object.fromEntries(['status', 'paymentjobref', 'paymentref'].map((k) => [k, url.searchParams.get(k)]).filter(([, v]) => v));
+await api(`/orders/${ref}/confirm`, { token: locals.token, body: params }).catch(() => null);
+return redirect(`/orders/${ref}?new=1`);
+---

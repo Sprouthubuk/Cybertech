@@ -1,0 +1,71 @@
+---
+import Site from '../layouts/Site.astro';
+import Flash from './Flash.astro';
+interface Props { mode: 'login' | 'join'; errors: Record<string, string>; values: Record<string, string> }
+const { mode, errors, values } = Astro.props;
+const next = Astro.url.searchParams.get('next');
+const isAdmin = Astro.url.pathname.startsWith('/admin');
+---
+<Site title={mode === 'login' ? 'Log in' : 'Join'} ticker={false}>
+  <div class="wrap">
+    <div class="auth ch">
+      <div class="art">
+        <img src="/images/vault-door-round.webp" alt="" class="cv-glow" />
+        <div class="stack" style="gap:8px;text-align:center">
+          <span class="d" style="font-size:22px;letter-spacing:.06em">{isAdmin ? 'CONTROL ROOM ACCESS' : 'Sign up and claim a free Launch Special ticket'}</span>
+          <span class="sub" style="font-size:15px">{isAdmin ? 'Admin accounts only.' : 'Win an ASUS ROG Xbox Ally. One free entry per account, 18+ only.'}</span>
+        </div>
+      </div>
+      <div class="stack" style="gap:18px">
+        {!isAdmin && (
+          <div class="tabs" role="tablist">
+            <a href={`/login${next ? `?next=${encodeURIComponent(next)}` : ''}`} class={mode === 'login' ? 'on' : ''} role="tab" aria-selected={mode === 'login' ? 'true' : 'false'}>LOG IN</a>
+            <a href="/join" class={mode === 'join' ? 'on' : ''} role="tab" aria-selected={mode === 'join' ? 'true' : 'false'}>REGISTER</a>
+          </div>
+        )}
+        <h1 style="font-size:28px;letter-spacing:.04em">{mode === 'login' ? (isAdmin ? 'Admin sign in' : 'Welcome back') : 'Create your account'}</h1>
+        <Flash error={errors._ || null} />
+        <form method="post" class="stack" style="gap:14px" novalidate>
+          {mode === 'join' && (
+            <>
+              <div class="two">
+                <label class="fld"><span class="lbl">First name</span><input class="inp" name="first_name" autocomplete="given-name" required value={values.first_name} />{errors.first_name && <span class="err">{errors.first_name}</span>}</label>
+                <label class="fld"><span class="lbl">Last name</span><input class="inp" name="last_name" autocomplete="family-name" required value={values.last_name} />{errors.last_name && <span class="err">{errors.last_name}</span>}</label>
+              </div>
+              <label class="fld"><span class="lbl">Username (shown on winner boards)</span><input class="inp" name="username" autocomplete="username" required value={values.username} />{errors.username && <span class="err">{errors.username}</span>}</label>
+            </>
+          )}
+          <label class="fld"><span class="lbl">Email</span><input class="inp" type="email" name="email" autocomplete="email" required value={values.email} />{errors.email && <span class="err">{errors.email}</span>}</label>
+          <label class="fld"><span class="lbl">Password</span><input class="inp" type="password" name="password" autocomplete={mode === 'login' ? 'current-password' : 'new-password'} required minlength={mode === 'join' ? 8 : undefined} />{errors.password && <span class="err">{errors.password}</span>}</label>
+          {mode === 'join' && (
+            <>
+              <label class="fld"><span class="lbl">Date of birth</span><input class="inp" type="text" name="date_of_birth" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="\d{2}/\d{2}/\d{4}" autocomplete="bday" required value={values.date_of_birth} data-dob />{errors.date_of_birth && <span class="err">{errors.date_of_birth}</span>}</label>
+              <label class="check"><input type="checkbox" name="agree" required checked={values.agree === 'on'} /><span>I confirm I am 18 or over and a UK resident, and I accept the <a href="/policies/terms">terms</a> and <a href="/policies/privacy">privacy policy</a>.</span></label>
+              {errors.agree && <span class="err">{errors.agree}</span>}
+              <label class="check"><input type="checkbox" name="marketing_opt_in" checked={values.marketing_opt_in === 'on'} /><span>Send me drop alerts and offers (optional).</span></label>
+            </>
+          )}
+          <button class="btn btn-lg bp">{mode === 'login' ? 'LOG IN' : 'CREATE ACCOUNT & CLAIM FREE TICKET'}</button>
+          {mode === 'login' && !isAdmin && <span class="mut" style="font-size:14px">Forgotten your password? <a href="/contact?topic=Account">Contact support</a></span>}
+        </form>
+      </div>
+    </div>
+  </div>
+</Site>
+<script>
+  // Auto-insert slashes as the player types their date of birth.
+  document.querySelector<HTMLInputElement>('[data-dob]')?.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    const d = el.value.replace(/\D/g, '').slice(0, 8);
+    el.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/');
+  });
+</script>
+<style>
+  .auth{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:40px;background:linear-gradient(180deg,#0E1417,#0A0D0F);border:1px solid var(--line);padding:40px}
+  .art{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+  .art img{width:80%;max-width:340px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line)}
+  .tabs a{text-align:center;padding:12px;font-family:var(--f-label);font-weight:700;letter-spacing:.14em;color:var(--mut)}
+  .tabs a.on{background:rgba(0,244,200,.12);color:var(--teal)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+</style>

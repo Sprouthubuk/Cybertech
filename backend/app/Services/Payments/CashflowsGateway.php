@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Services\Payments;
+
+use App\Models\Order;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/**
+ * Cashflows Gateway API, Hosted Payment Page.
+ * Docs: https://developer.cashflows.com/integration_guides/hosted_payment_page.html
+ *
+ * Every request is signed with Hash = SHA-512(api_key . body), sent with the ConfigurationId header.
+ * Payment status is always re-read from the gateway (never trusted from the return URL).
+ */
+class CashflowsGateway implements PaymentGateway
+{
+    public function name(): string { return 'cashflows'; }
+
+    private function base(): string
+    {
+        return config('services.cashflows.live')
+            ? 'https://gateway.cashflows.com/api/gateway'
+            : 'https://gateway-int.cashflows.com/api/gateway';
+    }
+
+    private function headers(string $body): array
+    {
+        $key = (string) config('services.cashflows.api_key');
+        $cfg = (string) config('services.cashflows.configuration_id');
+        if ($key === '' || $cfg === '') throw new RuntimeException('Cashflows credentials are not configured.');
+        return [
+            'ConfigurationId' => $cfg,
+            'Hash' => strtoupper(hash('sha512', $key.$body)),
+            'Content-Type' => 'application/json',
+        ];
+    }
+
+    public function start(Order $order): string
+    {
+        $front = rtrim(config('services.frontend_url'), '/').'/checkout/return?order='.$order->reference;
+        $user = $order->user;
+        $body = json_encode([
+            'amountToCollect' => number_format($order->total_pence / 100, 2, '.', ''),
+            'currency' => 'GBP',
+            'locale' => 'en_GB',
+            'order' => [
+                'orderNumber' => $order->reference,
+                'billingAddress' => ['firstName' => $user->first_name ?: $user->name, 'lastName' => $user->last_name ?: ''],
+                'billingIdentity' => ['emailAddress' => $user->email],
+            ],
+            'parameters' => [
+                'returnUrlSuccess' => $front.'&status=success',
+                'returnUrlCancelled' => $front.'&status=cancelled',
+                'returnUrlFailed' => $front.'&status=failed',
+            ],
+        ], JSON_UNESCAPED_SLASHES);
+
+        $res = Http::withHeaders($this->headers($body))->withBody($body, 'application/json')->post($this->base().'/payment-jobs');
+        if (! $res->successful()) throw new RuntimeException('Cashflows payment job failed: '.$res->status());
+
+        $order->forceFill(['gateway_job_ref' => $res->json('data.reference')])->save();
+        return (string) $res->json('links.action.url');
+    }
+
+    public function confirm(Order $order, array $returnParams = []): ?string
+    {
+        $job = $order->gateway_job_ref ?: ($returnParams['paymentjobref'] ?? null);
+        $pay = $returnParams['paymentref'] ?? $order->gateway_payment_ref;
+        if (! $job || ! $pay) return null;
+
+        $res = Http::withHeaders($this->headers(''))->get($this->base()."/payment-jobs/{$job}/payments/{$pay}");
+        if (! $res->successful()) return null;
+        $status = $res->json('data.status') ?? $res->json('status');
+        return strcasecmp((string) $status, 'Paid') === 0 ? $pay : null;
+    }
+}

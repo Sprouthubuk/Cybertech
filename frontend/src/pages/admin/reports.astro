@@ -1,0 +1,24 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { adminApi } from '../../lib/admin';
+import { money, num, typeLabel } from '../../lib/format';
+const from = Astro.url.searchParams.get('from') ?? new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+const d = await adminApi(Astro)('/reports?from=' + from);
+const max = Math.max(1, ...d.by_day.map((x: any) => x.gross_pence));
+---
+<Admin title="Reports" active="reports">
+  <form method="get" slot="actions" class="row"><label class="lbl" for="from">FROM</label><input id="from" type="date" name="from" value={from} class="inp" style="width:auto" onchange="this.form.submit()" /></form>
+  <div class="kpis">
+    <div class="card"><span class="lbl">GROSS SALES</span><b class="ac">{money(d.gross_pence)}</b></div>
+    <div class="card"><span class="lbl">TAKEN BY CARD</span><b>{money(d.card_pence)}</b></div>
+    <div class="card"><span class="lbl">CREDIT REDEEMED</span><b>{money(d.credit_used_pence)}</b></div>
+    <div class="card"><span class="lbl">DISCOUNTS</span><b>{money(d.discounts_pence)}</b></div>
+    <div class="card"><span class="lbl">FREE ENTRIES</span><b>{num(d.free_entries)}</b></div>
+  </div>
+  <section class="card">
+    <h2 style="font-size:17px;margin-bottom:12px">SALES BY DAY</h2>
+    <div class="chart" role="img" aria-label="Gross sales by day">{d.by_day.map((x: any) => <div title={`${x.date}: ${money(x.gross_pence)}`}><i style={`height:${Math.round((x.gross_pence / max) * 100)}%`}></i><span>{x.date.slice(5)}</span></div>)}</div>
+  </section>
+  <section class="card scroll-x"><h2 style="font-size:17px;margin-bottom:8px">BY DROP</h2><table class="t" style="min-width:600px"><thead><tr><th>DROP</th><th>TYPE</th><th>TICKETS</th><th>GROSS</th></tr></thead><tbody>{d.by_competition.map((c: any) => <tr><td>{c.title}</td><td class="lbl" style="font-size:12px">{typeLabel[c.type]}</td><td>{num(c.tickets)}{c.max_tickets ? ` / ${num(c.max_tickets)}` : ''}</td><td>{money(c.gross_pence)}</td></tr>)}</tbody></table></section>
+</Admin>
+<style>.chart{display:flex;align-items:flex-end;gap:6px;height:200px}.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}.chart i{display:block;width:100%;background:linear-gradient(180deg,var(--teal),var(--blue));min-height:2px}.chart span{font-size:11px;color:var(--mut)}</style>

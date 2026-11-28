@@ -1,0 +1,13 @@
+---
+import Site from '../layouts/Site.astro';
+Astro.response.status = 404;
+---
+<Site title="Access denied" ticker={false}>
+  <div class="wrap" style="text-align:center;max-width:720px">
+    <img src="/images/vault-door-round.webp" alt="" class="cv-glow" style="width:260px;filter:drop-shadow(0 0 40px rgba(255,90,90,.5))" />
+    <h1 class="d" style="font-size:72px;color:var(--red);margin-top:16px">404</h1>
+    <p class="lbl" style="font-size:16px">ACCESS DENIED: SECTOR NOT FOUND</p>
+    <p class="sub">The page you're after has been moved, closed or never existed.</p>
+    <div class="row" style="justify-content:center"><a href="/" class="btn bp">RETURN TO BASE</a><a href="/competitions" class="btn bo">VIEW ALL DROPS</a></div>
+  </div>
+</Site>

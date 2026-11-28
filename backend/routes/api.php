@@ -1,0 +1,75 @@
+<?php
+
+use App\Http\Controllers\Api\Admin\AdminController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CashflowsWebhookController;
+use App\Http\Controllers\Api\PlayerController;
+use App\Http\Controllers\Api\PublicController;
+use Illuminate\Support\Facades\Route;
+
+// Public
+Route::get('/settings', [PublicController::class, 'settings']);
+Route::get('/home', [PublicController::class, 'home']);
+Route::get('/competitions', [PublicController::class, 'competitions']);
+Route::get('/competitions/{slug}', [PublicController::class, 'competition']);
+Route::post('/basket/quote', [PublicController::class, 'quote']);
+Route::get('/results', [PublicController::class, 'results']);
+Route::get('/verify/{code}', [PublicController::class, 'verify'])->middleware('throttle:30,1');
+Route::get('/winners', [PublicController::class, 'winners']);
+Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:5,1');
+Route::post('/payments/cashflows/webhook', CashflowsWebhookController::class);
+
+// Auth
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::get('/me', [AuthController::class, 'me']);
+
+    Route::get('/account', [PlayerController::class, 'overview']);
+    Route::get('/account/tickets', [PlayerController::class, 'tickets']);
+    Route::get('/account/wallet', [PlayerController::class, 'wallet']);
+    Route::get('/account/claims', [PlayerController::class, 'claims']);
+    Route::post('/account/claims/{claim}', [PlayerController::class, 'updateClaim']);
+    Route::post('/account/claims/{claim}/photo', [PlayerController::class, 'uploadPhoto']);
+    Route::put('/account/profile', [PlayerController::class, 'updateProfile']);
+    Route::put('/account/password', [PlayerController::class, 'updatePassword']);
+    Route::put('/account/play-limits', [PlayerController::class, 'playLimits']);
+
+    Route::post('/checkout', [PlayerController::class, 'checkout'])->middleware('throttle:20,1');
+    Route::get('/orders/{reference}', [PlayerController::class, 'showOrder']);
+    Route::post('/orders/{reference}/confirm', [PlayerController::class, 'confirmPayment']);
+    Route::post('/tickets/{code}/reveal', [PlayerController::class, 'reveal']);
+    Route::post('/free-entry', [PlayerController::class, 'freeEntry']);
+
+    Route::prefix('admin')->middleware('admin')->group(function () {
+        Route::get('/dashboard', [AdminController::class, 'dashboard']);
+        Route::get('/reports', [AdminController::class, 'reports']);
+        Route::get('/competitions', [AdminController::class, 'competitions']);
+        Route::post('/competitions', [AdminController::class, 'storeCompetition']);
+        Route::get('/competitions/{competition}', [AdminController::class, 'competition']);
+        Route::put('/competitions/{competition}', [AdminController::class, 'updateCompetition']);
+        Route::delete('/competitions/{competition}', [AdminController::class, 'destroyCompetition']);
+        Route::post('/competitions/{competition}/instant-wins', [AdminController::class, 'addInstantWins']);
+        Route::post('/competitions/{competition}/postal-entry', [AdminController::class, 'postalEntry']);
+        Route::get('/draws', [AdminController::class, 'draws']);
+        Route::post('/competitions/{competition}/draw/prepare', [AdminController::class, 'prepareDraw']);
+        Route::post('/competitions/{competition}/draw/run', [AdminController::class, 'runDraw']);
+        Route::get('/orders', [AdminController::class, 'orders']);
+        Route::get('/players', [AdminController::class, 'players']);
+        Route::get('/players/{user}', [AdminController::class, 'player']);
+        Route::post('/players/{user}/wallet', [AdminController::class, 'adjustWallet']);
+        Route::post('/players/{user}/suspend', [AdminController::class, 'suspend']);
+        Route::get('/wallet', [AdminController::class, 'walletLedger']);
+        Route::get('/claims', [AdminController::class, 'claims']);
+        Route::put('/claims/{claim}', [AdminController::class, 'updateClaimStatus']);
+        Route::post('/claims/{claim}/photo', [AdminController::class, 'reviewPhoto']);
+        Route::get('/discount-codes', [AdminController::class, 'discountCodes']);
+        Route::post('/discount-codes', [AdminController::class, 'storeDiscountCode']);
+        Route::put('/discount-codes/{code}', [AdminController::class, 'updateDiscountCode']);
+        Route::get('/settings', [AdminController::class, 'settings']);
+        Route::put('/settings', [AdminController::class, 'updateSettings']);
+        Route::get('/messages', [AdminController::class, 'messages']);
+    });
+});

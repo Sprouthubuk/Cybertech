@@ -1,0 +1,28 @@
+---
+import Account from '../../layouts/Account.astro';
+import { api } from '../../lib/api';
+import { dateTime, typeLabel, typeColor } from '../../lib/format';
+import type { TicketView } from '../../lib/types';
+const search = Astro.url.searchParams.get('search') ?? '';
+const { tickets } = await api<{ tickets: TicketView[] }>('/account/tickets' + (search ? `?search=${encodeURIComponent(search)}` : ''), { token: Astro.locals.token });
+---
+<Account title="My encrypted entries" active="entries">
+  <div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">My encrypted entries</h1><p class="sub" style="margin:4px 0 0">Every code you own, sealed to one ticket number. Use <a href="/results#verify">Verify a code</a> to check any code publicly.</p></div>
+  <form method="get" class="row"><label class="visually-hidden" for="s">Search codes</label><input id="s" name="search" class="inp" placeholder="Search a code, e.g. 7F3A" value={search} style="max-width:360px" /><button class="btn btn-sm bo">SEARCH</button></form>
+  <div class="card ch scroll-x" style="padding:8px">
+    {tickets.length ? (
+      <table class="t" style="min-width:760px">
+        <thead><tr><th>CODE</th><th>DROP</th><th>TICKET</th><th>ISSUED</th><th>STATUS</th></tr></thead>
+        <tbody>{tickets.map((t) => (
+          <tr>
+            <td class="code">{t.code}</td>
+            <td><a href={`/competitions/${t.competition.slug}`} style="color:var(--ink)">{t.competition.title}</a><br /><span class="chip" style={`color:${typeColor[t.competition.type]};font-size:10px`}>{typeLabel[t.competition.type]}</span></td>
+            <td style="font-family:'Chakra Petch',monospace">#{String(t.number).padStart(4, '0')}</td>
+            <td class="mut">{dateTime(t.created_at)}</td>
+            <td class="lbl" style="font-size:13px">{!t.is_valid ? <span class="bad">INVALID ANSWER</span> : t.instant_win ? <span class="ok">WON · {t.instant_win.prize_name}</span> : ['safe', 'free'].includes(t.competition.type) && !t.revealed ? <a href={`/breach?code=${t.code}`}>SCRATCH →</a> : t.competition.status === 'drawn' ? 'DRAWN' : 'IN DRAW'}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    ) : <p class="sub" style="padding:16px">No entries yet. <a href="/competitions">Enter a drop</a>.</p>}
+  </div>
+</Account>

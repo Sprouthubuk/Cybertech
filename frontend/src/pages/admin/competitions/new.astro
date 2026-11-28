@@ -1,0 +1,26 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import CompetitionForm from '../../../components/CompetitionForm.astro';
+import Flash from '../../../components/Flash.astro';
+import { adminApi } from '../../../lib/admin';
+import { competitionPayload } from '../../../lib/competitionForm';
+import { ApiError } from '../../../lib/api';
+let error: string | null = null, errors: Record<string, string> = {}, values: any = { type: Astro.url.searchParams.get('type') ?? 'vault', status: 'draft', early_access_hours: 24, bundles: [] };
+if (Astro.request.method === 'POST') {
+  const f = Object.fromEntries((await Astro.request.formData()).entries()) as Record<string, string>;
+  values = competitionPayload(f);
+  try {
+    const res = await adminApi(Astro)('/competitions', { body: values });
+    return Astro.redirect(`/admin/competitions/${res.competition.id}?ok=Drop+created`);
+  } catch (e) {
+    if (e instanceof ApiError) { errors = e.errors; error = e.first; } else error = 'Could not save.';
+  }
+}
+---
+<Admin title="New drop" active="new">
+  <Flash error={error} />
+  <form method="post" class="stack">
+    <CompetitionForm c={values} errors={errors} />
+    <button class="btn bp" style="align-self:flex-start">CREATE DROP</button>
+  </form>
+</Admin>

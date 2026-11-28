@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Competition;
+use App\Models\PrizeClaim;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\TierService;
+use Illuminate\Support\Facades\Storage;
+
+/** Turns models into the JSON shapes the Astro front end expects. */
+class Present
+{
+    public static function competition(Competition $c, ?User $user = null, bool $full = false): array
+    {
+        $sold = $c->tickets_count ?? $c->tickets()->count();
+        $opensFor = $c->opensFor($user);
+        $out = [
+            'id' => $c->id,
+            'type' => $c->type,
+            'slug' => $c->slug,
+            'title' => $c->title,
+            'subtitle' => $c->subtitle,
+            'image_url' => $c->image_url,
+            'price_pence' => $c->price_pence,
+            'max_tickets' => $c->max_tickets,
+            'sold' => $sold,
+            'percent' => $c->max_tickets ? (int) floor($sold / $c->max_tickets * 100) : null,
+            'bundles' => self::bundles($c),
+            'status' => $c->status,
+            'opens_at' => $c->opens_at?->toIso8601String(),
+            'opens_for_you_at' => $opensFor?->toIso8601String(),
+            'early_access_hours' => $c->early_access_hours,
+            'gold_only' => $c->gold_only,
+            'closes_at' => $c->closes_at?->toIso8601String(),
+            'draw_at' => $c->draw_at?->toIso8601String(),
+            'block' => $c->entryBlockReason($user),
+            'featured' => $c->featured,
+            'instant_wins_total' => $c->instant_wins_count ?? null,
+            'instant_wins_left' => $c->instant_wins_left_count ?? null,
+        ];
+        if ($full) {
+            $out += [
+                'description' => $c->description,
+                'gallery' => $c->gallery ?? [],
+                'specs' => $c->specs ?? [],
+                'max_per_user' => $c->max_per_user,
+                'skill_question' => $c->skill_question,
+                'skill_options' => $c->skill_options ?? [],
+                'cash_alternative_pence' => $c->cash_alternative_pence,
+                'draw_method' => $c->draw_method,
+                'stream_url' => $c->stream_url,
+                'instant_wins' => $c->instantWins()->with('ticket.user:id,username,name')->get()->map(fn ($w) => [
+                    'prize_name' => $w->prize_name,
+                    'prize_type' => $w->prize_type,
+                    'value_pence' => $w->value_pence,
+                    'image_url' => $w->image_url,
+                    'won' => (bool) $w->ticket_id,
+                    'winner' => $w->ticket ? self::handle($w->ticket->user) : null,
+                    'code' => $w->ticket?->code,
+                ])->values(),
+                'my_tickets' => $user ? $c->tickets()->where('user_id', $user->id)->count() : 0,
+                'draw' => $c->draw ? self::draw($c->draw) : null,
+            ];
+        }
+        return $out;
+    }
+
+    public static function bundles(Competition $c): array
+    {
+        $list = collect($c->bundles ?? [])->sortBy('qty')->values();
+        if (! $list->contains(fn ($b) => (int) $b['qty'] === 1)) $list->prepend(['qty' => 1, 'price_pence' => $c->price_pence]);
+        return $list->map(function ($b) use ($c) {
+            $full = $b['qty'] * $c->price_pence;
+            return [
+                'qty' => (int) $b['qty'],
+                'price_pence' => (int) $b['price_pence'],
+                'save_percent' => $full > 0 ? (int) round(($full - $b['price_pence']) / $full * 100) : 0,
+            ];
+        })->values()->all();
+    }
+
+    public static function handle(?User $u): ?string
+    {
+        if (! $u) return null;
+        return $u->username ?: (explode(' ', $u->name)[0].' '.mb_substr(explode(' ', $u->name)[1] ?? '', 0, 1));
+    }
+
+    public static function draw($d): array
+    {
+        return [
+            'seed_hash' => $d->seed_hash,
+            'seed' => $d->drawn_at ? $d->seed : null,
+            'entries' => $d->entries_count,
+            'drawn_at' => $d->drawn_at?->toIso8601String(),
+            'winning_code' => $d->drawn_at ? $d->winningTicket?->code : null,
+            'winning_number' => $d->drawn_at ? $d->winningTicket?->number : null,
+            'winner' => $d->drawn_at ? self::handle($d->winningTicket?->user) : null,
+            'replay_url' => $d->replay_url,
+        ];
+    }
+
+    public static function ticket(Ticket $t): array
+    {
+        $w = $t->instantWin;
+        return [
+            'code' => $t->code,
+            'number' => $t->number,
+            'competition' => ['id' => $t->competition->id, 'title' => $t->competition->title, 'slug' => $t->competition->slug, 'type' => $t->competition->type, 'image_url' => $t->competition->image_url, 'status' => $t->competition->status, 'draw_at' => $t->competition->draw_at?->toIso8601String()],
+            'is_valid' => $t->is_valid,
+            'revealed' => (bool) $t->revealed_at,
+            // The instant-win result is only shown once the keycard has been scratched.
+            'instant_win' => $t->revealed_at && $w ? ['prize_name' => $w->prize_name, 'prize_type' => $w->prize_type, 'value_pence' => $w->value_pence, 'image_url' => $w->image_url] : null,
+            'created_at' => $t->created_at->toIso8601String(),
+        ];
+    }
+
+    public static function claim(PrizeClaim $c): array
+    {
+        return [
+            'id' => $c->id,
+            'prize_name' => $c->prize_name,
+            'image_url' => $c->image_url,
+            'source' => $c->source,
+            'status' => $c->status,
+            'code' => $c->ticket?->code,
+            'competition' => $c->competition?->title,
+            'delivery_address' => $c->delivery_address,
+            'has_id_document' => (bool) $c->id_document_path,
+            'tracking_ref' => $c->tracking_ref,
+            'photo_status' => $c->photo_status,
+            'photo_url' => $c->photo_path ? Storage::disk('public')->url($c->photo_path) : null,
+            'photo_featured' => $c->photo_featured,
+            'winner' => self::handle($c->user),
+            'created_at' => $c->created_at->toIso8601String(),
+        ];
+    }
+
+    public static function user(User $u): array
+    {
+        return [
+            'id' => $u->id,
+            'name' => $u->name,
+            'first_name' => $u->first_name,
+            'last_name' => $u->last_name,
+            'username' => $u->username,
+            'email' => $u->email,
+            'phone' => $u->phone,
+            'date_of_birth' => $u->date_of_birth?->format('d/m/Y'),
+            'is_admin' => $u->is_admin,
+            'marketing_opt_in' => $u->marketing_opt_in,
+            'wallet_pence' => $u->wallet_pence,
+            'tier' => TierService::progress($u),
+            'monthly_limit_pence' => $u->monthly_limit_pence,
+            'spent_this_month_pence' => $u->spentThisMonthPence(),
+            'cooling_off_until' => $u->cooling_off_until?->toIso8601String(),
+            'self_excluded_until' => $u->self_excluded_until?->toIso8601String(),
+            'discord_handle' => $u->discord_handle,
+            'delivery_address' => $u->delivery_address,
+        ];
+    }
+}

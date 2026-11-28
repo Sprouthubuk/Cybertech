@@ -1,0 +1,38 @@
+---
+import type { Competition } from '../lib/types';
+import { money, num, typeLabel, typeColor, short } from '../lib/format';
+interface Props { c: Competition }
+const { c } = Astro.props;
+const href = `/competitions/${c.slug}`;
+const locked = c.block === 'locked';
+const extra = c.type === 'safe' && c.instant_wins_total ? `${c.instant_wins_left} / ${c.instant_wins_total} INSTANT WINS LEFT` : c.type === 'free' ? 'NO ENTRY CAP' : c.type === 'vault' ? 'LIVE DRAW' : 'RAPID DROP';
+const cta = locked ? 'UNLOCKS SOON' : c.block === 'sold_out' ? 'SOLD OUT' : c.block === 'closed' ? 'CLOSED' : c.block === 'gold_only' ? 'GOLD ONLY' : c.type === 'free' ? 'CLAIM FREE TICKET' : c.type === 'safe' ? 'BREACH THE SAFE' : c.type === 'vault' ? 'BREACH THE VAULT' : 'OVERRIDE DROP';
+---
+<a href={href} class="cc ch" style={locked ? 'border-color:#5A4A1E' : ''}>
+  <div class="between">
+    <span class="chip" style={`color:${typeColor[c.type]}`}>{typeLabel[c.type]}</span>
+    <span class="lbl" style="font-size:12px">{extra}</span>
+  </div>
+  <div class="img"><img src={c.image_url ?? '/images/vault-door-round.webp'} alt={c.title} loading="lazy" style={locked ? 'filter:grayscale(.6) brightness(.6)' : ''} />
+    {locked && <span class="lock chs">🔒 {c.early_access_hours}H EARLY ACCESS · SILVER &amp; GOLD</span>}
+  </div>
+  <div class="d title">{c.title}</div>
+  <div class="between"><span class="d ac" style="font-size:22px">{c.price_pence ? money(c.price_pence) : 'FREE'}</span><span class="lbl" style="font-size:12px">{c.max_tickets ? `${num(c.max_tickets)} TICKETS` : 'UNLIMITED'}</span></div>
+  {c.max_tickets ? (
+    <div><div class="bar" style="height:6px"><i style={`width:${c.percent ?? 0}%`}></i></div><div class="lbl" style="font-size:12px;margin-top:4px">{c.percent ?? 0}% breached</div></div>
+  ) : (
+    <div class="lbl" style="font-size:12px">No entry cap · timer only</div>
+  )}
+  <div class="between lbl" style="font-size:13px">
+    {locked ? <span class="gold">UNLOCKS IN <span data-until={c.opens_for_you_at} data-short>{short(c.opens_for_you_at)}</span></span> : <span>ENDS <span data-until={c.closes_at} data-short>{short(c.closes_at)}</span></span>}
+    <span class="ac">{cta} →</span>
+  </div>
+</a>
+<style>
+  .cc{display:flex;flex-direction:column;gap:10px;background:linear-gradient(180deg,#0E1417,#0A0D0F);border:1px solid var(--line);padding:18px;color:var(--ink);transition:filter .15s,transform .15s}
+  .cc:hover{filter:brightness(1.1);transform:translateY(-2px);color:var(--ink)}
+  .img{position:relative;height:170px;display:flex;align-items:center;justify-content:center}
+  .img img{max-height:170px;max-width:100%;object-fit:contain}
+  .lock{position:absolute;bottom:6px;left:6px;right:6px;padding:6px 8px;background:rgba(5,7,8,.92);border:1px solid var(--gold);color:var(--gold);font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.1em;text-align:center}
+  .title{font-size:18px;line-height:1.2;min-height:44px}
+</style>

@@ -1,0 +1,30 @@
+import type { AstroGlobal } from 'astro';
+import { api, ApiError, TOKEN_COOKIE } from './api';
+
+/** Handles the login/register POST. Must run in a page's frontmatter (not a component). */
+export async function handleAuth(Astro: AstroGlobal, mode: 'login' | 'join') {
+  const { request, cookies, redirect, url } = Astro;
+  let errors: Record<string, string> = {};
+  let values: Record<string, string> = {};
+  const next = url.searchParams.get('next');
+  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
+
+  if (request.method === 'POST') {
+    const f = await request.formData();
+    values = Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)]));
+    try {
+      const body = mode === 'login'
+        ? { email: values.email, password: values.password }
+        : { first_name: values.first_name, last_name: values.last_name, username: values.username, email: values.email, password: values.password, date_of_birth: values.date_of_birth, marketing_opt_in: values.marketing_opt_in === 'on', agree: values.agree === 'on' };
+      const res = await api(mode === 'login' ? '/auth/login' : '/auth/register', { body });
+      cookies.set(TOKEN_COOKIE, res.token, { path: '/', httpOnly: true, sameSite: 'lax', secure: import.meta.env.PROD, maxAge: 60 * 60 * 24 * 30 });
+      if (mode === 'join') return { response: redirect('/competitions/launch-special-asus-rog-xbox-ally?welcome=1'), errors, values };
+      const dest = url.pathname.startsWith('/admin') ? (res.user.is_admin ? '/admin' : '/') : safeNext ?? '/account';
+      return { response: redirect(dest), errors, values };
+    } catch (e) {
+      if (!(e instanceof ApiError)) console.error('[auth]', e);
+      errors = e instanceof ApiError ? { ...e.errors, _: Object.keys(e.errors).length ? '' : e.message } : { _: 'Something went wrong. Please try again.' };
+    }
+  }
+  return { response: null, errors, values };
+}

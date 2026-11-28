@@ -1,0 +1,59 @@
+---
+import Site from '../layouts/Site.astro';
+import PageHead from '../components/PageHead.astro';
+import Countdown from '../components/Countdown.astro';
+import { api } from '../lib/api';
+import { num, money } from '../lib/format';
+const s = Astro.locals.settings;
+const u = Astro.locals.user;
+const tiers = s.tiers as { key: string; name: string; points: number; bonus_pence: number; perks: string[] }[];
+const color: Record<string, string> = { bronze: '#D99A6C', silver: '#C9D6D4', gold: '#F2C94C' };
+const early = (await api('/competitions?type=vault', { token: Astro.locals.token })).competitions.find((c: any) => c.early_access_hours > 0 && c.opens_at && new Date(c.opens_at) > new Date());
+---
+<Site title="Vault Clearance">
+  <div class="wrap">
+    <PageHead kicker="VAULT CLEARANCE" title="Clearance tiers" sub={`Earn ${s.points_per_pound} points for every £1 spent on paid entries (1 point = 1p). Every tier unlocks extra perks on The Vault and The Safe.`} center />
+    {u && (
+      <div class="card ch" style="max-width:760px;margin:0 auto 28px">
+        <div class="between" style="margin-bottom:10px"><span class="lbl">YOUR CLEARANCE · <span style={`color:${color[u.tier.tier]}`}>{u.tier.tier_name.toUpperCase()}</span></span><span style="color:var(--ink)">{num(u.tier.points)}{u.tier.next_points ? ` / ${num(u.tier.next_points)}` : ''} points</span></div>
+        <div class="bar"><i style={`width:${u.tier.percent}%;background:linear-gradient(90deg,#C9D6D4,#F2C94C)`}></i></div>
+        {u.tier.next_tier && <div class="mut" style="font-size:14px;margin-top:8px">{money(u.tier.pence_to_next)} more in paid entries unlocks {u.tier.next_tier_name}{tiers.find((t) => t.key === u.tier.next_tier)?.bonus_pence ? ` and +${money(tiers.find((t) => t.key === u.tier.next_tier)!.bonus_pence)} site credit` : ''}.</div>}
+      </div>
+    )}
+    <div class="tiers">
+      {tiers.map((t) => (
+        <div class={`card ch tier ${u?.tier.tier === t.key ? 'me' : ''}`} style={`--c:${color[t.key] ?? '#fff'}`}>
+          <img src={`/images/tier-${t.key}.webp`} alt={`${t.name} badge`} />
+          <span class="d" style="font-size:24px;letter-spacing:.1em;color:var(--c)">{t.name.toUpperCase()}</span>
+          <span class="lbl">{t.points ? `${num(t.points)} POINTS · ${money(t.points / (s.points_per_pound / 100))} SPENT` : '0 POINTS · ON SIGN-UP'}</span>
+          <ul>{t.perks.map((p) => <li>{p}</li>)}</ul>
+          {u?.tier.tier === t.key && <span class="chip" style="color:var(--c)">YOUR TIER</span>}
+        </div>
+      ))}
+    </div>
+    <section class="card ch early">
+      <div class="stack" style="gap:8px;flex:1 1 420px">
+        <span class="lbl ac">EARLY ACCESS</span>
+        <h2 style="font-size:24px;letter-spacing:.06em">SILVER AND GOLD GET IN FIRST</h2>
+        <p class="sub" style="margin:0">New Vault and Safe drops open to Silver and Gold 24 hours before everyone else. Bronze members see a live countdown until the drop unlocks for them.</p>
+      </div>
+      {early && (
+        <a href={`/competitions/${early.slug}`} class="chs locked">
+          <div class="between"><span class="lbl">{early.title.split(':')[0]}</span><span class="lbl" style={`color:${early.block === 'locked' ? '#D99A6C' : 'var(--green)'}`}>{early.block === 'locked' ? 'LOCKED' : 'OPEN FOR YOU'}</span></div>
+          <Countdown until={early.block === 'locked' ? early.opens_for_you_at : early.opens_at} tone="gold" small units={3} />
+          <span class="mut" style="font-size:13px">{early.block === 'locked' ? 'Unlocks for Bronze when the timer ends · Silver & Gold entering now' : 'Opens to Bronze when the timer ends'}</span>
+        </a>
+      )}
+    </section>
+  </div>
+</Site>
+<style>
+  .tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+  .tier{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+  .tier img{width:150px;height:auto}
+  .tier ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;color:var(--sub);font-size:15px}
+  .tier li::before{content:'▸ ';color:var(--c)}
+  .tier.me{border-color:var(--c)}
+  .early{margin-top:28px;display:flex;flex-wrap:wrap;gap:24px;align-items:center}
+  .locked{flex:1 1 320px;background:var(--bg);border:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px;color:var(--ink)}
+</style>

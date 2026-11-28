@@ -1,0 +1,66 @@
+---
+import Logo from './Logo.astro';
+import { money } from '../lib/format';
+import { readBasket } from '../lib/basket';
+const user = Astro.locals.user;
+const count = readBasket(Astro.cookies).reduce((n, l) => n + 1, 0);
+const path = Astro.url.pathname + Astro.url.search;
+const nav = [
+  ['/competitions?type=vault', 'Vault Drops'],
+  ['/competitions?type=safe', 'The Safe'],
+  ['/competitions?type=rapid', 'Rapid Extraction'],
+  ['/winners', 'Winners Archive'],
+  ['/community', 'Community'],
+];
+---
+<header class="hdr">
+  <div class="in">
+    <Logo />
+    <nav class="nav hide-sm" aria-label="Main">
+      {nav.map(([href, label]) => <a href={href} class={path === href || (href !== '/' && path.startsWith(href.split('?')[0]) && path === href) ? 'on' : ''}>{label}</a>)}
+    </nav>
+    <div class="right">
+      <a href="/basket" class="icon chs" aria-label={`Basket, ${count} items`}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8h12l-1 12H7z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>
+        {count > 0 && <span class="badge">{count}</span>}
+      </a>
+      {user ? (
+        <>
+          <a href="/account/wallet" class="wallet chs hide-sm"><span>USER WALLET</span><b>{money(user.wallet_pence)}</b></a>
+          <a href="/account" class="btn btn-sm bo">
+            <img src={`/images/tier-${user.tier.tier}.webp`} alt="" width="22" height="22" />MY VAULT
+          </a>
+          {user.is_admin && <a href="/admin" class="btn btn-sm bt hide-sm">ADMIN</a>}
+        </>
+      ) : (
+        <>
+          <a href="/competitions?type=free" class="btn btn-sm bp hide-sm">CLAIM FREE TICKET</a>
+          <a href="/login" class="btn btn-sm bo">LOG IN</a>
+        </>
+      )}
+      <details class="menu">
+        <summary aria-label="Menu" class="icon chs">☰</summary>
+        <nav aria-label="Mobile">{nav.map(([href, label]) => <a href={href}>{label}</a>)}<a href="/how-it-works">How it works</a><a href="/results">Draw results</a></nav>
+      </details>
+    </div>
+  </div>
+</header>
+<style>
+  .hdr{position:relative;border-bottom:1px solid var(--line-2);background:rgba(5,7,8,.94)}
+  .in{max-width:1360px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px 24px}
+  .nav{display:flex;flex-wrap:nowrap;white-space:nowrap;gap:8px 20px;font-family:var(--f-label);font-weight:600;font-size:15px;letter-spacing:.03em}
+  .nav a{color:#C9D6D4}.nav a:hover,.nav a.on{color:var(--teal)}
+  .nav a.on{border-bottom:2px solid var(--teal);padding-bottom:2px}
+  .right{display:flex;align-items:center;gap:10px;white-space:nowrap}
+  .icon{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);color:var(--ink);background:transparent;cursor:pointer;list-style:none}
+  .icon::-webkit-details-marker{display:none}
+  .badge{position:absolute;top:-1px;right:-1px;min-width:18px;height:18px;padding:0 4px;background:var(--teal);color:#031412;font-family:var(--f-label);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .wallet{display:flex;flex-direction:column;align-items:flex-end;padding:6px 14px;background:var(--panel-2);border:1px solid var(--line);line-height:1.2}
+  .wallet span{font-family:var(--f-label);font-size:12px;font-weight:600;letter-spacing:.14em;color:#9FB2B0}
+  .wallet b{font-family:var(--f-display);font-size:18px;color:var(--teal)}
+  .menu{position:relative;display:none}
+  .menu nav{position:absolute;right:0;top:52px;z-index:20;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-width:220px;padding:8px}
+  .menu nav a{padding:10px 12px;color:var(--ink);font-family:var(--f-label);font-weight:600}
+  @media (max-width:1100px){.nav{display:none}.menu{display:block}}
+  @media (max-width:760px){.in{padding:12px 16px}}
+</style>

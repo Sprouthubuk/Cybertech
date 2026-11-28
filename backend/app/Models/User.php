@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasApiTokens, HasFactory, Notifiable;
+
+    protected $guarded = ['id', 'is_admin', 'points', 'tier', 'wallet_pence'];
+
+    protected $hidden = ['password', 'remember_token'];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'date_of_birth' => 'date',
+            'is_admin' => 'boolean',
+            'marketing_opt_in' => 'boolean',
+            'two_factor_enabled' => 'boolean',
+            'cooling_off_until' => 'datetime',
+            'self_excluded_until' => 'datetime',
+            'suspended_at' => 'datetime',
+            'delivery_address' => 'array',
+        ];
+    }
+
+    public function tickets(): HasMany { return $this->hasMany(Ticket::class); }
+    public function orders(): HasMany { return $this->hasMany(Order::class); }
+    public function walletTransactions(): HasMany { return $this->hasMany(WalletTransaction::class); }
+    public function claims(): HasMany { return $this->hasMany(PrizeClaim::class); }
+
+    public function isBlockedFromPlay(): ?string
+    {
+        if ($this->suspended_at) return 'Your account is suspended. Please contact support.';
+        if ($this->self_excluded_until && $this->self_excluded_until->isFuture()) return 'You are self-excluded until '.$this->self_excluded_until->format('j M Y').'.';
+        if ($this->cooling_off_until && $this->cooling_off_until->isFuture()) return 'You are on a cooling-off break until '.$this->cooling_off_until->format('j M Y H:i').'.';
+        return null;
+    }
+
+    public function spentThisMonthPence(): int
+    {
+        return (int) $this->orders()->where('status', 'paid')
+            ->where('paid_at', '>=', now()->startOfMonth())
+            ->sum('subtotal_pence');
+    }
+}

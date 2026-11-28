@@ -1,0 +1,16 @@
+---
+interface Props { name: string; question: string | null | undefined; options: string[] | undefined; label?: string; color?: string; selected?: string | number | null }
+const { name, question, options = [], label = 'SKILL QUESTION · REQUIRED TO ENTER', color = 'var(--teal)', selected = null } = Astro.props;
+const letters = 'ABCDEF';
+---
+<fieldset class="skill chs" style="margin:0">
+  <legend class="visually-hidden">{label}</legend>
+  <div class="between"><span class="lbl" style={`color:${color}`}>{label}</span></div>
+  <div style="font-weight:600;font-size:15px">{question}</div>
+  <div class="opts">
+    {options.map((o, i) => (
+      <label><input type="radio" name={name} value={i} required checked={selected !== null && String(selected) === String(i)} /><span>{letters[i]}) {o}</span></label>
+    ))}
+  </div>
+  <span class="mut" style="font-size:13px">Your answer must be correct for your entry to be valid.</span>
+</fieldset>

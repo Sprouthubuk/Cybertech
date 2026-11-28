@@ -1,0 +1,27 @@
+---
+import Account from '../../layouts/Account.astro';
+import { api } from '../../lib/api';
+import { money, dateTime } from '../../lib/format';
+const w = await api('/account/wallet', { token: Astro.locals.token });
+const label: Record<string, string> = { instant_win: 'Instant win', photo_reward: 'Winner photo', tier_bonus: 'Clearance bonus', purchase: 'Spent', refund: 'Refund', admin: 'Adjustment' };
+---
+<Account title="Wallet" active="wallet">
+  <div class="between"><div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">Wallet</h1><p class="sub" style="margin:4px 0 0">Site credit from instant wins, clearance bonuses and winner photos. Apply it at checkout (minimum basket {money(Astro.locals.settings.min_basket_with_credit_pence ?? 299)}).</p></div><a href="/competitions" class="btn bp">SPEND CREDIT</a></div>
+  <div class="stats">
+    <div class="card ch"><span class="lbl">BALANCE</span><b class="ac">{money(w.balance_pence)}</b></div>
+    <div class="card ch"><span class="lbl">TOTAL WON</span><b class="ok">{money(w.won_pence)}</b></div>
+    <div class="card ch"><span class="lbl">TOTAL SPENT</span><b>{money(w.spent_pence)}</b></div>
+  </div>
+  <div class="card ch scroll-x" style="padding:8px">
+    <table class="t" style="min-width:600px"><thead><tr><th>DATE</th><th>TYPE</th><th>DETAILS</th><th style="text-align:right">AMOUNT</th><th style="text-align:right">BALANCE</th></tr></thead>
+      <tbody>{w.transactions.length ? w.transactions.map((t: any) => (
+        <tr><td class="mut">{dateTime(t.created_at)}</td><td class="lbl" style="font-size:12px">{label[t.type] ?? t.type}</td><td>{t.description}</td><td style="text-align:right" class={t.amount_pence > 0 ? 'ok' : ''}>{t.amount_pence > 0 ? '+' : '−'}{money(Math.abs(t.amount_pence))}</td><td style="text-align:right">{money(t.balance_after_pence)}</td></tr>
+      )) : <tr><td colspan="5" class="sub">No transactions yet.</td></tr>}</tbody>
+    </table>
+  </div>
+</Account>
+<style>
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+  .stats .card{display:flex;flex-direction:column;gap:4px;padding:18px}
+  .stats b{font-family:var(--f-display);font-size:28px}
+</style>

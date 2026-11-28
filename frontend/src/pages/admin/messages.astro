@@ -1,0 +1,12 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { adminApi } from '../../lib/admin';
+import { dateTime } from '../../lib/format';
+const { messages } = await adminApi(Astro)('/messages');
+---
+<Admin title="Inbox" active="messages">
+  <div class="stack" style="gap:10px">
+    {messages.map((m: any) => <details class="card"><summary class="between" style="cursor:pointer"><span><b>{m.name}</b> · {m.topic ?? 'General'}{m.order_reference && <span class="code" style="font-size:12px"> · {m.order_reference}</span>}</span><span class="mut">{dateTime(m.created_at)}</span></summary><p style="white-space:pre-wrap">{m.message}</p><a href={`mailto:${m.email}`} class="btn btn-sm bo">REPLY BY EMAIL</a></details>)}
+    {!messages.length && <div class="card mut">No messages yet.</div>}
+  </div>
+</Admin>

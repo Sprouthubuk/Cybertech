@@ -1,0 +1,7 @@
+---
+interface Props { error?: string | null; success?: string | null; info?: string | null }
+const { error, success, info } = Astro.props;
+---
+{error && <div class="alert alert-err chs" role="alert">{error}</div>}
+{success && <div class="alert alert-ok chs" role="status">{success}</div>}
+{info && <div class="alert alert-info chs" role="status">{info}</div>}

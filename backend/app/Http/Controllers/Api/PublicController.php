@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Competition;
+use App\Models\ContactMessage;
+use App\Models\InstantWin;
+use App\Models\PrizeClaim;
+use App\Models\Setting;
+use App\Models\Ticket;
+use App\Services\CheckoutService;
+use App\Services\DrawService;
+use App\Services\TicketCodes;
+use App\Services\TierService;
+use App\Support\Present;
+use Illuminate\Http\Request;
+
+class PublicController extends Controller
+{
+    private function counted()
+    {
+        return Competition::query()->withCount(['tickets', 'instantWins', 'instantWins as instant_wins_left_count' => fn ($q) => $q->whereNull('ticket_id')]);
+    }
+
+    public function settings()
+    {
+        return ['settings' => Setting::allPublic(), 'tiers' => TierService::tiers()];
+    }
+
+    public function home(Request $r)
+    {
+        $user = $r->user('sanctum');
+        $live = $this->counted()->whereIn('status', ['live'])->orderBy('sort')->get();
+        $pick = fn ($type) => $live->where('type', $type)->sortByDesc('featured')->first();
+
+        return [
+            'vault' => ($v = $pick('vault')) ? Present::competition($v, $user, true) : null,
+            'safe' => ($s = $pick('safe')) ? Present::competition($s, $user, true) : null,
+            'free' => ($f = $pick('free')) ? Present::competition($f, $user) : null,
+            'rapid' => $live->where('type', 'rapid')->values()->map(fn ($c) => Present::competition($c, $user)),
+            'recent_breaches' => $this->recentBreaches(8),
+            'stream_schedule' => Setting::get('stream_schedule'),
+        ];
+    }
+
+    private function recentBreaches(int $n): array
+    {
+        return InstantWin::query()->whereNotNull('ticket_id')->with(['ticket.user', 'competition'])
+            ->latest('won_at')->limit($n)->get()
+            ->map(fn ($w) => ['prize_name' => $w->prize_name, 'image_url' => $w->image_url, 'competition' => $w->competition->title, 'winner' => Present::handle($w->ticket->user), 'code' => $w->ticket->code, 'won_at' => $w->won_at?->toIso8601String()])
+            ->all();
+    }
+
+    public function competitions(Request $r)
+    {
+        $user = $r->user('sanctum');
+        $q = $this->counted()->whereIn('status', ['live', 'closed']);
+        if ($t = $r->query('type')) $q->where('type', $t);
+        $sort = $r->query('sort', 'ending');
+        $q->orderByRaw("case when status = 'live' then 0 else 1 end");
+        match ($sort) {
+            'price' => $q->orderBy('price_pence'),
+            'newest' => $q->latest(),
+            default => $q->orderByRaw('closes_at is null')->orderBy('closes_at'),
+        };
+        return ['competitions' => $q->get()->map(fn ($c) => Present::competition($c, $user))];
+    }
+
+    public function competition(Request $r, string $slug)
+    {
+        $c = $this->counted()->where('slug', $slug)->where('status', '!=', 'draft')->firstOrFail();
+        return ['competition' => Present::competition($c, $r->user('sanctum'), true)];
+    }
+
+    public function quote(Request $r, CheckoutService $checkout)
+    {
+        $data = $r->validate(['items' => 'array', 'items.*.competition_id' => 'required|integer', 'items.*.quantity' => 'required|integer|min:1|max:500', 'discount_code' => 'nullable|string', 'use_wallet' => 'boolean']);
+        $user = $r->user('sanctum');
+        $q = $checkout->quote($data['items'] ?? [], $user, $data['discount_code'] ?? null, (bool) ($data['use_wallet'] ?? false));
+        return [
+            'lines' => collect($q['lines'])->map(fn ($l) => [
+                'competition' => Present::competition($l['competition'], $user, true),
+                'quantity' => $l['quantity'],
+                'line_pence' => $l['line_pence'],
+                'saving_pence' => $l['saving_pence'],
+                'block' => $l['block'],
+            ]),
+            'subtotal_pence' => $q['subtotal_pence'],
+            'discount_pence' => $q['discount_pence'],
+            'wallet_pence' => $q['wallet_pence'],
+            'total_pence' => $q['total_pence'],
+            'min_basket_with_credit_pence' => $q['min_basket_with_credit_pence'],
+        ];
+    }
+
+    public function results()
+    {
+        $drawn = Competition::query()->with('draw.winningTicket.user')->whereHas('draw', fn ($q) => $q->whereNotNull('drawn_at'))->get()
+            ->sortByDesc(fn ($c) => $c->draw->drawn_at)->values()
+            ->map(fn ($c) => ['competition' => ['title' => $c->title, 'slug' => $c->slug, 'type' => $c->type, 'image_url' => $c->image_url, 'max_tickets' => $c->max_tickets], 'draw' => Present::draw($c->draw)]);
+        $upcoming = Competition::query()->where('status', 'live')->whereNotNull('draw_at')->orderBy('draw_at')->with('draw')->get()
+            ->map(fn ($c) => ['title' => $c->title, 'slug' => $c->slug, 'type' => $c->type, 'draw_at' => $c->draw_at->toIso8601String(), 'method' => $c->draw_method, 'seed_hash' => $c->draw?->seed_hash]);
+        return ['completed' => $drawn, 'upcoming' => $upcoming];
+    }
+
+    public function verify(string $code)
+    {
+        $norm = TicketCodes::normalise($code);
+        $t = $norm ? Ticket::query()->where('code', $norm)->with(['competition.draw', 'instantWin', 'user'])->first() : null;
+        if (! $t) return response()->json(['found' => false], 404);
+
+        $draw = $t->competition->draw;
+        $isWinner = $draw && $draw->drawn_at && $draw->winning_ticket_id === $t->id;
+        return [
+            'found' => true,
+            'code' => $t->code,
+            'number' => $t->number,
+            'competition' => $t->competition->title,
+            'holder' => Present::handle($t->user),
+            'is_valid' => $t->is_valid,
+            'issued_at' => $t->created_at->toIso8601String(),
+            'instant_win' => $t->revealed_at && $t->instantWin ? $t->instantWin->prize_name : null,
+            'draw_status' => $draw?->drawn_at ? ($isWinner ? 'winner' : 'not_drawn_winner') : 'pending',
+            'check' => $draw?->drawn_at ? [
+                'seed' => $draw->seed,
+                'seed_hash' => $draw->seed_hash,
+                'entries' => $draw->entries_count,
+                'winning_index' => DrawService::pickIndex($draw->seed, $t->competition_id, $draw->entries_count),
+            ] : null,
+        ];
+    }
+
+    public function winners()
+    {
+        $claims = PrizeClaim::query()->with(['user', 'ticket', 'competition'])->latest()->limit(60)->get();
+        return [
+            'featured' => $claims->where('photo_status', 'approved')->where('photo_featured', true)->values()->map(fn ($c) => Present::claim($c)),
+            'winners' => $claims->map(fn ($c) => Present::claim($c)),
+            'stats' => [
+                'prizes_won' => PrizeClaim::query()->count() + InstantWin::query()->whereNotNull('ticket_id')->where('prize_type', 'credit')->count(),
+                'credit_paid_pence' => (int) InstantWin::query()->whereNotNull('ticket_id')->where('prize_type', 'credit')->sum('value_pence'),
+                'draws_completed' => \App\Models\Draw::query()->whereNotNull('drawn_at')->count(),
+            ],
+        ];
+    }
+
+    public function contact(Request $r)
+    {
+        $data = $r->validate(['name' => 'required|string|max:120', 'email' => 'required|email', 'topic' => 'nullable|string|max:60', 'order_reference' => 'nullable|string|max:40', 'message' => 'required|string|max:5000']);
+        ContactMessage::create($data);
+        return response()->json(['ok' => true], 201);
+    }
+}

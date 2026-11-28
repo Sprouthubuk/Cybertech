@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Setting;
+use App\Models\User;
+
+/**
+ * Vault Clearance: 100 points per £1 spent on paid entries (1 point = 1p).
+ * Unlocking Silver or Gold pays a one-off site-credit bonus.
+ */
+class TierService
+{
+    public function __construct(private WalletService $wallet) {}
+
+    public static function tiers(): array
+    {
+        return collect(Setting::get('tiers'))->sortBy('points')->values()->all();
+    }
+
+    public static function tierFor(int $points): array
+    {
+        $current = self::tiers()[0];
+        foreach (self::tiers() as $t) if ($points >= $t['points']) $current = $t;
+        return $current;
+    }
+
+    public static function progress(User $user): array
+    {
+        $tiers = self::tiers();
+        $current = self::tierFor($user->points);
+        $next = collect($tiers)->first(fn ($t) => $t['points'] > $user->points);
+        return [
+            'tier' => $current['key'],
+            'tier_name' => $current['name'],
+            'points' => $user->points,
+            'next_tier' => $next['key'] ?? null,
+            'next_tier_name' => $next['name'] ?? null,
+            'next_points' => $next['points'] ?? null,
+            'percent' => $next ? (int) floor($user->points / max(1, $next['points']) * 100) : 100,
+            'pence_to_next' => $next ? (int) ceil(($next['points'] - $user->points) / max(1, Setting::get('points_per_pound')) * 100) : 0,
+        ];
+    }
+
+    public function awardForSpend(User $user, int $paidEntryPence): void
+    {
+        $earned = intdiv($paidEntryPence * (int) Setting::get('points_per_pound'), 100);
+        if ($earned <= 0) return;
+
+        $before = self::tierFor($user->points);
+        $user->forceFill(['points' => $user->points + $earned])->save();
+        $after = self::tierFor($user->points);
+
+        if ($after['key'] === $before['key']) return;
+
+        $user->forceFill(['tier' => $after['key']])->save();
+        // Pay every bonus between old and new tier (e.g. Bronze straight to Gold pays both).
+        foreach (self::tiers() as $t) {
+            if ($t['points'] > $before['points'] && $t['points'] <= $after['points'] && ($t['bonus_pence'] ?? 0) > 0) {
+                $this->wallet->adjust($user, (int) $t['bonus_pence'], 'tier_bonus', $t['name'].' clearance unlocked');
+            }
+        }
+    }
+}

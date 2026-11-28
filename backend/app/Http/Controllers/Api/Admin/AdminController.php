@@ -1,0 +1,348 @@
+<?php
+
+namespace App\Http\Controllers\Api\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Competition;
+use App\Models\ContactMessage;
+use App\Models\DiscountCode;
+use App\Models\InstantWin;
+use App\Models\Order;
+use App\Models\PrizeClaim;
+use App\Models\Setting;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Models\WalletTransaction;
+use App\Services\DrawService;
+use App\Services\EntryService;
+use App\Services\WalletService;
+use App\Support\Present;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+
+class AdminController extends Controller
+{
+    // ---------- Dashboard & reports ----------
+
+    public function dashboard()
+    {
+        $paid = Order::query()->where('status', 'paid');
+        $today = (clone $paid)->where('paid_at', '>=', now()->startOfDay());
+        $live = Competition::query()->where('status', 'live')->withCount('tickets')->orderBy('closes_at')->get();
+
+        return [
+            'stats' => [
+                'revenue_today_pence' => (int) (clone $today)->sum('subtotal_pence'),
+                'orders_today' => (clone $today)->count(),
+                'revenue_month_pence' => (int) (clone $paid)->where('paid_at', '>=', now()->startOfMonth())->sum('subtotal_pence'),
+                'tickets_today' => Ticket::query()->where('created_at', '>=', now()->startOfDay())->count(),
+                'players' => User::query()->count(),
+                'new_players_today' => User::query()->where('created_at', '>=', now()->startOfDay())->count(),
+                'claims_pending' => PrizeClaim::query()->where('status', 'pending')->count(),
+                'photos_pending' => PrizeClaim::query()->where('photo_status', 'pending')->count(),
+                'wallet_liability_pence' => (int) User::query()->sum('wallet_pence'),
+            ],
+            'live' => $live->map(fn ($c) => Present::competition($c)),
+            'recent_orders' => Order::query()->with(['user', 'items.competition'])->latest()->limit(8)->get()->map(fn ($o) => $this->orderRow($o)),
+            'upcoming_draws' => Competition::query()->where('status', 'live')->whereNotNull('draw_at')->orderBy('draw_at')->limit(5)->get(['id', 'title', 'type', 'draw_at']),
+        ];
+    }
+
+    public function reports(Request $r)
+    {
+        $from = $r->date('from') ?? now()->subDays(30)->startOfDay();
+        $rows = Competition::query()->withCount('tickets')->get()->map(function ($c) use ($from) {
+            $items = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->where('orders.status', 'paid')->where('orders.paid_at', '>=', $from)->where('order_items.competition_id', $c->id);
+            return ['title' => $c->title, 'type' => $c->type, 'tickets' => $c->tickets_count, 'max_tickets' => $c->max_tickets, 'gross_pence' => (int) $items->sum('order_items.line_pence')];
+        });
+        $byDay = Order::query()->where('status', 'paid')->where('paid_at', '>=', $from)->get()
+            ->groupBy(fn ($o) => $o->paid_at->format('Y-m-d'))->map(fn ($g, $d) => ['date' => $d, 'gross_pence' => $g->sum('subtotal_pence'), 'orders' => $g->count()])->values();
+        return [
+            'from' => $from->toDateString(),
+            'gross_pence' => (int) Order::query()->where('status', 'paid')->where('paid_at', '>=', $from)->sum('subtotal_pence'),
+            'card_pence' => (int) Order::query()->where('status', 'paid')->where('paid_at', '>=', $from)->sum('total_pence'),
+            'credit_used_pence' => (int) Order::query()->where('status', 'paid')->where('paid_at', '>=', $from)->sum('wallet_pence'),
+            'discounts_pence' => (int) Order::query()->where('status', 'paid')->where('paid_at', '>=', $from)->sum('discount_pence'),
+            'free_entries' => Ticket::query()->whereNull('order_id')->where('created_at', '>=', $from)->count(),
+            'by_competition' => $rows,
+            'by_day' => $byDay,
+        ];
+    }
+
+    // ---------- Competitions ----------
+
+    public function competitions(Request $r)
+    {
+        $q = Competition::query()->withCount(['tickets', 'instantWins', 'instantWins as instant_wins_left_count' => fn ($x) => $x->whereNull('ticket_id')])->latest();
+        if ($s = $r->query('status')) $q->where('status', $s);
+        if ($t = $r->query('type')) $q->where('type', $t);
+        return ['competitions' => $q->get()->map(fn ($c) => Present::competition($c))];
+    }
+
+    public function competition(Competition $competition)
+    {
+        $competition->loadCount('tickets');
+        return [
+            'competition' => Present::competition($competition, null, true) + ['skill_answer' => $competition->skill_answer, 'instant_win_range' => $competition->instant_win_range, 'sort' => $competition->sort],
+        ];
+    }
+
+    private function competitionRules(?Competition $c = null): array
+    {
+        return [
+            'type' => ['required', Rule::in(['vault', 'safe', 'rapid', 'free'])],
+            'title' => 'required|string|max:160',
+            'slug' => ['nullable', 'alpha_dash', Rule::unique('competitions', 'slug')->ignore($c?->id)],
+            'subtitle' => 'nullable|string|max:200',
+            'description' => 'nullable|string',
+            'image_url' => 'nullable|string|max:500',
+            'gallery' => 'nullable|array',
+            'specs' => 'nullable|array',
+            'price_pence' => 'required|integer|min:0',
+            'max_tickets' => 'nullable|integer|min:1',
+            'max_per_user' => 'nullable|integer|min:1',
+            'bundles' => 'nullable|array',
+            'bundles.*.qty' => 'required|integer|min:1',
+            'bundles.*.price_pence' => 'required|integer|min:0',
+            'status' => ['required', Rule::in(['draft', 'live', 'closed', 'drawn'])],
+            'opens_at' => 'nullable|date',
+            'early_access_hours' => 'nullable|integer|min:0|max:168',
+            'gold_only' => 'boolean',
+            'closes_at' => 'nullable|date',
+            'draw_at' => 'nullable|date',
+            'skill_question' => 'required|string|max:255',
+            'skill_options' => 'required|array|min:2|max:6',
+            'skill_answer' => 'required|integer|min:0',
+            'cash_alternative_pence' => 'nullable|integer|min:0',
+            'instant_win_range' => 'nullable|integer|min:1',
+            'draw_method' => 'nullable|string|max:60',
+            'stream_url' => 'nullable|string|max:500',
+            'featured' => 'boolean',
+            'sort' => 'nullable|integer',
+        ];
+    }
+
+    public function storeCompetition(Request $r)
+    {
+        $data = $r->validate($this->competitionRules());
+        $data['slug'] = $data['slug'] ?? Str::slug($data['title']).'-'.Str::lower(Str::random(4));
+        $data['early_access_hours'] = $data['early_access_hours'] ?? 0;
+        $c = Competition::create($data);
+        return response()->json(['competition' => Present::competition($c->loadCount('tickets'), null, true)], 201);
+    }
+
+    public function updateCompetition(Request $r, Competition $competition)
+    {
+        $data = $r->validate($this->competitionRules($competition));
+        if ($competition->tickets()->exists() && isset($data['max_tickets']) && $data['max_tickets'] < $competition->tickets()->max('number')) {
+            throw ValidationException::withMessages(['max_tickets' => 'Max tickets cannot be lower than tickets already issued.']);
+        }
+        $competition->update($data);
+        return ['competition' => Present::competition($competition->loadCount('tickets'), null, true)];
+    }
+
+    public function destroyCompetition(Competition $competition)
+    {
+        if ($competition->tickets()->exists()) throw ValidationException::withMessages(['competition' => 'Drops with entries cannot be deleted. Close it instead.']);
+        $competition->delete();
+        return ['ok' => true];
+    }
+
+    public function addInstantWins(Request $r, Competition $competition, EntryService $entries)
+    {
+        $data = $r->validate(['prizes' => 'required|array|min:1', 'prizes.*.name' => 'required|string', 'prizes.*.type' => 'required|in:physical,credit', 'prizes.*.value_pence' => 'nullable|integer|min:0', 'prizes.*.count' => 'required|integer|min:1|max:5000', 'prizes.*.image_url' => 'nullable|string']);
+        try {
+            $entries->seedInstantWins($competition, $data['prizes']);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['prizes' => $e->getMessage()]);
+        }
+        return ['instant_wins' => $competition->instantWins()->count()];
+    }
+
+    public function postalEntry(Request $r, Competition $competition, EntryService $entries)
+    {
+        $data = $r->validate(['email' => 'required|email|exists:users,email', 'skill_answer' => 'required|integer']);
+        $user = User::query()->where('email', strtolower($data['email']))->firstOrFail();
+        $ticket = $entries->issue($competition, $user, 1, null, (int) $data['skill_answer'] === $competition->skill_answer, true)->first();
+        return response()->json(['ticket' => Present::ticket($ticket->load(['competition', 'instantWin']))], 201);
+    }
+
+    // ---------- Draws ----------
+
+    public function draws()
+    {
+        return [
+            'draws' => Competition::query()->whereIn('status', ['live', 'closed', 'drawn'])->withCount(['tickets', 'tickets as valid_tickets_count' => fn ($q) => $q->where('is_valid', true)])
+                ->with('draw.winningTicket.user')->orderBy('draw_at')->get()
+                ->map(fn ($c) => ['id' => $c->id, 'title' => $c->title, 'type' => $c->type, 'status' => $c->status, 'draw_at' => $c->draw_at?->toIso8601String(), 'entries' => $c->tickets_count, 'valid_entries' => $c->valid_tickets_count, 'method' => $c->draw_method, 'draw' => $c->draw ? Present::draw($c->draw) : null]),
+        ];
+    }
+
+    public function prepareDraw(Competition $competition, DrawService $draws)
+    {
+        return ['draw' => Present::draw($draws->prepare($competition))];
+    }
+
+    public function runDraw(Competition $competition, DrawService $draws)
+    {
+        try {
+            $draw = $draws->run($competition);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['draw' => $e->getMessage()]);
+        }
+        return ['draw' => Present::draw($draw)];
+    }
+
+    // ---------- Orders, players, wallet ----------
+
+    private function orderRow(Order $o): array
+    {
+        return [
+            'reference' => $o->reference, 'status' => $o->status, 'player' => $o->user?->username ?? $o->user?->email, 'user_id' => $o->user_id,
+            'items' => $o->items->map(fn ($i) => $i->competition->title.' ×'.$i->quantity)->implode(', '),
+            'subtotal_pence' => $o->subtotal_pence, 'wallet_pence' => $o->wallet_pence, 'discount_pence' => $o->discount_pence, 'total_pence' => $o->total_pence,
+            'gateway' => $o->gateway, 'created_at' => $o->created_at->toIso8601String(), 'paid_at' => $o->paid_at?->toIso8601String(),
+        ];
+    }
+
+    public function orders(Request $r)
+    {
+        $q = Order::query()->with(['user', 'items.competition'])->latest();
+        if ($s = $r->query('status')) $q->where('status', $s);
+        if ($t = $r->query('search')) $q->where(fn ($x) => $x->where('reference', 'like', "%$t%")->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%$t%")->orWhere('username', 'like', "%$t%")));
+        return ['orders' => $q->limit(200)->get()->map(fn ($o) => $this->orderRow($o))];
+    }
+
+    public function players(Request $r)
+    {
+        $q = User::query()->withCount('tickets')->withSum(['orders as spent_pence' => fn ($x) => $x->where('status', 'paid')], 'subtotal_pence')->latest();
+        if ($t = $r->query('search')) $q->where(fn ($x) => $x->where('email', 'like', "%$t%")->orWhere('username', 'like', "%$t%")->orWhere('name', 'like', "%$t%"));
+        if ($tier = $r->query('tier')) $q->where('tier', $tier);
+        return ['players' => $q->limit(200)->get()->map(fn ($u) => ['id' => $u->id, 'username' => $u->username, 'name' => $u->name, 'email' => $u->email, 'tier' => $u->tier, 'points' => $u->points, 'wallet_pence' => $u->wallet_pence, 'tickets' => $u->tickets_count, 'spent_pence' => (int) $u->spent_pence, 'suspended' => (bool) $u->suspended_at, 'joined' => $u->created_at->toIso8601String()])];
+    }
+
+    public function player(User $user)
+    {
+        return [
+            'player' => Present::user($user) + ['suspended' => (bool) $user->suspended_at, 'joined' => $user->created_at->toIso8601String()],
+            'orders' => $user->orders()->with('items.competition', 'user')->latest()->limit(20)->get()->map(fn ($o) => $this->orderRow($o)),
+            'transactions' => $user->walletTransactions()->latest()->limit(20)->get(),
+            'claims' => $user->claims()->with(['ticket', 'competition', 'user'])->latest()->get()->map(fn ($c) => Present::claim($c)),
+        ];
+    }
+
+    public function adjustWallet(Request $r, User $user, WalletService $wallet)
+    {
+        $data = $r->validate(['amount_pence' => 'required|integer|not_in:0', 'reason' => 'required|string|max:160']);
+        try {
+            $wallet->adjust($user, $data['amount_pence'], 'admin', $data['reason']);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['amount_pence' => $e->getMessage()]);
+        }
+        return ['player' => Present::user($user->fresh())];
+    }
+
+    public function suspend(Request $r, User $user)
+    {
+        $user->forceFill(['suspended_at' => $r->boolean('suspended') ? now() : null])->save();
+        return ['ok' => true];
+    }
+
+    public function walletLedger()
+    {
+        return [
+            'liability_pence' => (int) User::query()->sum('wallet_pence'),
+            'transactions' => WalletTransaction::query()->with('user:id,username,email')->latest()->limit(200)->get()
+                ->map(fn ($t) => ['player' => $t->user?->username ?? $t->user?->email, 'amount_pence' => $t->amount_pence, 'balance_after_pence' => $t->balance_after_pence, 'type' => $t->type, 'description' => $t->description, 'created_at' => $t->created_at->toIso8601String()]),
+        ];
+    }
+
+    // ---------- Winners & photo credit ----------
+
+    public function claims(Request $r)
+    {
+        $q = PrizeClaim::query()->with(['ticket', 'competition', 'user'])->latest();
+        if ($s = $r->query('status')) $q->where('status', $s);
+        if ($r->boolean('photos')) $q->where('photo_status', 'pending');
+        return ['claims' => $q->limit(200)->get()->map(fn ($c) => Present::claim($c) + ['player_email' => $c->user->email])];
+    }
+
+    public function updateClaimStatus(Request $r, PrizeClaim $claim)
+    {
+        $data = $r->validate(['status' => 'required|in:pending,approved,shipped,delivered', 'tracking_ref' => 'nullable|string|max:80']);
+        $claim->update($data);
+        return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
+    }
+
+    public function reviewPhoto(Request $r, PrizeClaim $claim, WalletService $wallet)
+    {
+        $data = $r->validate(['decision' => 'required|in:approve,reject', 'featured' => 'boolean']);
+        if ($claim->photo_status !== 'pending') throw ValidationException::withMessages(['decision' => 'There is no photo waiting for review.']);
+
+        DB::transaction(function () use ($claim, $data, $wallet) {
+            if ($data['decision'] === 'approve') {
+                $credit = (int) Setting::get('winner_photo_credit_pence');
+                $claim->forceFill(['photo_status' => 'approved', 'photo_featured' => (bool) ($data['featured'] ?? true)])->save();
+                if ($credit > 0) $wallet->adjust($claim->user, $credit, 'photo_reward', 'Winner photo approved: '.$claim->prize_name, $claim);
+            } else {
+                $claim->forceFill(['photo_status' => 'rejected'])->save();
+            }
+        });
+        return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
+    }
+
+    // ---------- Promotions ----------
+
+    public function discountCodes()
+    {
+        return ['codes' => DiscountCode::query()->latest()->get()];
+    }
+
+    public function storeDiscountCode(Request $r)
+    {
+        $data = $r->validate(['code' => 'required|alpha_dash|max:30|unique:discount_codes,code', 'type' => 'required|in:percent,fixed', 'value' => 'required|integer|min:1', 'max_uses' => 'nullable|integer|min:1', 'min_basket_pence' => 'nullable|integer|min:0', 'expires_at' => 'nullable|date', 'active' => 'boolean']);
+        $data['code'] = strtoupper($data['code']);
+        return response()->json(['code' => DiscountCode::create($data)], 201);
+    }
+
+    public function updateDiscountCode(Request $r, DiscountCode $code)
+    {
+        $code->update($r->validate(['active' => 'boolean', 'max_uses' => 'nullable|integer|min:1', 'expires_at' => 'nullable|date']));
+        return ['code' => $code];
+    }
+
+    // ---------- Settings & inbox ----------
+
+    public function settings()
+    {
+        return ['settings' => Setting::allPublic()];
+    }
+
+    public function updateSettings(Request $r)
+    {
+        $data = $r->validate([
+            'settings' => 'required|array',
+            'settings.points_per_pound' => 'sometimes|integer|min:0',
+            'settings.min_basket_with_credit_pence' => 'sometimes|integer|min:0',
+            'settings.winner_photo_credit_pence' => 'sometimes|integer|min:0',
+            'settings.tiers' => 'sometimes|array|min:1',
+            'settings.tiers.*.key' => 'required_with:settings.tiers|string',
+            'settings.tiers.*.points' => 'required_with:settings.tiers|integer|min:0',
+            'settings.tiers.*.bonus_pence' => 'required_with:settings.tiers|integer|min:0',
+        ]);
+        foreach ($data['settings'] as $k => $v) {
+            if (array_key_exists($k, Setting::DEFAULTS)) Setting::put($k, $v);
+        }
+        return ['settings' => Setting::allPublic()];
+    }
+
+    public function messages()
+    {
+        return ['messages' => ContactMessage::query()->latest()->limit(100)->get()];
+    }
+}

@@ -1,0 +1,58 @@
+---
+// Bundle buttons + stepper inside a form that adds to the basket. Works without JS
+// (bundle buttons submit their own quantity); JS keeps the total live.
+import type { Competition } from '../lib/types';
+import { money } from '../lib/format';
+interface Props { c: Competition; cta: string; tone?: 'teal' | 'green'; qty?: number; walletPence?: number }
+const { c, cta, qty = c.bundles.find((b) => b.qty === 5) ? 5 : 1 } = Astro.props;
+const unitLabel = c.type === 'vault' ? 'TICKET' : 'ENTRY';
+const plural = c.type === 'vault' ? 'TICKETS' : 'ENTRIES';
+const disabled = !!c.block;
+---
+<form method="post" action="/basket" class="picker stack" data-picker data-price={c.price_pence} data-bundles={JSON.stringify(c.bundles)}>
+  <input type="hidden" name="action" value="add" />
+  <input type="hidden" name="id" value={c.id} />
+  <input type="hidden" name="qty" value={qty} data-qty-input />
+  <div class="bundles" role="group" aria-label="Ticket bundles">
+    {c.bundles.map((b) => (
+      <button type="button" class={`bundle ${b.qty === qty ? 'on' : ''}`} data-bundle={b.qty} aria-pressed={b.qty === qty ? 'true' : 'false'}>
+        <b>{b.qty} {b.qty === 1 ? unitLabel : plural}</b>
+        <strong>{money(b.price_pence)}</strong>
+        <small>{b.save_percent > 0 ? `SAVE ${b.save_percent}%` : ''}</small>
+      </button>
+    ))}
+  </div>
+  <div class="row" style="align-items:stretch">
+    <div class="stepper chs">
+      <button type="button" data-step="-1" aria-label="Remove a ticket">−</button>
+      <output data-qty aria-live="polite">{qty}</output>
+      <button type="button" data-step="1" aria-label="Add a ticket">+</button>
+    </div>
+    <button type="submit" class="btn btn-lg bp glow" style="flex:1 1 240px" disabled={disabled}>
+      {cta} · <span data-total>{money(c.bundles.find((b) => b.qty === qty)?.price_pence ?? qty * c.price_pence)}</span>
+    </button>
+  </div>
+</form>
+<script>
+  document.querySelectorAll<HTMLFormElement>('[data-picker]').forEach((f) => {
+    const price = Number(f.dataset.price);
+    const bundles: { qty: number; price_pence: number }[] = JSON.parse(f.dataset.bundles || '[]');
+    const input = f.querySelector<HTMLInputElement>('[data-qty-input]')!;
+    const out = f.querySelector<HTMLElement>('[data-qty]')!;
+    const total = f.querySelector<HTMLElement>('[data-total]')!;
+    const set = (q: number) => {
+      q = Math.max(1, Math.min(500, q));
+      input.value = String(q);
+      out.textContent = String(q);
+      const p = bundles.find((b) => b.qty === q)?.price_pence ?? q * price;
+      total.textContent = '£' + (p / 100).toFixed(2);
+      f.querySelectorAll<HTMLButtonElement>('[data-bundle]').forEach((b) => {
+        const on = Number(b.dataset.bundle) === q;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    };
+    f.querySelectorAll<HTMLButtonElement>('[data-bundle]').forEach((b) => b.addEventListener('click', () => set(Number(b.dataset.bundle))));
+    f.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => set(Number(input.value) + Number(b.dataset.step))));
+  });
+</script>

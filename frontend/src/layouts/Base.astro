@@ -1,0 +1,39 @@
+---
+import '../styles/global.css';
+interface Props { title?: string; description?: string; bodyClass?: string }
+const { title, description = 'UK prize competitions for gamers. Breach The Vault, scratch Security Keycards in The Safe and win gaming gear. 18+ only.', bodyClass = '' } = Astro.props;
+const fullTitle = title ? `${title} | CyberTech Vaults` : 'CyberTech Vaults | Unlock The Vault. Upgrade Your Game.';
+---
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{fullTitle}</title>
+  <meta name="description" content={description} />
+  <meta name="theme-color" content="#050708" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <meta property="og:title" content={fullTitle} />
+  <meta property="og:description" content={description} />
+  <meta property="og:image" content="/images/logo-mark-glow.webp" />
+</head>
+<body class={bodyClass}>
+  <slot />
+  <script>
+    // Live countdowns: any element with data-until="ISO date" and child [data-u="d|h|m|s"] or data-short.
+    const pad = (n: number) => String(n).padStart(2, '0');
+    function tick() {
+      document.querySelectorAll<HTMLElement>('[data-until]').forEach((el) => {
+        const ms = Math.max(0, new Date(el.dataset.until!).getTime() - Date.now());
+        const s = Math.floor(ms / 1000);
+        const v = { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
+        if (el.hasAttribute('data-short')) el.textContent = `${pad(v.d)}d ${pad(v.h)}h ${pad(v.m)}m`;
+        el.querySelectorAll<HTMLElement>('[data-u]').forEach((u) => (u.textContent = pad(v[u.dataset.u as keyof typeof v])));
+        if (ms === 0 && el.dataset.reload === '1' && !el.dataset.done) { el.dataset.done = '1'; setTimeout(() => location.reload(), 1500); }
+      });
+    }
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>

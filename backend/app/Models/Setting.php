@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+
+class Setting extends Model
+{
+    protected $primaryKey = 'key';
+    public $incrementing = false;
+    protected $keyType = 'string';
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return ['value' => 'array'];
+    }
+
+    /** Defaults agreed with CyberTech Vaults (V2 feedback). Admin can override any of them. */
+    public const DEFAULTS = [
+        'company_name' => 'CyberTech Vaults Ltd',
+        'company_number' => 'SC906299',
+        'registered_address' => 'Clyde Offices, 48 West George Street, Glasgow, G2 1BP',
+        'postal_entry_address' => 'CyberTech Vaults Ltd, Clyde Offices, 48 West George Street, Glasgow, G2 1BP',
+        'support_email' => 'support@cybertechvaults.co.uk',
+        'gateway' => 'Cashflows',
+        'points_per_pound' => 100,
+        'min_basket_with_credit_pence' => 299,
+        'winner_photo_credit_pence' => 150,
+        'basket_hold_minutes' => 10,
+        'tiers' => [
+            ['key' => 'bronze', 'name' => 'Bronze', 'points' => 0, 'bonus_pence' => 0, 'perks' => ['Free Launch Special entry', 'Draw alerts', 'Discord access']],
+            ['key' => 'silver', 'name' => 'Silver', 'points' => 2500, 'bonus_pence' => 200, 'perks' => ['Everything in Bronze', '+£2.00 site credit on unlock', '24h early access to The Vault and The Safe']],
+            ['key' => 'gold', 'name' => 'Gold', 'points' => 10000, 'bonus_pence' => 500, 'perks' => ['Everything in Silver', '+£5.00 site credit on unlock', '24h early access to The Vault and The Safe', 'Exclusive Gold-only drops', 'VIP Discord channel']],
+        ],
+        'stream_schedule' => [
+            ['day' => 'Friday', 'time' => '20:00', 'title' => 'Vault Drop draw + Safe weekly draw'],
+            ['day' => 'Sunday', 'time' => '19:00', 'title' => 'Rapid Extraction draws'],
+        ],
+        'socials' => ['discord' => '#', 'twitch' => '#', 'tiktok' => '#', 'instagram' => '#'],
+    ];
+
+    public static function get(string $key, mixed $default = null): mixed
+    {
+        $all = Cache::rememberForever('settings.all', fn () => static::query()->pluck('value', 'key')->all());
+        return $all[$key] ?? static::DEFAULTS[$key] ?? $default;
+    }
+
+    public static function put(string $key, mixed $value): void
+    {
+        static::query()->updateOrCreate(['key' => $key], ['value' => $value]);
+        Cache::forget('settings.all');
+    }
+
+    public static function allPublic(): array
+    {
+        $out = [];
+        foreach (array_keys(static::DEFAULTS) as $k) $out[$k] = static::get($k);
+        return $out;
+    }
+}

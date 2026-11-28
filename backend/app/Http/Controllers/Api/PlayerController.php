@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Competition;
+use App\Models\Order;
+use App\Models\PrizeClaim;
+use App\Models\Ticket;
+use App\Services\CheckoutService;
+use App\Services\EntryService;
+use App\Services\Payments\PaymentGateway;
+use App\Support\Present;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+class PlayerController extends Controller
+{
+    public function overview(Request $r)
+    {
+        $u = $r->user();
+        $active = Ticket::query()->where('user_id', $u->id)->with('competition')
+            ->whereHas('competition', fn ($q) => $q->where('status', 'live'))
+            ->get()->groupBy('competition_id')
+            ->map(fn ($g) => ['competition' => Present::competition($g->first()->competition->loadCount('tickets'), $u), 'tickets' => $g->count()])->values();
+
+        return [
+            'user' => Present::user($u),
+            'active_drops' => $active,
+            'unrevealed' => Ticket::query()->where('user_id', $u->id)->whereNull('revealed_at')->where('is_valid', true)
+                ->whereHas('competition', fn ($q) => $q->whereIn('type', ['safe', 'free']))->count(),
+            'wins' => PrizeClaim::query()->where('user_id', $u->id)->count(),
+            'recent_activity' => $u->walletTransactions()->latest()->limit(5)->get(['amount_pence', 'type', 'description', 'created_at']),
+        ];
+    }
+
+    public function tickets(Request $r)
+    {
+        $q = Ticket::query()->where('user_id', $r->user()->id)->with(['competition', 'instantWin'])->latest();
+        if ($s = $r->query('search')) $q->where('code', 'like', '%'.strtoupper($s).'%');
+        if ($c = $r->query('competition')) $q->whereHas('competition', fn ($x) => $x->where('slug', $c));
+        return ['tickets' => $q->limit(500)->get()->map(fn ($t) => Present::ticket($t))];
+    }
+
+    public function wallet(Request $r)
+    {
+        $u = $r->user();
+        $tx = $u->walletTransactions()->latest()->limit(100)->get();
+        return [
+            'balance_pence' => $u->wallet_pence,
+            'won_pence' => (int) $u->walletTransactions()->whereIn('type', ['instant_win', 'photo_reward', 'tier_bonus'])->sum('amount_pence'),
+            'spent_pence' => (int) -$u->walletTransactions()->where('type', 'purchase')->sum('amount_pence'),
+            'transactions' => $tx->map(fn ($t) => ['amount_pence' => $t->amount_pence, 'balance_after_pence' => $t->balance_after_pence, 'type' => $t->type, 'description' => $t->description, 'created_at' => $t->created_at->toIso8601String()]),
+        ];
+    }
+
+    public function claims(Request $r)
+    {
+        return ['claims' => PrizeClaim::query()->where('user_id', $r->user()->id)->with(['ticket', 'competition', 'user'])->latest()->get()->map(fn ($c) => Present::claim($c))];
+    }
+
+    public function updateClaim(Request $r, PrizeClaim $claim)
+    {
+        abort_unless($claim->user_id === $r->user()->id, 404);
+        $data = $r->validate([
+            'delivery_address' => 'sometimes|array',
+            'delivery_address.line1' => 'required_with:delivery_address|string|max:120',
+            'delivery_address.line2' => 'nullable|string|max:120',
+            'delivery_address.city' => 'required_with:delivery_address|string|max:80',
+            'delivery_address.postcode' => 'required_with:delivery_address|string|max:12',
+            'id_document' => 'sometimes|file|mimes:jpg,jpeg,png,pdf|max:10240',
+        ]);
+        if (isset($data['delivery_address'])) $claim->delivery_address = $data['delivery_address'];
+        if ($r->hasFile('id_document')) $claim->id_document_path = $r->file('id_document')->store('id-documents', 'local');
+        $claim->save();
+        return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
+    }
+
+    public function uploadPhoto(Request $r, PrizeClaim $claim)
+    {
+        abort_unless($claim->user_id === $r->user()->id, 404);
+        if ($claim->photo_status === 'approved') throw ValidationException::withMessages(['photo' => 'You have already earned credit for this prize.']);
+        $r->validate(['photo' => 'required|image|max:10240']);
+        $claim->forceFill(['photo_path' => $r->file('photo')->store('winner-photos', 'public'), 'photo_status' => 'pending'])->save();
+        return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
+    }
+
+    public function updateProfile(Request $r)
+    {
+        $u = $r->user();
+        $data = $r->validate([
+            'first_name' => 'sometimes|string|max:60',
+            'last_name' => 'sometimes|string|max:60',
+            'email' => 'sometimes|email|unique:users,email,'.$u->id,
+            'phone' => 'nullable|string|max:30',
+            'discord_handle' => 'nullable|string|max:60',
+            'marketing_opt_in' => 'sometimes|boolean',
+            'delivery_address' => 'nullable|array',
+        ]);
+        $u->fill($data);
+        if (isset($data['first_name']) || isset($data['last_name'])) $u->name = trim(($u->first_name ?? '').' '.($u->last_name ?? ''));
+        $u->save();
+        return ['user' => Present::user($u)];
+    }
+
+    public function updatePassword(Request $r)
+    {
+        $data = $r->validate(['current_password' => 'required', 'password' => 'required|string|min:8|confirmed']);
+        if (! Hash::check($data['current_password'], $r->user()->password)) throw ValidationException::withMessages(['current_password' => 'Current password is incorrect.']);
+        $r->user()->update(['password' => $data['password']]);
+        return ['ok' => true];
+    }
+
+    /** Responsible play: limits can be lowered immediately; raising one waits 24 hours is left to support. */
+    public function playLimits(Request $r)
+    {
+        $u = $r->user();
+        $data = $r->validate([
+            'monthly_limit_pence' => 'nullable|integer|min:0',
+            'cooling_off_hours' => 'nullable|integer|in:24,72,168,720',
+            'self_exclude_months' => 'nullable|integer|in:6,12,60',
+        ]);
+        if (array_key_exists('monthly_limit_pence', $data)) {
+            $new = $data['monthly_limit_pence'];
+            if ($u->monthly_limit_pence !== null && ($new === null || $new > $u->monthly_limit_pence)) {
+                throw ValidationException::withMessages(['monthly_limit_pence' => 'To raise or remove a limit, contact support. Increases take effect after 24 hours.']);
+            }
+            $u->monthly_limit_pence = $new;
+        }
+        if (! empty($data['cooling_off_hours'])) $u->cooling_off_until = now()->addHours($data['cooling_off_hours']);
+        if (! empty($data['self_exclude_months'])) $u->self_excluded_until = now()->addMonths($data['self_exclude_months']);
+        $u->save();
+        return ['user' => Present::user($u)];
+    }
+
+    public function checkout(Request $r, CheckoutService $checkout)
+    {
+        $data = $r->validate([
+            'items' => 'required|array|min:1',
+            'items.*.competition_id' => 'required|integer',
+            'items.*.quantity' => 'required|integer|min:1|max:500',
+            'items.*.skill_answer' => 'nullable|integer|min:0|max:9',
+            'discount_code' => 'nullable|string',
+            'use_wallet' => 'boolean',
+            'agree' => 'boolean',
+        ]);
+        [$order, $redirect] = $checkout->checkout($r->user(), $data['items'], $data['discount_code'] ?? null, (bool) ($data['use_wallet'] ?? false), (bool) ($data['agree'] ?? false));
+        return ['order' => $this->order($order), 'redirect_url' => $redirect];
+    }
+
+    /** Called when the player returns from the hosted payment page. */
+    public function confirmPayment(Request $r, string $reference, CheckoutService $checkout, PaymentGateway $gateway)
+    {
+        $order = Order::query()->where('reference', $reference)->where('user_id', $r->user()->id)->firstOrFail();
+        if ($order->status === 'pending') {
+            if ($ref = $gateway->confirm($order, $r->only(['status', 'paymentjobref', 'paymentref']))) {
+                $order = $checkout->fulfil($order, $ref);
+            } elseif (in_array($r->input('status'), ['failed', 'cancelled'], true)) {
+                $order->forceFill(['status' => $r->input('status') === 'failed' ? 'failed' : 'cancelled'])->save();
+            }
+        }
+        return ['order' => $this->order($order->fresh())];
+    }
+
+    public function showOrder(Request $r, string $reference)
+    {
+        $order = Order::query()->where('reference', $reference)->where('user_id', $r->user()->id)->firstOrFail();
+        return ['order' => $this->order($order)];
+    }
+
+    private function order(Order $o): array
+    {
+        $o->loadMissing(['items.competition', 'tickets.competition', 'tickets.instantWin']);
+        return [
+            'reference' => $o->reference,
+            'status' => $o->status,
+            'subtotal_pence' => $o->subtotal_pence,
+            'discount_pence' => $o->discount_pence,
+            'wallet_pence' => $o->wallet_pence,
+            'total_pence' => $o->total_pence,
+            'paid_at' => $o->paid_at?->toIso8601String(),
+            'items' => $o->items->map(fn ($i) => ['title' => $i->competition->title, 'type' => $i->competition->type, 'slug' => $i->competition->slug, 'quantity' => $i->quantity, 'line_pence' => $i->line_pence, 'skill_correct' => $i->skill_correct]),
+            'tickets' => $o->tickets->map(fn ($t) => Present::ticket($t)),
+        ];
+    }
+
+    /** Scratch the Security Keycard: reveals whether a ticket holds an instant win. */
+    public function reveal(Request $r, string $code)
+    {
+        $t = Ticket::query()->where('code', $code)->where('user_id', $r->user()->id)->with(['competition', 'instantWin'])->firstOrFail();
+        if (! $t->revealed_at) $t->forceFill(['revealed_at' => now()])->save();
+        return ['ticket' => Present::ticket($t->fresh(['competition', 'instantWin'])), 'next' => Ticket::query()->where('user_id', $r->user()->id)->whereNull('revealed_at')->where('is_valid', true)->where('competition_id', $t->competition_id)->value('code')];
+    }
+
+    public function freeEntry(Request $r, EntryService $entries)
+    {
+        $data = $r->validate(['competition_id' => 'required|integer', 'skill_answer' => 'required|integer', 'agree' => 'accepted'], ['agree.accepted' => 'Please confirm you are 18+ and accept the terms.', 'skill_answer.required' => 'Answer the skill question to claim your ticket.']);
+        $u = $r->user();
+        if ($reason = $u->isBlockedFromPlay()) throw ValidationException::withMessages(['account' => $reason]);
+        $c = Competition::query()->withCount('tickets')->where('type', 'free')->findOrFail($data['competition_id']);
+        if ($c->entryBlockReason($u)) throw ValidationException::withMessages(['competition_id' => 'This free draw is closed.']);
+        if ($c->tickets()->where('user_id', $u->id)->exists()) throw ValidationException::withMessages(['competition_id' => 'You have already claimed your free ticket.']);
+
+        $ticket = $entries->issue($c, $u, 1, null, (int) $data['skill_answer'] === $c->skill_answer)->first();
+        return response()->json(['ticket' => Present::ticket($ticket->load(['competition', 'instantWin']))], 201);
+    }
+}

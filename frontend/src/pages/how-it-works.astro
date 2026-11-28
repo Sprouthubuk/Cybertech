@@ -1,0 +1,32 @@
+---
+import Site from '../layouts/Site.astro';
+import PageHead from '../components/PageHead.astro';
+const s = Astro.locals.settings;
+const faqs = [
+  ['How are ticket numbers allocated?', 'At random from the remaining pool when your payment is confirmed. Each ticket gets a unique encrypted code (CTV-XXXX-XXXX-XXXX) sealed to that number.'],
+  ['What is the skill question?', 'UK law requires a skill element. Each competition has a multiple-choice question. Incorrect answers mean those entries are not valid for the draw or instant wins.'],
+  ['How do Safe instant wins work?', 'Instant-win ticket numbers are locked in before the drop opens. Every Safe entry is a Security Keycard: scratch it to reveal whether your code holds a prize. Credit wins go straight to your wallet.'],
+  ['How are main draws run?', 'Live on stream. We publish a SHA-256 fingerprint of a secret seed before the draw, then reveal the seed afterwards so anyone can re-check the winner on the results page.'],
+  ['What is site credit?', 'Credit from instant wins, clearance bonuses and winner photos. Use it at checkout (minimum basket £' + ((s.min_basket_with_credit_pence ?? 299) / 100).toFixed(2) + '). It has no cash value.'],
+  ['What is Vault Clearance?', `Earn ${s.points_per_pound ?? 100} points per £1 on paid entries. Silver and Gold unlock bonus credit and 24-hour early access to The Vault and The Safe.`],
+  ['Is there a free way to enter?', 'Yes. Every paid drop has a free postal entry route, and the Launch Special is free to enter online.'],
+  ['When will I get my prize?', 'Once you confirm delivery details and ID in My Wins, we verify and dispatch. You can track progress in your account.'],
+];
+---
+<Site title="How it works & FAQs">
+  <div class="wrap">
+    <PageHead kicker="HOW A BREACH WORKS" title="How it works" sub="Pick a drop, answer the skill question, get your encrypted codes and breach." />
+    <ol class="steps">
+      {[['01', 'Pick your drop', 'The Vault, The Safe, Rapid Extraction or the free Launch Special. Bundles of 3, 5 and 10 save you more.'], ['02', 'Answer & secure', `Answer the skill question, confirm you're 18+ and pay securely with ${s.gateway ?? 'Cashflows'}.`], ['03', 'Get your codes', 'Each entry is issued as an encrypted code, sealed to one ticket number.'], ['04', 'Breach & win', 'Scratch Safe keycards for instant wins. Main draws run live on stream.']].map(([n, t, d]) => <li class="card ch"><span class="d ac" style="font-size:34px">{n}</span><span class="d" style="font-size:19px">{t}</span><span class="sub" style="font-size:15px">{d}</span></li>)}
+    </ol>
+    <h2 style="font-size:24px;letter-spacing:.08em;margin:48px 0 16px">FAQS</h2>
+    <div class="stack" style="gap:10px">{faqs.map(([q, a]) => <details class="card ch faq"><summary class="d">{q}</summary><p class="sub">{a}</p></details>)}</div>
+    <div class="card ch between" style="margin-top:24px"><span class="sub">Still stuck? Our team replies within one working day.</span><a href="/contact" class="btn bp">CONTACT US</a></div>
+  </div>
+</Site>
+<style>
+  .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
+  .steps li{display:flex;flex-direction:column;gap:8px}
+  .faq{padding:0}.faq summary{cursor:pointer;padding:18px 22px;font-size:17px;list-style:none}.faq summary::after{content:'+';float:right;color:var(--teal)}.faq[open] summary::after{content:'−'}
+  .faq p{margin:0;padding:0 22px 18px}
+</style>

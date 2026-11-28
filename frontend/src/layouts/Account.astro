@@ -1,0 +1,43 @@
+---
+import Site from './Site.astro';
+import { money } from '../lib/format';
+interface Props { title: string; active: string }
+const { title, active } = Astro.props;
+const u = Astro.locals.user!;
+const items = [
+  ['home', '/account', 'Overview'],
+  ['entries', '/account/entries', 'My encrypted entries'],
+  ['breach', '/breach', 'Scratch keycards'],
+  ['wins', '/account/wins', 'My wins & claims'],
+  ['wallet', '/account/wallet', 'Wallet'],
+  ['tiers', '/tiers', 'Vault Clearance'],
+  ['settings', '/account/settings', 'Settings'],
+  ['play-safe', '/account/play-safe', 'Responsible play'],
+];
+---
+<Site title={title} ticker={false}>
+  <div class="wrap acc">
+    <aside class="card ch side">
+      <div class="row" style="flex-wrap:nowrap">
+        <img src={`/images/tier-${u.tier.tier}.webp`} alt={`${u.tier.tier_name} clearance`} width="56" height="56" />
+        <div style="min-width:0"><div class="d" style="font-size:18px;overflow:hidden;text-overflow:ellipsis">{u.username ?? u.first_name}</div><div class="lbl" style="font-size:12px">{u.tier.tier_name.toUpperCase()} CLEARANCE</div></div>
+      </div>
+      <div class="between chs" style="background:var(--bg);border:1px solid var(--line);padding:10px 12px"><span class="lbl" style="font-size:12px">WALLET</span><b class="d ac" style="font-size:20px">{money(u.wallet_pence)}</b></div>
+      <nav aria-label="Account">
+        {items.map(([k, href, label]) => <a href={href} class={k === active ? 'on' : ''} aria-current={k === active ? 'page' : undefined}>{label}</a>)}
+      </nav>
+      <form method="post" action="/logout"><button class="btn btn-sm bo" style="width:100%">LOG OUT</button></form>
+    </aside>
+    <div class="main"><slot /></div>
+  </div>
+</Site>
+<style>
+  .acc{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+  .side{flex:1 1 260px;max-width:300px;display:flex;flex-direction:column;gap:16px;padding:20px}
+  .side nav{display:flex;flex-direction:column;gap:2px}
+  .side nav a{padding:10px 12px;color:#C9D6D4;font-family:var(--f-label);font-weight:600;font-size:15px;border-left:2px solid transparent}
+  .side nav a:hover{color:var(--teal)}
+  .side nav a.on{color:var(--teal);border-left-color:var(--teal);background:rgba(0,244,200,.06)}
+  .main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:20px}
+  @media (max-width:900px){.side{max-width:none}}
+</style>

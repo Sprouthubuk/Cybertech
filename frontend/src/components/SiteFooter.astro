@@ -1,0 +1,26 @@
+---
+const s = Astro.locals.settings ?? {};
+---
+<footer class="ftr">
+  <div class="in">
+    <div class="stack" style="gap:12px">
+      <img src="/images/logo-mark-white.webp" alt="CyberTech Vaults" width="44" height="47" />
+      <span class="mut" style="font-size:14px">CyberTech Vaults Ltd. UK prize competitions for gamers. 18+ only. Play responsibly.</span>
+    </div>
+    <nav aria-label="Competitions"><span>COMPETITIONS</span><a href="/competitions?type=vault">Vault Drops</a><a href="/competitions?type=safe">The Safe</a><a href="/competitions?type=rapid">Rapid Extraction</a><a href="/winners">Winners Archive</a><a href="/results">Draw results</a></nav>
+    <nav aria-label="Help"><span>HELP</span><a href="/how-it-works">How it works &amp; FAQs</a><a href="/policies/postal-entry">Free postal entry</a><a href="/contact">Contact us</a><a href="/results#verify">Verify a code</a></nav>
+    <nav aria-label="Legal"><span>PLAY SAFE</span><a href="/account/play-safe">Spend limits &amp; self-exclusion</a><a href="/policies/responsible-play">Responsible play</a><a href="/policies/terms">Terms &amp; conditions</a><a href="/policies/privacy">Privacy policy</a><a href="/policies/cookies">Cookies</a></nav>
+  </div>
+  <div class="base">
+    <span>© {new Date().getFullYear()} {s.company_name ?? 'CyberTech Vaults Ltd'} · Company no. {s.company_number ?? 'SC906299'} · {s.registered_address ?? 'Clyde Offices, 48 West George Street, Glasgow, G2 1BP'}</span>
+    <span>Payments secured by {s.gateway ?? 'Cashflows'} · <a href={`mailto:${s.support_email ?? 'support@cybertechvaults.co.uk'}`}>{s.support_email ?? 'support@cybertechvaults.co.uk'}</a></span>
+  </div>
+</footer>
+<style>
+  .ftr{margin-top:72px;border-top:1px solid var(--line-2);background:var(--bg)}
+  .in{max-width:1360px;margin:0 auto;padding:40px 32px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:28px}
+  nav{display:flex;flex-direction:column;gap:8px;font-size:15px}
+  nav span{font-family:var(--f-label);font-weight:700;letter-spacing:.14em;color:var(--ink)}
+  nav a{color:#9FB2B0}nav a:hover{color:var(--teal)}
+  .base{max-width:1360px;margin:0 auto;padding:16px 32px 32px;border-top:1px solid var(--line-3);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:var(--dim)}
+</style>

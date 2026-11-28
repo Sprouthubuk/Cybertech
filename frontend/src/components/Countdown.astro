@@ -1,0 +1,10 @@
+---
+import { parts } from '../lib/format';
+interface Props { until: string | null | undefined; tone?: '' | 'green' | 'gold'; small?: boolean; units?: number; reload?: boolean }
+const { until, tone = '', small = false, units = 4, reload = false } = Astro.props;
+const p = parts(until).slice(0, units);
+const keys = ['d', 'h', 'm', 's'];
+---
+<div class={`cd ${tone} ${small ? 'sm' : ''}`} data-until={until ?? ''} data-reload={reload ? '1' : undefined} style={units !== 4 ? `grid-template-columns:repeat(${units},minmax(0,1fr))` : undefined} role="timer">
+  {p.map((u, i) => (<div class="chs"><b data-u={keys[i]}>{u.v}</b><span>{u.l}</span></div>))}
+</div>

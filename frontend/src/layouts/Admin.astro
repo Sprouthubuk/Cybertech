@@ -1,0 +1,55 @@
+---
+import Base from './Base.astro';
+import Logo from '../components/Logo.astro';
+interface Props { title: string; active: string }
+const { title, active } = Astro.props;
+const u = Astro.locals.user!;
+const groups: [string, [string, string, string][]][] = [
+  ['OVERVIEW', [['home', '/admin', 'Dashboard'], ['reports', '/admin/reports', 'Reports']]],
+  ['COMPETITIONS', [['comps', '/admin/competitions', 'All drops'], ['new', '/admin/competitions/new', 'New drop'], ['draws', '/admin/draws', 'Draws']]],
+  ['PLAYERS', [['orders', '/admin/orders', 'Orders'], ['players', '/admin/players', 'Players'], ['winners', '/admin/winners', 'Winners & photos'], ['wallet', '/admin/wallet', 'Wallet ledger'], ['messages', '/admin/messages', 'Inbox']]],
+  ['SETTINGS', [['promos', '/admin/promos', 'Promotions'], ['settings', '/admin/settings', 'Site settings']]],
+];
+---
+<Base title={`${title} · Control Room`}>
+  <div class="shell">
+    <aside class="side">
+      <Logo size="sm" href="/admin" sub="CONTROL" />
+      {groups.map(([g, items]) => (
+        <nav aria-label={g}><span>{g}</span>{items.map(([k, href, label]) => <a href={href} class={k === active ? 'on' : ''} aria-current={k === active ? 'page' : undefined}>{label}</a>)}</nav>
+      ))}
+      <div class="who"><div style="color:var(--ink);font-weight:600">{u.name}</div><div><a href="/">View site</a> · <form method="post" action="/logout" style="display:inline"><button class="link">Sign out</button></form></div></div>
+    </aside>
+    <main class="main">
+      <div class="top"><h1 class="d" style="font-size:28px">{title}</h1><slot name="actions" /></div>
+      <slot />
+    </main>
+  </div>
+</Base>
+<style is:global>
+  .shell{min-height:100vh;display:flex;flex-wrap:wrap;background:#06090A;font-size:15px}
+  .shell .card{background:var(--panel);border:1px solid #1E262B;padding:20px}
+  .shell .t{font-size:14px}
+  .shell .t td{padding:10px}
+  .shell .inp{min-height:42px;font-size:15px;padding:8px 12px}
+  .shell .btn{min-height:40px;font-size:14px;padding:0 14px;letter-spacing:.1em}
+  .shell .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+  .shell .kpis .card{display:flex;flex-direction:column;gap:2px}
+  .shell .kpis b{font-family:var(--f-display);font-size:26px}
+  .shell .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .shell .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media (max-width:900px){.shell .g2,.shell .g3{grid-template-columns:1fr}}
+</style>
+<style>
+  .side{flex:1 1 248px;max-width:248px;background:#080B0D;border-right:1px solid var(--line-2);padding:20px 14px;display:flex;flex-direction:column;gap:20px}
+  nav{display:flex;flex-direction:column;gap:2px}
+  nav span{font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.18em;color:var(--dim);padding:0 10px 6px}
+  nav a{padding:8px 10px;color:#C9D6D4;font-family:var(--f-label);font-weight:600;border-left:2px solid transparent}
+  nav a:hover{color:var(--teal)}
+  nav a.on{color:var(--teal);border-left-color:var(--teal);background:rgba(0,244,200,.06)}
+  .who{margin-top:auto;padding:12px 10px;border-top:1px solid var(--line-2);font-size:14px;color:var(--mut)}
+  .link{background:none;border:0;color:var(--teal);cursor:pointer;padding:0}
+  .main{flex:999 1 640px;min-width:0;padding:24px 28px;display:flex;flex-direction:column;gap:16px}
+  .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+  @media (max-width:900px){.side{max-width:none}}
+</style>

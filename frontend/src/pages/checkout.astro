@@ -1,0 +1,119 @@
+---
+import Site from '../layouts/Site.astro';
+import PageHead from '../components/PageHead.astro';
+import SkillQuestion from '../components/SkillQuestion.astro';
+import Flash from '../components/Flash.astro';
+import { api, ApiError } from '../lib/api';
+import { readBasket, writeBasket } from '../lib/basket';
+import { money, typeLabel, typeColor } from '../lib/format';
+
+const { cookies, locals, request, redirect } = Astro;
+const lines = readBasket(cookies);
+if (!lines.length) return redirect('/basket');
+
+let errors: Record<string, string> = {};
+let error: string | null = null;
+let answers: Record<number, string> = {};
+let code = '';
+let useWallet = (locals.user?.wallet_pence ?? 0) > 0;
+let agree = false;
+
+if (request.method === 'POST') {
+  const f = await request.formData();
+  code = String(f.get('discount_code') ?? '').trim();
+  useWallet = f.get('use_wallet') === 'on';
+  agree = f.get('agree') === 'on';
+  for (const l of lines) {
+    const a = f.get(`answer_${l.id}`);
+    if (a !== null) answers[l.id] = String(a);
+  }
+  if (f.get('intent') === 'pay') {
+    try {
+      const res = await api('/checkout', {
+        token: locals.token,
+        body: {
+          items: lines.map((l) => ({ competition_id: l.id, quantity: l.qty, skill_answer: answers[l.id] !== undefined ? Number(answers[l.id]) : null })),
+          discount_code: code || null,
+          use_wallet: useWallet,
+          agree,
+        },
+      });
+      writeBasket(cookies, []);
+      return redirect(res.redirect_url ?? `/orders/${res.order.reference}?new=1`);
+    } catch (e) {
+      if (e instanceof ApiError) { errors = e.errors; error = e.first; } else error = 'Payment could not be started. Please try again.';
+    }
+  }
+}
+
+let quote: any;
+try {
+  quote = await api('/basket/quote', { token: locals.token, body: { items: lines.map((l) => ({ competition_id: l.id, quantity: l.qty })), discount_code: code || null, use_wallet: useWallet } });
+} catch (e) {
+  if (e instanceof ApiError && e.errors.discount_code) {
+    errors.discount_code = e.errors.discount_code;
+    code = '';
+    quote = await api('/basket/quote', { token: locals.token, body: { items: lines.map((l) => ({ competition_id: l.id, quantity: l.qty })), use_wallet: useWallet } });
+  } else return redirect('/basket');
+}
+const user = locals.user!;
+const s = locals.settings;
+const holdMins = s.basket_hold_minutes ?? 10;
+---
+<Site title="Checkout" ticker={false}>
+  <div class="wrap">
+    <PageHead kicker="SECURE CHECKOUT" title="Checkout" sub={`Payments processed by ${s.gateway ?? 'Cashflows'}. Card, Apple Pay and Google Pay.`} />
+    <Flash error={error} />
+    <form method="post" class="layout">
+      <div class="stack">
+        <section class="card ch stack">
+          <div class="between"><h2 style="font-size:20px;letter-spacing:.06em">YOUR DROPS</h2><span class="lbl ac" style="font-size:12px">TICKETS ALLOCATED AT RANDOM WHEN YOU PAY</span></div>
+          {quote.lines.map((l: any) => (
+            <div class="between" style="border-bottom:1px solid var(--line-3);padding-bottom:12px">
+              <div class="row"><img src={l.competition.image_url} alt="" style="width:56px;height:56px;object-fit:contain" /><div><div style="font-weight:600">{l.competition.title}</div><div class="mut" style="font-size:14px">{l.quantity} {l.quantity === 1 ? 'entry' : 'entries'}{l.saving_pence ? ` (bundle, save ${money(l.saving_pence)})` : ''}</div></div></div>
+              <span class="d" style="font-size:18px">{money(l.line_pence)}</span>
+            </div>
+          ))}
+        </section>
+
+        <section class="card ch stack" style="gap:14px">
+          <div class="between"><h2 style="font-size:20px;letter-spacing:.06em">SKILL QUESTIONS</h2><span class="mut" style="font-size:13px">One per competition · answer correctly for a valid entry</span></div>
+          {quote.lines.map((l: any) => (
+            <>
+              <SkillQuestion name={`answer_${l.competition.id}`} question={l.competition.skill_question} options={l.competition.skill_options} label={l.competition.title.toUpperCase()} color={typeColor[l.competition.type]} selected={answers[l.competition.id] ?? null} />
+              {errors[`items.${quote.lines.indexOf(l)}.skill_answer`] && <span class="err">{errors[`items.${quote.lines.indexOf(l)}.skill_answer`]}</span>}
+            </>
+          ))}
+          <label class="check"><input type="checkbox" name="agree" required checked={agree} /><span>I confirm I am 18 or over, a UK resident, and I accept the <a href="/policies/terms" target="_blank">terms &amp; conditions</a>.</span></label>
+          {errors.agree && <span class="err">{errors.agree}</span>}
+        </section>
+      </div>
+
+      <aside class="card ch stack" style="position:sticky;top:20px">
+        <h2 style="font-size:20px;letter-spacing:.06em">ORDER SUMMARY</h2>
+        <div class="between sub"><span>Subtotal</span><span>{money(quote.subtotal_pence)}</span></div>
+        {quote.discount_pence > 0 && <div class="between ok"><span>Discount ({code})</span><span>−{money(quote.discount_pence)}</span></div>}
+        {quote.wallet_pence > 0 && <div class="between ok"><span>Wallet credit</span><span>−{money(quote.wallet_pence)}</span></div>}
+        <div class="between d" style="font-size:24px;border-top:1px solid var(--line-2);padding-top:10px"><span>TO PAY</span><span class="ac">{money(quote.total_pence)}</span></div>
+
+        <div class="fld"><label class="lbl" for="dc">Discount code</label>
+          <div class="row" style="flex-wrap:nowrap"><input id="dc" class="inp" name="discount_code" value={code} style="text-transform:uppercase" /><button class="btn btn-sm bo" name="intent" value="apply" formnovalidate>APPLY</button></div>
+          {errors.discount_code && <span class="err">{errors.discount_code}</span>}
+        </div>
+        {user.wallet_pence > 0 && (
+          <label class="check"><input type="checkbox" name="use_wallet" checked={useWallet} onchange="this.form.requestSubmit(this.form.querySelector('[value=apply]'))" /><span>Use wallet balance ({money(user.wallet_pence)})<br /><span class="mut" style="font-size:13px">Minimum basket {money(quote.min_basket_with_credit_pence)} when using site credit.</span></span></label>
+        )}
+        {errors.use_wallet && <span class="err">{errors.use_wallet}</span>}
+        {errors.limit && <span class="err">{errors.limit}</span>}
+
+        <button class="btn btn-lg bp glow" name="intent" value="pay">{quote.total_pence > 0 ? `PAY ${money(quote.total_pence)} SECURELY` : 'CONFIRM ORDER'}</button>
+        <span class="mut" style="font-size:13px;text-align:center">Tickets are held for {holdMins} minutes while you pay. You'll be taken to the {s.gateway ?? 'Cashflows'} secure payment page.</span>
+        <a href="/basket" class="mut" style="text-align:center;font-size:14px">← Back to basket</a>
+      </aside>
+    </form>
+  </div>
+</Site>
+<style>
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+  @media (max-width:980px){.layout{grid-template-columns:1fr}}
+</style>

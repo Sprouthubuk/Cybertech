@@ -1,0 +1,14 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { adminApi } from '../../lib/admin';
+import { money, dateTime } from '../../lib/format';
+const status = Astro.url.searchParams.get('status') ?? '';
+const search = Astro.url.searchParams.get('search') ?? '';
+const { orders } = await adminApi(Astro)('/orders?' + new URLSearchParams({ status, search }));
+---
+<Admin title="Orders" active="orders">
+  <form method="get" class="row"><input name="search" class="inp" placeholder="Reference, email or username" value={search} style="max-width:320px" /><select name="status" class="inp" style="width:auto"><option value="">All statuses</option>{['paid', 'pending', 'failed', 'cancelled', 'refunded'].map((s) => <option selected={s === status}>{s}</option>)}</select><button class="btn bo">FILTER</button></form>
+  <div class="card scroll-x"><table class="t" style="min-width:1000px"><thead><tr><th>REFERENCE</th><th>PLAYER</th><th>ITEMS</th><th>SUBTOTAL</th><th>CREDIT</th><th>DISCOUNT</th><th>CARD</th><th>STATUS</th><th>DATE</th></tr></thead><tbody>
+    {orders.map((o: any) => <tr><td class="code" style="font-size:13px">{o.reference}</td><td><a href={`/admin/players/${o.user_id}`}>{o.player}</a></td><td class="mut" style="font-size:13px">{o.items}</td><td>{money(o.subtotal_pence)}</td><td>{o.wallet_pence ? money(o.wallet_pence) : '—'}</td><td>{o.discount_pence ? money(o.discount_pence) : '—'}</td><td>{money(o.total_pence)}</td><td><span class={`chip ${o.status === 'paid' ? 'ok' : o.status === 'pending' ? 'gold' : 'bad'}`}>{o.status}</span></td><td class="mut">{dateTime(o.created_at)}</td></tr>)}
+  </tbody></table></div>
+</Admin>

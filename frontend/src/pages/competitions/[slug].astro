@@ -1,0 +1,205 @@
+---
+import Site from '../../layouts/Site.astro';
+import Countdown from '../../components/Countdown.astro';
+import BundlePicker from '../../components/BundlePicker.astro';
+import SkillQuestion from '../../components/SkillQuestion.astro';
+import Flash from '../../components/Flash.astro';
+import { api, ApiError } from '../../lib/api';
+import { money, moneyShort, num, typeLabel, typeColor, date, dateTime } from '../../lib/format';
+import type { Competition, TicketView } from '../../lib/types';
+
+const { slug } = Astro.params;
+const { locals, request, redirect } = Astro;
+let error: string | null = null;
+
+// Free draw claim
+if (request.method === 'POST') {
+  if (!locals.user) return redirect(`/login?next=/competitions/${slug}`);
+  const f = await request.formData();
+  try {
+    const res = await api('/free-entry', { token: locals.token, body: { competition_id: Number(f.get('competition_id')), skill_answer: f.get('skill_answer') === null ? null : Number(f.get('skill_answer')), agree: f.get('agree') === 'on' } });
+    return redirect(`/breach?code=${res.ticket.code}`);
+  } catch (e) {
+    error = e instanceof ApiError ? e.first : 'Could not claim your ticket.';
+  }
+}
+
+let c: Competition;
+try {
+  c = (await api<{ competition: Competition }>(`/competitions/${slug}`, { token: locals.token })).competition;
+} catch {
+  return Astro.rewrite('/404');
+}
+
+let myTickets: TicketView[] = [];
+if (locals.user && c.my_tickets) {
+  myTickets = (await api<{ tickets: TicketView[] }>(`/account/tickets?competition=${c.slug}`, { token: locals.token })).tickets;
+}
+const s = locals.settings;
+const user = locals.user;
+const isSafe = c.type === 'safe';
+const isFree = c.type === 'free';
+const titleMain = c.title.includes(':') ? c.title.split(':').slice(1).join(':').trim() : c.title;
+const kicker = c.title.includes(':') ? c.title.split(':')[0] : typeLabel[c.type];
+const blockMsg: Record<string, string> = {
+  locked: `Early access for Silver & Gold. Opens for you ${dateTime(c.opens_for_you_at)}.`,
+  gold_only: 'This is a Gold-only drop. Reach Gold clearance to enter.',
+  sold_out: 'Sold out. Every ticket has been breached.',
+  closed: 'This drop is closed.',
+};
+const instant = c.instant_wins ?? [];
+const sealed = instant.filter((w) => !w.won).length;
+const tab = Astro.url.searchParams.get('tab') ?? (myTickets.length ? 'entries' : 'prize');
+const tabs = [['entries', 'YOUR ENTRIES'], ['prize', isSafe ? 'PRIZE POOL' : 'PRIZE DETAILS'], ['draw', 'DRAW INFO']];
+const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
+---
+<Site title={c.title} description={c.subtitle ?? undefined}>
+  <div class="wrap">
+    <nav class="lbl crumbs" aria-label="Breadcrumb"><a href="/">HOME</a> / <a href={`/competitions?type=${c.type}`}>{typeLabel[c.type]}</a> / <span style="color:var(--ink)">{titleMain.toUpperCase()}</span></nav>
+    <Flash error={error} info={Astro.url.searchParams.get('welcome') ? 'Welcome to CyberTech Vaults! Claim your free Launch Special ticket below.' : null} />
+
+    <div class="top">
+      <!-- GALLERY / HERO ART -->
+      <div class="stack" style="gap:14px">
+        <div class={`art ch ${isSafe ? 'safe' : ''}`}>
+          <img class="cv-glow main" src={c.image_url ?? '/images/vault-door-square.webp'} alt={c.title} />
+          <span class="tag chs" style={`position:absolute;top:16px;left:16px;color:${typeColor[c.type]};border-color:${typeColor[c.type]}`}>{typeLabel[c.type]}</span>
+          {c.type === 'vault' && <img src="/images/mascot-sitting.webp" alt="" class="mascot hide-sm" />}
+        </div>
+        {(c.gallery?.length ?? 0) > 0 && (
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+            {c.gallery!.map((g) => <div class="thumb chs"><img src={g} alt="" /></div>)}
+          </div>
+        )}
+      </div>
+
+      <!-- ENTRY PANEL -->
+      <div class="stack" style="gap:20px">
+        <div class="lbl ok row" style="gap:8px;font-size:14px;letter-spacing:.16em"><span class="dot pulse"></span>{c.block === 'locked' ? 'EARLY ACCESS' : c.status === 'live' ? 'BREACH ACTIVE' : 'CLOSED'} · {kicker.toUpperCase()}</div>
+        {isSafe && <img src="/images/banner-safe.webp" alt="The Safe" style="height:92px;width:auto;align-self:flex-start" />}
+        <h1 class="h1">{isFree ? <>Win an <span class="ok">ASUS ROG Xbox Ally</span> for free</> : <>{c.type === 'vault' ? 'The ' : ''}<span class="ac">{titleMain.replace(/^The /, '')}</span></>}</h1>
+        <p class="sub" style="margin:0;font-size:17px">{c.subtitle}</p>
+
+        <div class="card ch" style="padding:18px 20px">
+          <div class="lbl" style="margin-bottom:8px">{isFree ? 'DRAW CLOSES IN' : c.block === 'locked' ? 'UNLOCKS FOR YOU IN' : c.type === 'vault' ? 'VAULT LOCKS IN' : 'DROP CLOSES IN'}</div>
+          <Countdown until={c.block === 'locked' ? c.opens_for_you_at : c.closes_at} tone={isFree ? 'green' : c.block === 'locked' ? 'gold' : ''} reload={c.block === 'locked'} />
+          {c.max_tickets ? (
+            <>
+              <div class="between lbl" style="margin-top:16px;font-weight:600"><span>{isSafe ? 'SAFE INTEGRITY' : 'VAULT INTEGRITY'}</span><span style="color:var(--ink)">{c.percent}% OF {num(c.max_tickets)} BREACHED</span></div>
+              <div class="bar" style="margin-top:6px"><i style={`width:${c.percent}%`}></i></div>
+            </>
+          ) : (
+            <div class="between lbl" style="margin-top:16px"><span>{num(c.sold)} FREE ENTRIES CLAIMED</span><span style="color:var(--ink)">NO ENTRY CAP</span></div>
+          )}
+          {isSafe && <div class="between lbl" style="margin-top:10px"><span>INSTANT WINS STILL SEALED</span><span class="ac">{sealed} / {instant.length}</span></div>}
+        </div>
+
+        {c.block && !(isFree && alreadyClaimed) && <div class="alert alert-info chs">{blockMsg[c.block]}{c.block !== 'closed' && c.block !== 'sold_out' && <> <a href="/tiers">How clearance works</a></>}</div>}
+
+        {isFree ? (
+          alreadyClaimed ? (
+            <div class="alert alert-ok chs">You've claimed your free ticket. <a href="/account/entries">See your code</a> or <a href="/breach">scratch your keycard</a>.</div>
+          ) : (
+            <form method="post" class="card ch stack" style="gap:14px">
+              <input type="hidden" name="competition_id" value={c.id} />
+              <SkillQuestion name="skill_answer" question={c.skill_question} options={c.skill_options} color="var(--green)" />
+              <label class="check"><input type="checkbox" name="agree" required /><span>I confirm I am 18 or over and accept the <a href="/policies/terms">terms</a>. One free entry per account.</span></label>
+              <button class="btn btn-lg bg" disabled={!!c.block}>{user ? 'CLAIM MY FREE TICKET · £0.00' : 'LOG IN TO CLAIM · £0.00'}</button>
+              <span class="mut" style="font-size:13px">{instant.length} instant site-credit drops are hidden in this draw. Credit is added to your wallet automatically.</span>
+            </form>
+          )
+        ) : (
+          <>
+            <div class="lbl">SELECT {c.type === 'vault' ? 'TICKETS' : 'ENTRIES'} · {money(c.price_pence)} EACH</div>
+            <BundlePicker c={c} cta={c.type === 'vault' ? 'BREACH THE VAULT' : isSafe ? 'BREACH THE SAFE' : 'OVERRIDE DROP'} />
+            <p class="mut" style="margin:0;font-size:14px">18+ only.{c.max_per_user ? ` Max ${c.max_per_user} entries per person.` : ''} You'll answer the skill question at checkout. Free postal entry available: see <a href="?tab=draw#info">Draw info</a>.{user && user.wallet_pence > 0 ? ` Wallet balance (${money(user.wallet_pence)}) can be applied at checkout.` : ''}</p>
+          </>
+        )}
+      </div>
+    </div>
+
+    <!-- TABS -->
+    <section id="info" style="margin-top:48px">
+      <div role="tablist" aria-label="Competition information" class="tabs">
+        {tabs.map(([k, l]) => <a role="tab" href={`?tab=${k}#info`} aria-selected={tab === k ? 'true' : 'false'} class={tab === k ? 'on' : ''}>{l}</a>)}
+      </div>
+
+      {tab === 'entries' && (
+        <div class="card ch" style="margin-top:20px">
+          <div class="between" style="margin-bottom:16px">
+            <div><h2 style="font-size:22px;letter-spacing:.06em">YOUR ENCRYPTED ENTRIES</h2><p class="mut" style="margin:0;font-size:14px">Each code is sealed to one ticket number. Codes are verified by the draw engine and published with the result.</p></div>
+            {isSafe && myTickets.some((t) => !t.revealed) && <a href="/breach" class="btn btn-sm bp">SCRATCH KEYCARDS</a>}
+          </div>
+          {!user ? <p class="sub"><a href={`/login?next=/competitions/${c.slug}`}>Log in</a> to see your entries.</p> : !myTickets.length ? <p class="sub">You haven't entered this drop yet.</p> : (
+            <div class="scroll-x"><table class="t" style="min-width:560px">
+              <thead><tr><th>ENCRYPTED CODE</th><th>TICKET NO.</th><th>ISSUED</th><th>STATUS</th></tr></thead>
+              <tbody>{myTickets.map((t) => (
+                <tr>
+                  <td class="code">{t.code}</td><td style="font-family:'Chakra Petch',monospace">#{String(t.number).padStart(4, '0')}</td><td class="mut">{dateTime(t.created_at)}</td>
+                  <td class="lbl" style="font-size:13px">{!t.is_valid ? <span class="bad">INVALID ANSWER</span> : t.instant_win ? <span class="ok">WON {t.instant_win.prize_name.toUpperCase()}</span> : isSafe && !t.revealed ? <a href={`/breach?code=${t.code}`}>SCRATCH →</a> : c.draw?.winning_code === t.code ? <span class="ok">WINNER</span> : 'SEALED · IN DRAW'}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}
+        </div>
+      )}
+
+      {tab === 'prize' && (
+        <div class="card ch" style="margin-top:20px">
+          {c.description && <p class="sub" style="margin:0 0 20px;font-size:16px;max-width:860px">{c.description}</p>}
+          {(c.specs?.length ?? 0) > 0 && (
+            <div class="specs">{c.specs!.map((sp) => <div><div class="lbl">{sp.k}</div><div class="d" style="font-weight:600;font-size:18px">{sp.v}</div></div>)}</div>
+          )}
+          {instant.length > 0 && (
+            <>
+              <div class="between" style="margin:8px 0 14px"><h2 style="font-size:20px;letter-spacing:.06em">INSTANT-WIN BOARD</h2><span class="mut" style="font-size:14px">Breached prizes show the winning code.</span></div>
+              <div class="board">
+                {instant.map((w) => (
+                  <div class={`chs prize ${w.won ? 'won' : ''}`}>
+                    {w.image_url ? <img src={w.image_url} alt={w.prize_name} loading="lazy" /> : <b class="d">{moneyShort(w.value_pence)}</b>}
+                    <span style="font-size:14px;font-weight:600">{w.prize_name}</span>
+                    <span class="lbl" style={`font-size:11px;color:${w.won ? 'var(--mut)' : 'var(--teal)'}`}>{w.won ? `BREACHED · ${w.code}` : 'SEALED'}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {c.cash_alternative_pence && <p class="mut" style="margin:16px 0 0;font-size:14px">Cash alternative: {money(c.cash_alternative_pence)}.</p>}
+        </div>
+      )}
+
+      {tab === 'draw' && (
+        <div class="card ch info-grid" style="margin-top:20px">
+          <div><div class="d ac" style="font-size:17px">{c.draw_method ?? 'Live draw'}</div><div class="sub" style="font-size:15px">{isFree ? 'No entry cap. Drawn live on stream when the countdown ends.' : `Drawn live on stream ${c.draw_at ? `on ${date(c.draw_at)}` : 'when the timer ends'}${c.max_tickets ? ` or when all ${num(c.max_tickets)} tickets sell, whichever comes first` : ''}.`}</div></div>
+          <div><div class="d ac" style="font-size:17px">Verifiable result</div><div class="sub" style="font-size:15px">Before the draw we publish a fingerprint (SHA-256) of a secret seed. After the draw the seed is revealed so anyone can re-check the winning ticket. {c.draw?.seed_hash && <>Fingerprint: <span class="code" style="word-break:break-all;font-size:13px">{c.draw.seed_hash}</span></>}</div></div>
+          <div><div class="d ac" style="font-size:17px">Free postal entry</div><div class="sub" style="font-size:15px">Send your name, email, the drop name and your answer to the skill question on an unenclosed postcard to {s.postal_entry_address}. One entry per postcard. <a href="/policies/postal-entry">Full rules</a>.</div></div>
+          <div><div class="d ac" style="font-size:17px">Skill question</div><div class="sub" style="font-size:15px">Every entry must answer a multiple-choice skill question correctly to be valid. Incorrect answers are not entered into the draw.</div></div>
+        </div>
+      )}
+    </section>
+  </div>
+</Site>
+
+<style>
+  .crumbs{margin-bottom:20px}.crumbs a{color:var(--mut)}
+  .top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:32px;align-items:start}
+  .art{position:relative;background:radial-gradient(500px 380px at 50% 50%,rgba(0,244,200,.14),transparent 70%),#0A0F11;border:1px solid var(--line);aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;padding:40px;overflow:hidden}
+  .art.safe{background:linear-gradient(90deg,rgba(5,7,8,.5),rgba(5,7,8,.2)),url(/images/safe-front.webp) center/cover no-repeat,#0A0F11}
+  .art .main{width:82%;height:auto;max-height:100%;object-fit:contain;position:relative;z-index:1}
+  .mascot{position:absolute;right:8px;bottom:0;height:46%;z-index:2;filter:drop-shadow(0 12px 20px rgba(0,0,0,.7))}
+  .thumb{aspect-ratio:1/1;border:1px solid var(--line);background:#0A0F11;display:flex;align-items:center;justify-content:center;padding:10px}
+  .h1{font-size:clamp(34px,4vw,52px);line-height:1.02;text-transform:uppercase}
+  .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+  .tabs a{padding:12px 18px;font-family:var(--f-label);font-weight:700;font-size:15px;letter-spacing:.14em;color:var(--mut);border-bottom:2px solid transparent}
+  .tabs a.on{color:var(--teal);border-bottom-color:var(--teal)}
+  .specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-bottom:20px}
+  .specs>div{border-left:2px solid var(--teal);padding:4px 14px}
+  .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .prize{display:flex;flex-direction:column;gap:8px;padding:14px;background:linear-gradient(180deg,#0F1A1C,#0A0D0F);border:1px solid #2A5A55}
+  .prize img{max-height:80px;object-fit:contain}
+  .prize b{font-size:28px;color:var(--teal);height:80px;display:flex;align-items:center}
+  .prize.won{background:#080A0B;border-color:var(--line-2)}
+  .prize.won img{filter:grayscale(1);opacity:.45}.prize.won b{color:#5D6E70}
+  .info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
+  .info-grid>div{display:flex;flex-direction:column;gap:4px}
+</style>
