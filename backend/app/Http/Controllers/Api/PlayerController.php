@@ -160,13 +160,12 @@ class PlayerController extends Controller
     public function confirmPayment(Request $r, string $reference, CheckoutService $checkout, PaymentGateway $gateway)
     {
         $order = Order::query()->where('reference', $reference)->where('user_id', $r->user()->id)->firstOrFail();
-        if ($order->status === 'pending') {
-            if ($r->filled('paymentref') && ! $order->gateway_payment_ref) {
-                $order->forceFill(['gateway_payment_ref' => (string) $r->input('paymentref')])->save();
-            }
+        // Unpaid orders (including ones whose hold expired or was cancelled) are re-checked with the gateway:
+        // a card payment that lands late must still be recorded, as entries or as refund_due.
+        if (in_array($order->status, Order::AWAITING_PAYMENT, true)) {
             if ($ref = $gateway->confirm($order, $r->only(['status', 'paymentjobref', 'paymentref']))) {
                 $order = $checkout->fulfil($order, $ref);
-            } elseif (in_array($r->input('status'), ['failed', 'cancelled'], true)) {
+            } elseif ($order->status === 'pending' && in_array($r->input('status'), ['failed', 'cancelled'], true)) {
                 // The return URL is only a hint; double-check nothing was taken before releasing the order.
                 $order = $checkout->cancel($order, $r->input('status') === 'failed' ? 'failed' : 'cancelled');
             }

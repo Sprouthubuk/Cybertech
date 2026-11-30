@@ -20,7 +20,7 @@ class CashflowsWebhookController extends Controller
         $pay = (string) $r->input('paymentReference');
         $order = Order::query()->where('gateway_job_ref', $job)->first();
 
-        if ($order && $order->status === 'pending' && ($ref = $gateway->confirm($order, ['paymentjobref' => $job, 'paymentref' => $pay]))) {
+        if ($order && in_array($order->status, Order::AWAITING_PAYMENT, true) && ($ref = $gateway->confirm($order, ['paymentjobref' => $job, 'paymentref' => $pay]))) {
             $checkout->fulfil($order, $ref);
         }
 

@@ -59,13 +59,17 @@ class CashflowsGateway implements PaymentGateway
         $res = Http::withHeaders($this->headers($body))->withBody($body, 'application/json')->post($this->base().'/payment-jobs');
         if (! $res->successful()) throw new RuntimeException('Cashflows payment job failed: '.$res->status());
 
-        $order->forceFill(['gateway_job_ref' => $res->json('data.reference')])->save();
-        return (string) $res->json('links.action.url');
+        $job = (string) $res->json('data.reference');
+        $url = (string) $res->json('links.action.url');
+        if ($job === '' || $url === '') throw new RuntimeException('Cashflows payment job response was missing its reference or URL.');
+        $order->forceFill(['gateway_job_ref' => $job])->save();
+        return $url;
     }
 
     public function confirm(Order $order, array $returnParams = []): ?string
     {
-        $job = $order->gateway_job_ref ?: ($returnParams['paymentjobref'] ?? null);
+        // Only ever trust the job we created for this order; return-URL values are hints, never authority.
+        $job = $order->gateway_job_ref;
         if (! $job) return null;
         $pay = $returnParams['paymentref'] ?? $order->gateway_payment_ref;
 

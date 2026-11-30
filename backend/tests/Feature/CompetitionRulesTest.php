@@ -230,9 +230,8 @@ class CompetitionRulesTest extends TestCase
         $this->assertSame('expired', Order::query()->where('reference', $refA)->value('status'));
         $this->pay($b, $this->buy($b, $c, 2)->json('order.reference'))->assertJsonPath('order.status', 'paid');
         // A's payment lands late: no tickets left.
-        $this->pay($a, $refA);
-        $this->assertSame('expired', Order::query()->where('reference', $refA)->value('status'));
-        app(CheckoutService::class)->fulfil(Order::query()->where('reference', $refA)->first(), 'LATE');
+        $this->pay($a, $refA)->assertJsonPath('order.status', 'refund_due');
+        app(CheckoutService::class)->fulfil(Order::query()->where('reference', $refA)->first(), 'LATE'); // repeat webhook is a no-op
         $this->assertSame('refund_due', Order::query()->where('reference', $refA)->value('status'));
         $this->assertSame(2, Ticket::query()->count());
     }
@@ -425,5 +424,28 @@ class CompetitionRulesTest extends TestCase
 
         $this->pay($late, $ref)->assertOk()->assertJsonPath('order.status', 'refund_due');
         $this->assertSame(3, $c->tickets()->count());
+    }
+
+    public function test_card_payment_landing_after_hold_expired_is_still_recorded(): void
+    {
+        $c = $this->comp(['max_tickets' => 3]);
+        $slow = $this->player(['wallet_pence' => 0]);
+        $ref = $this->buy($slow, $c, 3)->json('order.reference');
+        $this->artisan('ctv:expire-orders', ['--minutes' => 0])->assertSuccessful();
+        $this->assertSame('expired', Order::where('reference', $ref)->value('status'));
+
+        // Tickets still free: the late payment becomes a normal paid order.
+        $this->pay($slow, $ref)->assertOk()->assertJsonPath('order.status', 'paid');
+        $this->assertSame(3, $c->tickets()->count());
+
+        // Drop now sold out: a second late payment is flagged for a card refund instead of vanishing.
+        $other = $this->comp(['max_tickets' => 3]);
+        $late = $this->player();
+        $ref2 = $this->buy($late, $other, 3)->json('order.reference');
+        $this->artisan('ctv:expire-orders', ['--minutes' => 0])->assertSuccessful();
+        $this->pay($this->player(), $ref2)->assertNotFound(); // other players can't touch it
+        $winner = $this->player();
+        $this->pay($winner, $this->buy($winner, $other, 3)->json('order.reference'))->assertJsonPath('order.status', 'paid');
+        $this->pay($late, $ref2)->assertOk()->assertJsonPath('order.status', 'refund_due');
     }
 }
