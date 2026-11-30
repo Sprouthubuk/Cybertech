@@ -1,7 +1,8 @@
 ---
 import '../styles/global.css';
-interface Props { title?: string; description?: string; bodyClass?: string }
-const { title, description = 'UK prize competitions for gamers. Breach The Vault, scratch Security Keycards in The Safe and win gaming gear. 18+ only.', bodyClass = '' } = Astro.props;
+import '../styles/motion.css';
+interface Props { title?: string; description?: string; bodyClass?: string; motion?: boolean }
+const { title, description = 'UK prize competitions for gamers. Breach The Vault, scratch Security Keycards in The Safe and win gaming gear. 18+ only.', bodyClass = '', motion = true } = Astro.props;
 const fullTitle = title ? `${title} | CyberTech Vaults` : 'CyberTech Vaults | Unlock The Vault. Upgrade Your Game.';
 ---
 <!doctype html>
@@ -16,8 +17,9 @@ const fullTitle = title ? `${title} | CyberTech Vaults` : 'CyberTech Vaults | Un
   <meta property="og:title" content={fullTitle} />
   <meta property="og:description" content={description} />
   <meta property="og:image" content="/images/logo-mark-glow.webp" />
+  {motion && <script is:inline>if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('mo');</script>}
 </head>
-<body class={bodyClass}>
+<body class={`${bodyClass} ${motion ? 'mo-site' : ''}`.trim() || undefined}>
   <slot />
   <script>
     // Live countdowns: any element with data-until="ISO date" and child [data-u="d|h|m|s"] or data-short.
@@ -28,12 +30,23 @@ const fullTitle = title ? `${title} | CyberTech Vaults` : 'CyberTech Vaults | Un
         const s = Math.floor(ms / 1000);
         const v = { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
         if (el.hasAttribute('data-short')) el.textContent = `${pad(v.d)}d ${pad(v.h)}h ${pad(v.m)}m`;
-        el.querySelectorAll<HTMLElement>('[data-u]').forEach((u) => (u.textContent = pad(v[u.dataset.u as keyof typeof v])));
+        el.querySelectorAll<HTMLElement>('[data-u]').forEach((u) => {
+          const next = pad(v[u.dataset.u as keyof typeof v]);
+          if (u.textContent !== next) {
+            u.textContent = next;
+            // Digit-change animation (CSS .cd b.tick); restart it on each change.
+            u.classList.remove('tick'); void u.offsetWidth; u.classList.add('tick');
+          }
+        });
         if (ms === 0 && el.dataset.reload === '1' && !el.dataset.done) { el.dataset.done = '1'; setTimeout(() => location.reload(), 1500); }
       });
     }
     tick();
     setInterval(tick, 1000);
   </script>
+  {motion && <script>
+    import { startMotion } from '../lib/motion';
+    startMotion();
+  </script>}
 </body>
 </html>
