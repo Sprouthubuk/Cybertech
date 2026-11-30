@@ -89,7 +89,7 @@ const holdMins = s.basket_hold_minutes ?? 10;
         </section>
       </div>
 
-      <aside class="card ch stack" style="position:sticky;top:20px">
+      <aside class="card ch stack sum">
         <h2 style="font-size:20px;letter-spacing:.06em">ORDER SUMMARY</h2>
         <div class="between sub"><span>Subtotal</span><span>{money(quote.subtotal_pence)}</span></div>
         {quote.discount_pence > 0 && <div class="between ok"><span>Discount ({code})</span><span>−{money(quote.discount_pence)}</span></div>}
@@ -116,4 +116,6 @@ const holdMins = s.basket_hold_minutes ?? 10;
 <style>
   .layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
   @media (max-width:980px){.layout{grid-template-columns:1fr}}
+  .sum{position:sticky;top:90px}
+  @media (max-width:980px){.sum{position:static}}
 </style>

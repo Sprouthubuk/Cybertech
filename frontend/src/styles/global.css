@@ -18,8 +18,10 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+[data-short]{white-space:nowrap}
 html{color-scheme:dark}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{-webkit-tap-highlight-color:rgba(0,244,200,.15);margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
 a{color:var(--teal);text-decoration:none}a:hover{color:var(--teal-2)}
 img{max-width:100%}
 h1,h2,h3{font-family:var(--f-display);font-weight:700;margin:0}
@@ -116,4 +118,34 @@ p a:not(.btn),.sub a:not(.btn),.check a:not(.btn),.mut a:not(.btn){text-decorati
 .visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 
 @media (max-width:760px){.hide-sm{display:none!important}.wrap{padding:20px 16px}.bundles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- Phones (most visitors) ---------- */
+@media (max-width:760px){
+  /* Big buttons: price stays on one line, label wraps cleanly if it has to. */
+  .btn{text-align:center;text-wrap:balance;line-height:1.15}
+  .btn-lg{font-size:17px;letter-spacing:.1em;padding:10px 16px}
+  .btn [data-total],.btn .nw{white-space:nowrap}
+  .cd{gap:6px}.cd b{font-size:28px}.cd.sm b{font-size:22px}.cd span{font-size:12px;letter-spacing:.08em}
+  .stepper{flex:1 1 100%;justify-content:space-between}
+  .stepper button{width:64px;height:52px}
+  .skill .opts{grid-template-columns:1fr}
+  .skill label span{min-height:48px;justify-content:flex-start;padding:0 16px}
+  .card,.card-g{padding:18px}
+  .row>.inp{flex:1 1 180px}
+}
+@media (max-width:374px){.btn-lg{font-size:15px;letter-spacing:.06em;padding:10px 12px}}
+/* Tables become stacked cards on phones. Labels come from the header row (filled in by Base.astro). */
+@media (max-width:640px){
+  table.t{min-width:0!important}
+  .t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .t,.t tbody,.t tr,.t td{display:block;width:100%}
+  .t tr{padding:12px 6px;border-bottom:1px solid var(--line-2)}
+  .t tbody tr:last-child{border-bottom:0}
+  .t td{border:0;padding:3px 0 3px 108px!important;position:relative;min-height:26px;text-align:left!important;white-space:normal!important;word-break:break-word}
+  .t td::before{content:attr(data-label);position:absolute;left:0;top:5px;width:100px;font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.1em;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .t td:first-child{padding-left:0!important;font-size:16px;font-weight:600;margin-bottom:4px}
+  .t td:first-child::before{display:none}
+  .t td:empty{display:none}
+  .scroll-x{overflow-x:visible}
+}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}

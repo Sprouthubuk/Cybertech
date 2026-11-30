@@ -3,8 +3,8 @@ const s = Astro.locals.settings ?? {};
 ---
 <footer class="ftr">
   <div class="in">
-    <div class="stack" style="gap:12px">
-      <img decoding="async" src="/images/logo-mark-white.webp" alt="CyberTech Vaults" width="44" height="47" />
+    <div class="stack brand" style="gap:12px">
+      <img decoding="async" src="/images/logo-mark-white.webp" alt="CyberTech Vaults" width="44" height="56" />
       <span class="mut" style="font-size:14px">CyberTech Vaults Ltd. UK prize competitions for gamers. 18+ only. Play responsibly.</span>
     </div>
     <nav aria-label="Competitions"><span>COMPETITIONS</span><a href="/competitions?type=vault">Vault Drops</a><a href="/competitions?type=safe">The Safe</a><a href="/competitions?type=rapid">Rapid Extraction</a><a href="/winners">Winners Archive</a><a href="/results">Draw results</a></nav>
@@ -24,4 +24,15 @@ const s = Astro.locals.settings ?? {};
   nav a{color:#9FB2B0}nav a:hover{color:var(--teal)}
   .base{max-width:1360px;margin:0 auto;padding:16px 32px 32px;border-top:1px solid var(--line-3);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:var(--dim)}
   .base a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+  @media (max-width:760px){
+    .ftr{margin-top:48px}
+    .in{grid-template-columns:1fr 1fr;padding:32px 16px 16px;gap:24px 16px}
+    .brand{grid-column:1/-1}
+    nav{gap:0;font-size:15px}
+    nav span{font-size:13px;margin-bottom:4px}
+    nav a{display:flex;align-items:center;min-height:40px;line-height:1.25}
+    nav[aria-label="Legal"]{grid-column:1/-1}
+    .base{padding:16px 16px 28px;flex-direction:column}
+    .base a{display:inline-block;padding:10px 0}
+  }
 </style>

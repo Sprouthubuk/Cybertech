@@ -20,11 +20,11 @@ const heads: Record<string, [string, string]> = {
 <Site title={heads[type]?.[0] ?? 'All drops'}>
   <div class="wrap">
     <PageHead kicker="COMPETITIONS" title={heads[type]?.[0] ?? 'ALL DROPS'} sub={heads[type]?.[1]} />
-    <div class="between" style="margin-bottom:20px">
-      <nav class="row" aria-label="Filter drops">
+    <div class="between bar-f" style="margin-bottom:20px">
+      <nav class="row chips" aria-label="Filter drops">
         {filters.map(([k, l]) => <a href={`/competitions?${new URLSearchParams({ ...(k ? { type: k } : {}), sort })}`} class={`btn btn-sm ${k === type ? 'bt' : 'bo'}`} aria-current={k === type ? 'page' : undefined}>{l}</a>)}
       </nav>
-      <form method="get" class="row">
+      <form method="get" class="row sortf">
         {type && <input type="hidden" name="type" value={type} />}
         <label class="lbl" for="sort">SORT</label>
         <select id="sort" name="sort" class="inp" style="width:auto;min-height:40px" onchange="this.form.submit()">
@@ -35,9 +35,24 @@ const heads: Record<string, [string, string]> = {
       </form>
     </div>
     {competitions.length ? (
-      <div class="grid-auto" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))">{competitions.map((c) => <CompetitionCard c={c} />)}</div>
+      <div class="grid-auto cgrid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))">{competitions.map((c) => <CompetitionCard c={c} />)}</div>
     ) : (
       <div class="card ch" style="text-align:center;padding:48px"><p class="sub">No live drops here right now. New drops land every week.</p></div>
     )}
   </div>
 </Site>
+<style>
+  @media (max-width:760px){
+    .bar-f{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;margin-bottom:16px!important}
+    /* Filters scroll sideways instead of wrapping onto three rows. */
+    .chips{flex-wrap:nowrap;overflow-x:auto;gap:8px;margin:0 -16px;padding:2px 16px;scrollbar-width:none;scroll-padding:0 16px}
+    .chips::-webkit-scrollbar{display:none}
+    .chips a{flex:0 0 auto;min-height:44px}
+    .sortf{flex-wrap:nowrap}
+    .sortf select{flex:1;min-width:0;width:100%!important;min-height:44px!important}
+    .cgrid{gap:14px}
+  }
+</style>
+<script>
+  document.querySelector('.chips [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+</script>

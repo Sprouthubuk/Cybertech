@@ -4,6 +4,7 @@ import Countdown from '../../components/Countdown.astro';
 import BundlePicker from '../../components/BundlePicker.astro';
 import SkillQuestion from '../../components/SkillQuestion.astro';
 import Flash from '../../components/Flash.astro';
+import Prize from '../../components/PrizeTile.astro';
 import { api, ApiError } from '../../lib/api';
 import { money, moneyShort, num, typeLabel, typeColor, date, dateTime } from '../../lib/format';
 import type { Competition, TicketView } from '../../lib/types';
@@ -52,6 +53,10 @@ const sealed = instant.filter((w) => !w.won).length;
 const tab = Astro.url.searchParams.get('tab') ?? (myTickets.length ? 'entries' : 'prize');
 const tabs = [['entries', 'YOUR ENTRIES'], ['prize', isSafe ? 'PRIZE POOL' : 'PRIZE DETAILS'], ['draw', 'DRAW INFO']];
 const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
+// Long instant-win boards (the free draw has 75) show the first rows, the rest on request.
+const BOARD_FIRST = 12;
+const canEnter = !c.block && !(isFree && alreadyClaimed);
+const fromPrice = isFree ? 'FREE' : money(c.price_pence);
 ---
 <Site title={c.title} description={c.subtitle ?? undefined}>
   <div class="wrap">
@@ -76,7 +81,7 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
       <!-- ENTRY PANEL -->
       <div class="stack" style="gap:20px">
         <div class="lbl ok row" style="gap:8px;font-size:14px;letter-spacing:.16em"><span class="dot pulse"></span>{c.draw?.drawn_at ? 'DRAWN' : c.block === 'locked' ? 'EARLY ACCESS' : c.block === 'sold_out' ? 'SOLD OUT' : c.block === 'closed' ? 'CLOSED' : 'BREACH ACTIVE'} · {kicker.toUpperCase()}</div>
-        {isSafe && <img decoding="async" src="/images/banner-safe.webp" alt="The Safe" style="height:92px;width:auto;align-self:flex-start" />}
+        {isSafe && <img decoding="async" src="/images/banner-safe.webp" alt="The Safe" class="sbanner" />}
         <h1 class="h1">{isFree ? <>Win an <span class="ok">ASUS ROG Xbox Ally</span> for free</> : <>{c.type === 'vault' ? 'The ' : ''}<span class="ac">{titleMain.replace(/^The /, '')}</span></>}</h1>
         <p class="sub" style="margin:0;font-size:17px">{c.subtitle}</p>
 
@@ -100,17 +105,17 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
           alreadyClaimed ? (
             <div class="alert alert-ok chs">You've claimed your free ticket. <a href="/account/entries">See your code</a> or <a href="/breach">scratch your keycard</a>.</div>
           ) : (
-            <form method="post" class="card ch stack" style="gap:14px">
+            <form method="post" id="enter" class="card ch stack" style="gap:14px">
               <input type="hidden" name="competition_id" value={c.id} />
               <SkillQuestion name="skill_answer" question={c.skill_question} options={c.skill_options} color="var(--green)" />
               <label class="check"><input type="checkbox" name="agree" required /><span>I confirm I am 18 or over and accept the <a href="/policies/terms">terms</a>. One free entry per account.</span></label>
-              <button class="btn btn-lg bg" disabled={!!c.block}>{user ? 'CLAIM MY FREE TICKET · £0.00' : 'LOG IN TO CLAIM · £0.00'}</button>
+              <button class="btn btn-lg bg" disabled={!!c.block}>{user ? 'CLAIM MY FREE TICKET' : 'LOG IN TO CLAIM FREE TICKET'}</button>
               <span class="mut" style="font-size:13px">{instant.length} instant site-credit drops are hidden in this draw. Credit is added to your wallet automatically.</span>
             </form>
           )
         ) : (
           <>
-            <div class="lbl">SELECT {c.type === 'vault' ? 'TICKETS' : 'ENTRIES'} · {money(c.price_pence)} EACH</div>
+            <div class="lbl" id="enter">SELECT {c.type === 'vault' ? 'TICKETS' : 'ENTRIES'} · {money(c.price_pence)} EACH</div>
             <BundlePicker c={c} cta={c.type === 'vault' ? 'BREACH THE VAULT' : isSafe ? 'BREACH THE SAFE' : 'OVERRIDE DROP'} />
             <p class="mut" style="margin:0;font-size:14px">18+ only.{c.max_per_user ? ` Max ${c.max_per_user} entries per person.` : ''} You'll answer the skill question at checkout. Free postal entry available: see <a href="?tab=draw#info">Draw info</a>.{user && user.wallet_pence > 0 ? ` Wallet balance (${money(user.wallet_pence)}) can be applied at checkout.` : ''}</p>
           </>
@@ -154,14 +159,14 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
             <>
               <div class="between" style="margin:8px 0 14px"><h2 style="font-size:20px;letter-spacing:.06em">INSTANT-WIN BOARD</h2><span class="mut" style="font-size:14px">Breached prizes show the winning code.</span></div>
               <div class="board">
-                {instant.map((w) => (
-                  <div class={`chs prize ${w.won ? 'won' : ''}`}>
-                    {w.image_url ? <img decoding="async" src={w.image_url} alt={w.prize_name} loading="lazy" /> : <b class="d">{moneyShort(w.value_pence)}</b>}
-                    <span style="font-size:14px;font-weight:600">{w.prize_name}</span>
-                    <span class="lbl" style={`font-size:11px;color:${w.won ? 'var(--mut)' : 'var(--teal)'}`}>{w.won ? `BREACHED · ${w.code}` : 'SEALED'}</span>
-                  </div>
-                ))}
+                {instant.slice(0, BOARD_FIRST).map((w) => <Prize w={w} />)}
               </div>
+              {instant.length > BOARD_FIRST && (
+                <details class="more">
+                  <summary class="btn bo">SHOW ALL {instant.length} PRIZES</summary>
+                  <div class="board" style="margin-top:12px">{instant.slice(BOARD_FIRST).map((w) => <Prize w={w} />)}</div>
+                </details>
+              )}
             </>
           )}
           {c.cash_alternative_pence && <p class="mut" style="margin:16px 0 0;font-size:14px">Cash alternative: {money(c.cash_alternative_pence)}.</p>}
@@ -178,9 +183,35 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
       )}
     </section>
   </div>
+  {canEnter && (
+    <div class="sbar" data-sbar aria-hidden="true">
+      <div class="p"><span>{isFree ? 'ENTRY' : c.type === 'vault' ? 'PER TICKET' : 'PER ENTRY'}</span><b>{fromPrice}</b></div>
+      <a href="#enter" class={`btn ${isFree ? 'bg' : 'bp'}`} tabindex="-1">{isFree ? 'CLAIM FREE TICKET' : c.type === 'vault' ? 'BREACH THE VAULT' : isSafe ? 'BREACH THE SAFE' : 'ENTER NOW'}</a>
+    </div>
+  )}
 </Site>
+<script>
+  // Show the enter bar only while the entry panel is off screen (phones only; the bar is hidden by CSS on wider screens).
+  const bar = document.querySelector<HTMLElement>('[data-sbar]');
+  const target = document.getElementById('enter');
+  if (bar && target) {
+    const panel = target.closest('.stack') ?? target;
+    let below = false; // has the visitor scrolled past the panel?
+    const io = new IntersectionObserver(([e]) => {
+      below = !e.isIntersecting && e.boundingClientRect.top < 0;
+      const above = !e.isIntersecting && e.boundingClientRect.top > 0;
+      bar.classList.toggle('show', below || above);
+    }, { rootMargin: '0px 0px -10% 0px' });
+    io.observe(panel.querySelector('[data-picker], form') ?? panel);
+    bar.querySelector('a')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+</script>
 
 <style>
+  .sbanner{height:92px;width:auto;align-self:flex-start}
   .crumbs{margin-bottom:20px}.crumbs a{color:var(--mut)}
   .top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:32px;align-items:start}
   .art{position:relative;background:radial-gradient(500px 380px at 50% 50%,rgba(0,244,200,.14),transparent 70%),#0A0F11;border:1px solid var(--line);aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;padding:40px;overflow:hidden}
@@ -190,16 +221,36 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
   .thumb{aspect-ratio:1/1;border:1px solid var(--line);background:#0A0F11;display:flex;align-items:center;justify-content:center;padding:10px}
   .h1{font-size:clamp(34px,4vw,52px);line-height:1.02;text-transform:uppercase}
   .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+  /* Mobile "enter" bar: appears once the entry panel scrolls away. */
+  .sbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:none;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(6,9,10,.96);border-top:1px solid var(--line);box-shadow:0 -12px 30px rgba(0,0,0,.5);transform:translateY(110%);transition:transform .25s ease}
+  .sbar.show{transform:none}
+  .sbar .p{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+  .sbar .p span{font-family:var(--f-label);font-weight:700;font-size:11px;letter-spacing:.14em;color:var(--mut)}
+  .sbar .p b{font-family:var(--f-display);font-size:22px;color:var(--teal)}
+  .sbar .btn{flex:1;min-height:48px;font-size:15px;letter-spacing:.1em}
   .tabs a{padding:12px 18px;font-family:var(--f-label);font-weight:700;font-size:15px;letter-spacing:.14em;color:var(--mut);border-bottom:2px solid transparent}
   .tabs a.on{color:var(--teal);border-bottom-color:var(--teal)}
   .specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-bottom:20px}
   .specs>div{border-left:2px solid var(--teal);padding:4px 14px}
   .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-  .prize{display:flex;flex-direction:column;gap:8px;padding:14px;background:linear-gradient(180deg,#0F1A1C,#0A0D0F);border:1px solid #2A5A55}
-  .prize img{max-height:80px;object-fit:contain}
-  .prize b{font-size:28px;color:var(--teal);height:80px;display:flex;align-items:center}
-  .prize.won{background:#080A0B;border-color:var(--line-2)}
-  .prize.won img{filter:grayscale(1);opacity:.45}.prize.won b{color:#5D6E70}
+  .more summary{list-style:none;margin-top:14px;width:100%}
+  .more summary::-webkit-details-marker{display:none}
+  .more[open] summary{display:none}
   .info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
   .info-grid>div{display:flex;flex-direction:column;gap:4px}
+  @media (max-width:760px){
+    .sbanner{height:64px}
+    .crumbs{margin-bottom:12px;font-size:12px;letter-spacing:.1em}
+    .top{gap:20px}
+    .art{aspect-ratio:4/3;padding:20px}
+    .art .main{width:auto;max-width:78%;max-height:100%}
+    .h1{font-size:clamp(28px,8.5vw,38px)}
+    .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+    .tabs a{padding:12px 4px;font-size:12px;letter-spacing:.08em;text-align:center;min-height:48px;display:flex;align-items:center;justify-content:center;line-height:1.2}
+    #info{margin-top:32px!important}
+    .board{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .sbar{display:flex}
+    :global(body:has([data-sbar]) .ftr){padding-bottom:76px}
+  }
+  @media (max-width:374px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>

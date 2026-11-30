@@ -1,0 +1,28 @@
+---
+import { moneyShort } from '../lib/format';
+interface Props { w: { won?: boolean; image_url?: string | null; prize_name: string; value_pence?: number | null; code?: string | null } }
+const { w } = Astro.props;
+---
+<div class={`chs prize ${w.won ? 'won' : ''}`}>
+  {w.image_url ? <img decoding="async" src={w.image_url} alt={w.prize_name} loading="lazy" /> : <b class="d">{moneyShort(w.value_pence ?? 0)}</b>}
+  <span class="nm">{w.prize_name}</span>
+  <span class="lbl st" style={`color:${w.won ? 'var(--mut)' : 'var(--teal)'}`}>{w.won ? <>BREACHED<span class="sp"> · </span><span class="cd2">{w.code}</span></> : 'SEALED'}</span>
+</div>
+<style>
+  .prize{display:flex;flex-direction:column;gap:8px;padding:14px;background:linear-gradient(180deg,#0F1A1C,#0A0D0F);border:1px solid #2A5A55;min-width:0}
+  .prize img{max-height:80px;object-fit:contain}
+  .prize b{font-size:28px;color:var(--teal);height:80px;display:flex;align-items:center}
+  .nm{font-size:14px;font-weight:600}
+  .st{font-size:11px;word-break:break-word}
+  .prize.won{background:#080A0B;border-color:var(--line-2)}
+  .prize.won img{filter:grayscale(1);opacity:.45}.prize.won b{color:#5D6E70}
+  @media (max-width:760px){
+    .prize{padding:10px;gap:4px;align-items:center;text-align:center}
+    .prize img{height:48px;max-height:48px}
+    .prize b{height:40px;font-size:22px}
+    .nm{font-size:12px;line-height:1.25}
+    .st{font-size:11px;letter-spacing:.06em}
+    .sp{display:none}
+    .cd2{display:block;font-size:10px;letter-spacing:.02em}
+  }
+</style>

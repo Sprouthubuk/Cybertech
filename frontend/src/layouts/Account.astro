@@ -18,15 +18,15 @@ const items = [
 <Site title={title} ticker={false}>
   <div class="wrap acc">
     <aside class="card ch side">
-      <div class="row" style="flex-wrap:nowrap">
+      <div class="row me" style="flex-wrap:nowrap">
         <img decoding="async" src={`/images/tier-${u.tier.tier}.webp`} alt={`${u.tier.tier_name} clearance`} width="56" height="56" />
         <div style="min-width:0"><div class="d" style="font-size:18px;overflow:hidden;text-overflow:ellipsis">{u.username ?? u.first_name}</div><div class="lbl" style="font-size:12px">{u.tier.tier_name.toUpperCase()} CLEARANCE</div></div>
       </div>
-      <div class="between chs" style="background:var(--bg);border:1px solid var(--line);padding:10px 12px"><span class="lbl" style="font-size:12px">WALLET</span><b class="d ac" style="font-size:20px">{money(u.wallet_pence)}</b></div>
-      <nav aria-label="Account">
+      <div class="between chs wal" style="background:var(--bg);border:1px solid var(--line);padding:10px 12px"><span class="lbl" style="font-size:12px">WALLET</span><b class="d ac" style="font-size:20px">{money(u.wallet_pence)}</b></div>
+      <nav aria-label="Account" data-acc-nav>
         {items.map(([k, href, label]) => <a href={href} class={k === active ? 'on' : ''} aria-current={k === active ? 'page' : undefined}>{label}</a>)}
       </nav>
-      <form method="post" action="/logout"><button class="btn btn-sm bo" style="width:100%">LOG OUT</button></form>
+      <form method="post" action="/logout" class="out"><button class="btn btn-sm bo" style="width:100%">LOG OUT</button></form>
     </aside>
     <div class="main"><slot /></div>
   </div>
@@ -40,4 +40,25 @@ const items = [
   .side nav a.on{color:var(--teal);border-left-color:var(--teal);background:rgba(0,244,200,.06)}
   .main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:20px}
   @media (max-width:900px){.side{max-width:none}}
+  /* Phones: the sidebar becomes a slim profile strip plus swipeable tabs, so the page content starts on the first screen. */
+  @media (max-width:760px){
+    .acc{gap:16px}
+    .side{flex-basis:100%;display:grid;grid-template-columns:1fr auto;gap:12px;padding:14px;align-items:center}
+    .side .me img{width:40px;height:40px}
+    .side .wal{flex-direction:column;align-items:flex-end;gap:0;padding:6px 10px!important}
+    .side .wal .lbl{font-size:11px!important}
+    .side .me{min-width:0}
+    .side .me .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px!important;letter-spacing:.08em}
+    .side .me .d{font-size:16px!important;white-space:nowrap}
+    .side nav{grid-column:1/-1;flex-direction:row;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px;scroll-padding:0 14px;scroll-snap-type:x proximity}
+    .side nav::-webkit-scrollbar{display:none}
+    .side nav a{flex:0 0 auto;white-space:nowrap;border:1px solid var(--line);border-left-width:1px;min-height:44px;display:flex;align-items:center;padding:0 14px;font-size:14px;scroll-snap-align:start}
+    .side nav a.on{border-color:var(--teal)}
+    .side .out{display:none}
+    .main{flex-basis:100%;gap:16px}
+  }
 </style>
+<script>
+  // Keep the current tab in view on the swipeable account tabs.
+  document.querySelector('[data-acc-nav] a.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+</script>

@@ -15,9 +15,11 @@ const groups: [string, [string, string, string][]][] = [
   <div class="shell">
     <aside class="side">
       <Logo size="sm" href="/admin" sub="CONTROL" />
-      {groups.map(([g, items]) => (
-        <nav aria-label={g}><span>{g}</span>{items.map(([k, href, label]) => <a href={href} class={k === active ? 'on' : ''} aria-current={k === active ? 'page' : undefined}>{label}</a>)}</nav>
-      ))}
+      <div class="navs" data-adm-nav>
+        {groups.map(([g, items]) => (
+          <nav aria-label={g}><span>{g}</span>{items.map(([k, href, label]) => <a href={href} class={k === active ? 'on' : ''} aria-current={k === active ? 'page' : undefined}>{label}</a>)}</nav>
+        ))}
+      </div>
       <div class="who"><div style="color:var(--ink);font-weight:600">{u.name}</div><div><a href="/">View site</a> · <form method="post" action="/logout" style="display:inline"><button class="link">Sign out</button></form></div></div>
     </aside>
     <main class="main">
@@ -33,7 +35,7 @@ const groups: [string, [string, string, string][]][] = [
   .shell .t td{padding:10px}
   .shell .inp{min-height:42px;font-size:15px;padding:8px 12px}
   .shell .btn{min-height:40px;font-size:14px;padding:0 14px;letter-spacing:.1em}
-  .shell .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+  .shell .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
   .shell .kpis .card{display:flex;flex-direction:column;gap:2px}
   .shell .kpis b{font-family:var(--f-display);font-size:26px}
   .shell .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -52,5 +54,21 @@ const groups: [string, [string, string, string][]][] = [
   .link{background:none;border:0;color:var(--teal);cursor:pointer;padding:0}
   .main{flex:999 1 640px;min-width:0;padding:24px 28px;display:flex;flex-direction:column;gap:16px}
   .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+  .navs{display:flex;flex-direction:column;gap:20px}
   @media (max-width:900px){.side{max-width:none}}
+  /* Phones: logo + sign-out row, then one swipeable row of sections. */
+  @media (max-width:760px){
+    .side{flex-basis:100%;min-width:0;max-width:100%;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 12px 0;border-right:0;border-bottom:1px solid var(--line-2)}
+    .who{margin:0;padding:0;border:0;text-align:right;font-size:13px}
+    .navs{flex:1 1 100%;min-width:0;max-width:calc(100% + 24px);flex-direction:row;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 12px}
+    .navs::-webkit-scrollbar{display:none}
+    .navs nav{display:contents}
+    .navs nav span{display:none}
+    .navs nav a{flex:0 0 auto;white-space:nowrap;min-height:44px;display:flex;align-items:center;border:1px solid var(--line);border-left-width:1px;padding:0 12px;font-size:14px}
+    .navs nav a.on{border-color:var(--teal)}
+    .main{padding:18px 14px}
+  }
 </style>
+<script>
+  document.querySelector('[data-adm-nav] a.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+</script>

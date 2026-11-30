@@ -50,7 +50,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
             <div class="bar"><i style={`width:${vault.percent}%`}></i></div>
           </div>
           <BundlePicker c={vault} cta="BREACH THE VAULT" />
-          <p class="mut" style="margin:0;font-size:14px">Wallet balance can be applied at checkout. Every entry is issued as an encrypted code, e.g. <span class="code">CTV-7F3A-91C2-D04E</span> · <a href={`/competitions/${vault.slug}`}>Full drop details →</a></p>
+          <p class="mut" style="margin:0;font-size:14px">Wallet balance can be applied at checkout. Every entry is issued as an encrypted code, e.g. <span class="code">CTV-7F3A-91C2-D04E</span> · <a href={`/competitions/${vault.slug}`} class="nw">Full drop details&nbsp;→</a></p>
         </div>
       </section>
     )}
@@ -66,7 +66,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
         <div class="stack" style="gap:14px">
           <div class="between lbl"><span>DRAW CLOSES IN</span><span style="color:var(--ink)">UNLIMITED ENTRIES</span></div>
           <Countdown until={free.closes_at} tone="green" small />
-          <a href={`/competitions/${free.slug}`} class="btn btn-lg bg">CLAIM FREE TICKET · £0.00</a>
+          <a href={`/competitions/${free.slug}`} class="btn btn-lg bg">CLAIM FREE TICKET</a>
           <span class="mut" style="font-size:13px;text-align:center">One free entry per account. 18+ only.</span>
         </div>
       </section>
@@ -104,7 +104,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
       <section id="rapid" class="rapid ch">
         <div class="between" style="align-items:flex-start">
           <div>
-            <h2><img decoding="async" loading="lazy" src="/images/banner-rapid.webp" alt="Rapid Extraction" style="height:54px;width:auto;max-width:100%;display:block" /></h2>
+            <h2><img decoding="async" loading="lazy" src="/images/banner-rapid.webp" alt="Rapid Extraction" style="width:min(100%,457px);height:auto;display:block" /></h2>
             <div class="lbl ac" style="font-size:14px;letter-spacing:.16em;margin-top:6px">FAST TURNOVER DROPS</div>
           </div>
           <div style="text-align:right"><div class="d ac" style="font-size:26px">{money(rapid[0]?.price_pence ?? 149)}</div><div class="lbl" style="font-size:13px">PER ENTRY · EVERY DROP</div></div>
@@ -115,11 +115,11 @@ const rapidBundles = rapid[0]?.bundles ?? [];
         <div class="rgrid">
           {rapid.slice(0, 4).map((r, i) => (
             <a href={`/competitions/${r.slug}`} class="rcard chs">
-              <div class="between lbl" style="font-size:13px"><span>DROP 0{i + 1}</span><span>{num(r.max_tickets)} CAP</span></div>
+              <div class="between lbl rtop" style="font-size:13px"><span>DROP 0{i + 1}</span><span>{num(r.max_tickets)} CAP</span></div>
               <img decoding="async" src={r.image_url ?? ''} alt={r.title} loading="lazy" />
               <div class="d" style="font-weight:600;font-size:16px;line-height:1.2;min-height:40px">{r.title}</div>
               <div class="bar" style="height:6px"><i style={`width:${r.percent}%;background:var(--teal);box-shadow:none`}></i></div>
-              <div class="between lbl" style="font-size:14px"><span data-until={r.closes_at} data-short>{short(r.closes_at)}</span><span class="ac">OVERRIDE DROP →</span></div>
+              <div class="between lbl rbot" style="font-size:14px"><span data-until={r.closes_at} data-short>{short(r.closes_at)}</span><span class="ac go">OVERRIDE DROP&nbsp;→</span></div>
             </a>
           ))}
         </div>
@@ -147,7 +147,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
             <span class="lbl">{w.competition}</span>
             {w.image_url ? <img decoding="async" src={w.image_url} alt={w.prize_name} loading="lazy" /> : <b class="d ac" style="font-size:34px;height:96px;display:flex;align-items:center;justify-content:center">{w.prize_name.split(' ')[0]}</b>}
             <span class="d" style="font-weight:600;font-size:16px">{w.prize_name}</span>
-            <span class="between" style="font-size:14px"><span>{w.winner}</span><span class="lbl ok" style="font-size:13px">BREACH CONFIRMED</span></span>
+            <span class="between who" style="font-size:14px"><span>{w.winner}</span><span class="lbl ok" style="font-size:13px">BREACH CONFIRMED</span></span>
             <span class="code" style="font-size:13px">{w.code}</span>
           </div>
         ))}
@@ -179,14 +179,14 @@ const rapidBundles = rapid[0]?.bundles ?? [];
     </div>
 
     <section style="margin-top:56px">
-      <h2 style="font-size:26px;letter-spacing:.12em;text-align:center;margin-bottom:20px">HOW A BREACH WORKS</h2>
+      <h2 class="how-h">HOW A BREACH WORKS</h2>
       <ol class="steps">
         {[
           ['01', 'Pick your drop', 'Choose The Vault, The Safe or a Rapid Extraction drop and select a bundle.'],
           ['02', 'Answer & secure', 'Answer the skill question, then pay securely. Wallet credit can be applied.'],
           ['03', 'Get your codes', 'Every entry is issued as a unique encrypted code, sealed to one ticket number.'],
           ['04', 'Breach & win', 'Scratch your Security Keycard for Safe instant wins. Main draws run live on stream.'],
-        ].map(([n, t, d]) => (<li class="ch"><span class="d ac" style="font-size:34px;line-height:1">{n}</span><span class="d" style="font-size:19px">{t}</span><span class="sub" style="font-size:15px">{d}</span></li>))}
+        ].map(([n, t, d]) => (<li class="ch"><span class="d ac n">{n}</span><span class="d t">{t}</span><span class="sub x">{d}</span></li>))}
       </ol>
     </section>
   </div>
@@ -233,5 +233,60 @@ const rapidBundles = rapid[0]?.bundles ?? [];
   .stream{background:linear-gradient(135deg,#0E1518,#0A0D0F);border:1px solid var(--line);padding:28px;display:flex;flex-direction:column;justify-content:center;gap:16px;text-align:center}
   .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
   .steps li{background:var(--panel);border:1px solid var(--line-2);padding:24px;display:flex;flex-direction:column;gap:8px}
-  @media (max-width:760px){.sep{display:none}.tagline{font-size:17px;flex-direction:column;gap:2px}.hero{padding:24px}.hero-art{min-height:260px}.rgrid,.rb{grid-template-columns:repeat(2,minmax(0,1fr))}.launch{padding:24px}}
+  .how-h{font-size:26px;letter-spacing:.12em;text-align:center;margin-bottom:20px}
+  .steps .n{font-size:34px;line-height:1}.steps .t{font-size:19px}.steps .x{font-size:15px}
+  @media (max-width:760px){
+    .sep{display:none}
+    .tagline{font-size:14px;flex-direction:row;gap:4px 10px;margin-bottom:14px}
+    .hero{padding:20px 18px;gap:18px}
+    .hero-art{min-height:0;justify-content:center}
+    .door{width:62%;max-width:240px}
+    .h1{font-size:clamp(30px,9vw,40px)}
+    /* Price and ticket cap side by side, the countdown gets its own full-width row. */
+    .stats{grid-template-columns:1fr 1fr;gap:8px}
+    .stats>div{padding:10px 12px}
+    .stats>div:nth-child(3){grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+    .stats .lbl{font-size:12px;letter-spacing:.1em}
+    .stats b{font-size:22px;white-space:nowrap}
+    .launch{padding:20px 18px;gap:16px}
+    .launch-img{max-width:260px}
+    .safe,.rapid{padding:20px 16px;gap:16px}
+    .safe>.between>div:last-child,.rapid>.between>div:last-child{text-align:left!important}
+    .safe img[alt="ASUS ROG Xbox Ally X"]{width:150px!important}
+    .pool{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .pool img,.pool b{height:44px}
+    .pool span{font-size:12px}
+    .rgrid,.rb{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .rgrid{gap:10px}
+    .rcard{padding:12px 10px;gap:6px}
+    .rcard img{height:86px}
+    .rtop{flex-wrap:nowrap;font-size:11px!important;letter-spacing:.08em;gap:4px}
+    .rbot{flex-direction:column;align-items:flex-start;gap:2px;font-size:12px!important;letter-spacing:.08em}
+    .rbot .go{font-size:12px}
+    #winners{margin-top:36px!important}
+    .rule-h{gap:10px;margin-bottom:16px}
+    .rule-h h2 img{height:44px!important;max-width:100%}
+    /* Recent breaches: two compact cards per row. */
+    #winners .grid-auto{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .flagship{padding:16px;gap:14px}
+    .photo{width:96px;height:96px}
+    .wcard{padding:12px;gap:6px;min-width:0}
+    .wcard>.lbl{font-size:11px;letter-spacing:.08em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .wcard img,.wcard>b{height:64px!important}
+    .wcard>b.d{font-size:30px!important}
+    .wcard>span.d{font-size:14px!important}
+    .wcard .who{flex-direction:column;align-items:flex-start;gap:0}
+    .wcard .who .lbl{font-size:11px!important}
+    .wcard .code{font-size:11px!important;word-break:break-all}
+    #community{margin-top:24px;gap:16px}
+    .stream{padding:20px 16px}
+    .stream img{height:48px!important}
+    .how-h{font-size:20px;letter-spacing:.08em}
+    .steps{gap:10px}
+    /* Steps: number beside the text to halve the height. */
+    .steps li{display:grid;grid-template-columns:44px 1fr;column-gap:12px;row-gap:2px;padding:16px}
+    .steps .n{grid-row:1/3;font-size:28px}
+    .steps .t{font-size:17px}
+    .steps .x{grid-column:2;font-size:14px}
+  }
 </style>

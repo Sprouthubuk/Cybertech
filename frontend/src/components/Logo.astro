@@ -3,12 +3,13 @@ interface Props { size?: 'md' | 'sm'; href?: string; sub?: string }
 const { size = 'md', href = '/', sub = 'VAULTS' } = Astro.props;
 const big = size === 'md';
 ---
-<a href={href} class="logo" aria-label="CyberTech Vaults home">
+<a href={href} class="logo">
   <img decoding="async" src="/images/logo-mark-glow.webp" alt="" width={big ? 52 : 36} height={big ? 56 : 39} />
   <span class="words">
     <span class="top" style={`font-size:${big ? 24 : 16}px`}>CYBERTECH</span>
     <span class="bot" style={`font-size:${big ? 17 : 12}px`}><i></i>{sub}<i></i></span>
   </span>
+  <span class="visually-hidden">home</span>
 </a>
 <style>
   .logo{display:flex;align-items:center;gap:12px;flex:0 0 auto}

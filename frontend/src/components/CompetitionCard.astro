@@ -25,7 +25,7 @@ const cta = locked ? 'UNLOCKS SOON' : c.block === 'sold_out' ? 'SOLD OUT' : c.bl
   )}
   <div class="between lbl" style="font-size:13px">
     {locked ? <span class="gold">UNLOCKS IN <span data-until={c.opens_for_you_at} data-short>{short(c.opens_for_you_at)}</span></span> : <span>ENDS <span data-until={c.closes_at} data-short>{short(c.closes_at)}</span></span>}
-    <span class="ac">{cta} →</span>
+    <span class="ac nw">{cta}&nbsp;→</span>
   </div>
 </a>
 <style>
@@ -35,4 +35,11 @@ const cta = locked ? 'UNLOCKS SOON' : c.block === 'sold_out' ? 'SOLD OUT' : c.bl
   .img img{max-height:170px;max-width:100%;object-fit:contain}
   .lock{position:absolute;bottom:6px;left:6px;right:6px;padding:6px 8px;background:rgba(5,7,8,.92);border:1px solid var(--gold);color:var(--gold);font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.1em;text-align:center}
   .title{font-size:18px;line-height:1.2;min-height:44px}
+  .nw{white-space:nowrap}
+  @media (max-width:760px){
+    .cc{padding:16px;gap:8px}
+    .img{height:150px}.img img{max-height:150px}
+    .title{min-height:0}
+  }
+  @media (max-width:374px){.cc .between.lbl{font-size:12px!important;letter-spacing:.08em}}
 </style>

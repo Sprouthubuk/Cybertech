@@ -38,7 +38,7 @@ const qty = Math.min(Astro.props.qty ?? (c.bundles.find((b) => b.qty === 5) ? 5 
       <button type="button" data-step="1" aria-label="Add a ticket">+</button>
     </div>
     <button type="submit" class="btn btn-lg bp glow" style="flex:1 1 240px" disabled={disabled}>
-      {disabled ? blockedLabel[c.block!] ?? 'ENTRIES CLOSED' : <>{cta} · <span data-total>{money(c.bundles.find((b) => b.qty === qty)?.price_pence ?? qty * c.price_pence)}</span></>}
+      {disabled ? blockedLabel[c.block!] ?? 'ENTRIES CLOSED' : <span>{cta} · <span data-total>{money(c.bundles.find((b) => b.qty === qty)?.price_pence ?? qty * c.price_pence)}</span></span>}
     </button>
   </div>
 </form>

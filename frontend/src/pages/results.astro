@@ -30,7 +30,7 @@ if (q) {
     </section>
 
     <h2 style="font-size:22px;letter-spacing:.08em;margin:40px 0 16px">UPCOMING LIVE DRAWS</h2>
-    <div class="card ch scroll-x" tabindex="0" role="region" aria-label="Scrollable table" style="padding:8px"><table class="t" style="min-width:700px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>METHOD</th><th>SEED FINGERPRINT</th></tr></thead><tbody>
+    <div class="card ch scroll-x" tabindex="0" role="region" aria-label="Scrollable table" style="padding:8px"><table class="t" style="min-width:700px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>METHOD</th><th>FINGERPRINT</th></tr></thead><tbody>
       {data.upcoming.map((u: any) => <tr><td><a href={`/competitions/${u.slug}`} style="color:var(--ink)">{u.title}</a></td><td class="lbl" style="font-size:12px">{typeLabel[u.type]}</td><td>{dateTime(u.draw_at)}</td><td class="mut">{u.method}</td><td class="code" style="font-size:12px">{u.seed_hash ? u.seed_hash.slice(0, 16) + '…' : 'Published before the draw'}</td></tr>)}
     </tbody></table></div>
 
@@ -45,7 +45,7 @@ if (q) {
             <span>Winner <b>{r.draw.winner}</b> · ticket #{String(r.draw.winning_number).padStart(4, '0')} · <span class="code">{r.draw.winning_code}</span></span>
             <span class="mut" style="font-size:13px;word-break:break-all">Competition ID {r.draw.competition_id} · Fingerprint {r.draw.seed_hash}<br />Seed {r.draw.seed}</span>
           </div>
-          <div class="stack" style="gap:8px">
+          <div class="stack acts" style="gap:8px">
             <a href={`/results?code=${r.draw.winning_code}#verify`} class="btn btn-sm bt">VERIFY</a>
             <a href={`/results/${r.competition.slug}/entries.csv`} class="btn btn-sm bo" download>ENTRY LIST</a>
             {r.draw.replay_url && <a href={r.draw.replay_url} class="btn btn-sm bo">WATCH REPLAY</a>}
@@ -60,4 +60,11 @@ if (q) {
   .vgrid>div{display:flex;flex-direction:column;gap:2px}
   .res{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
   .res img{width:110px;height:110px;object-fit:contain}
+  @media (max-width:760px){
+    .res{gap:14px}
+    .res img{width:72px;height:72px}
+    .acts{flex-direction:row!important;flex-wrap:wrap;width:100%}
+    .acts .btn{flex:1 1 120px}
+    .vgrid{grid-template-columns:1fr 1fr}
+  }
 </style>

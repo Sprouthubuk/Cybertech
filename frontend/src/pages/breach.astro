@@ -21,6 +21,7 @@ const user = locals.user!;
       <a href="/account/wallet" class="wallet chs"><span class="lbl" style="font-size:12px">USER WALLET</span><b class="d ac" data-wallet>{money(user.wallet_pence)}</b></a>
     </header>
 
+    <main id="main">
     {!ticket ? (
       <div class="wrap" style="max-width:760px;text-align:center">
         <div class="card-g ch stack" style="align-items:center;padding:48px">
@@ -30,12 +31,13 @@ const user = locals.user!;
           <div class="row" style="justify-content:center"><a href="/competitions?type=safe" class="btn bp">ENTER THE SAFE</a><a href="/account/entries" class="btn bo">MY CODES</a></div>
         </div>
       </div>
-    ) : (
+    ) : (<>
+      <h1 class="visually-hidden">Scratch your Security Keycard</h1>
       <div class="stage" data-stage data-code={ticket.code} data-revealed={ticket.revealed ? '1' : '0'} data-result={ticket.instant_win ? JSON.stringify(ticket.instant_win) : ''}>
         <!-- KEYCARD -->
         <section class="stack" style="gap:16px">
           <div class="keycard">
-            <div class="between"><img decoding="async" src="/images/logo-mark-white.webp" alt="" width="34" height="36" /><span class="lbl" style="font-size:11px;color:#9FB2B0;max-width:220px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{ticket.competition.type === 'free' ? 'LAUNCH SPECIAL' : 'THE SAFE'}</span></div>
+            <div class="between"><img decoding="async" src="/images/logo-mark-white.webp" alt="" width="34" height="43" /><span class="lbl" style="font-size:11px;color:#9FB2B0;max-width:220px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{ticket.competition.type === 'free' ? 'LAUNCH SPECIAL' : 'THE SAFE'}</span></div>
             <div><div class="d" style="font-size:18px;letter-spacing:.12em">CYBERTECH VAULTS</div><div class="lbl ac" style="font-size:12px">SECURITY KEYCARD</div></div>
             <div class="chip-gold" aria-hidden="true"></div>
             <div class="scratch" data-scratch>
@@ -77,7 +79,8 @@ const user = locals.user!;
           </div>
         </section>
       </div>
-    )}
+    </>)}
+    </main>
   </div>
 </Base>
 

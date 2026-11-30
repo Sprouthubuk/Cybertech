@@ -8,7 +8,7 @@ const { tickets } = await api<{ tickets: TicketView[] }>('/account/tickets' + (s
 ---
 <Account title="My encrypted entries" active="entries">
   <div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">My encrypted entries</h1><p class="sub" style="margin:4px 0 0">Every code you own, sealed to one ticket number. Use <a href="/results#verify">Verify a code</a> to check any code publicly.</p></div>
-  <form method="get" class="row"><label class="visually-hidden" for="s">Search codes</label><input id="s" name="search" class="inp" placeholder="Search a code, e.g. 7F3A" value={search} style="max-width:360px" /><button class="btn btn-sm bo">SEARCH</button></form>
+  <form method="get" class="row" style="flex-wrap:nowrap"><label class="visually-hidden" for="s">Search codes</label><input id="s" name="search" class="inp" placeholder="Search a code, e.g. 7F3A" value={search} style="max-width:360px" /><button class="btn btn-sm bo">SEARCH</button></form>
   <div class="card ch scroll-x" tabindex="0" role="region" aria-label="Scrollable table" style="padding:8px">
     {tickets.length ? (
       <table class="t" style="min-width:760px">

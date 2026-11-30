@@ -27,8 +27,8 @@ const nav = [
       {user ? (
         <>
           <a href="/account/wallet" class="wallet chs hide-sm"><span>USER WALLET</span><b>{money(user.wallet_pence)}</b></a>
-          <a href="/account" class="btn btn-sm bo">
-            <img decoding="async" src={`/images/tier-${user.tier.tier}.webp`} alt="" width="22" height="22" />MY VAULT
+          <a href="/account" class="btn btn-sm bo vault-btn" aria-label="My Vault">
+            <img decoding="async" src={`/images/tier-${user.tier.tier}.webp`} alt="" width="22" height="22" /><span>MY VAULT</span>
           </a>
           {user.is_admin && <a href="/admin" class="btn btn-sm bt hide-sm">ADMIN</a>}
         </>
@@ -38,15 +38,45 @@ const nav = [
           <a href="/login" class="btn btn-sm bo">LOG IN</a>
         </>
       )}
-      <details class="menu">
-        <summary aria-label="Menu" class="icon chs">☰</summary>
-        <nav aria-label="Mobile">{nav.map(([href, label]) => <a href={href}>{label}</a>)}<a href="/how-it-works">How it works</a><a href="/results">Draw results</a></nav>
+      <details class="menu" data-menu>
+        <summary aria-label="Menu" class="icon chs"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></summary>
+        <div class="sheet">
+          {user ? (
+            <div class="who">
+              <img decoding="async" src={`/images/tier-${user.tier.tier}.webp`} alt="" width="40" height="40" />
+              <div><b>{user.username ?? user.first_name}</b><span>{user.tier.tier_name.toUpperCase()} CLEARANCE</span></div>
+              <a href="/account/wallet" class="wal"><span>WALLET</span><b>{money(user.wallet_pence)}</b></a>
+            </div>
+          ) : (
+            <div class="cta2">
+              <a href="/competitions?type=free" class="btn bp">CLAIM FREE TICKET</a>
+              <a href="/join" class="btn bo">JOIN</a>
+            </div>
+          )}
+          <nav aria-label="Mobile">
+            <span class="h">COMPETITIONS</span>
+            <a href="/competitions">All drops</a>
+            {nav.map(([href, label]) => <a href={href}>{label}</a>)}
+            <a href="/results">Draw results</a>
+            <a href="/how-it-works">How it works &amp; FAQs</a>
+            {user && (<>
+              <span class="h">MY VAULT</span>
+              <a href="/account">Overview</a>
+              <a href="/account/entries">My encrypted entries</a>
+              <a href="/breach">Scratch keycards</a>
+              <a href="/account/wins">My wins &amp; claims</a>
+              <a href="/account/settings">Settings</a>
+              {user.is_admin && <a href="/admin">Admin</a>}
+            </>)}
+          </nav>
+          {user && <form method="post" action="/logout"><button class="btn bo" style="width:100%">LOG OUT</button></form>}
+        </div>
       </details>
     </div>
   </div>
 </header>
 <style>
-  .hdr{position:relative;border-bottom:1px solid var(--line-2);background:rgba(5,7,8,.94)}
+  .hdr{position:relative;z-index:30;border-bottom:1px solid var(--line-2);background:rgba(5,7,8,.94)}
   .in{max-width:1360px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px 24px}
   .nav{display:flex;flex-wrap:nowrap;white-space:nowrap;gap:8px 20px;font-family:var(--f-label);font-weight:600;font-size:15px;letter-spacing:.03em}
   .nav a{color:#C9D6D4}.nav a:hover,.nav a.on{color:var(--teal)}
@@ -58,10 +88,32 @@ const nav = [
   .wallet{display:flex;flex-direction:column;align-items:flex-end;padding:6px 14px;background:var(--panel-2);border:1px solid var(--line);line-height:1.2}
   .wallet span{font-family:var(--f-label);font-size:12px;font-weight:600;letter-spacing:.14em;color:#9FB2B0}
   .wallet b{font-family:var(--f-display);font-size:18px;color:var(--teal)}
-  .menu{position:relative;display:none}
-  .menu nav{position:absolute;right:0;top:52px;z-index:20;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-width:220px;padding:8px}
-  .menu nav a{padding:10px 12px;color:var(--ink);font-family:var(--f-label);font-weight:600}
+  .menu{display:none}
+  .burger{display:flex;flex-direction:column;gap:4px;width:18px}
+  .burger i{display:block;height:2px;background:currentColor;transition:transform .2s,opacity .2s}
+  .menu[open] .burger i:nth-child(1){transform:translateY(6px) rotate(45deg)}
+  .menu[open] .burger i:nth-child(2){opacity:0}
+  .menu[open] .burger i:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+  .menu[open] summary{border-color:var(--teal);color:var(--teal)}
+  /* Full-width sheet under the header. */
+  .sheet{position:absolute;left:0;right:0;top:100%;z-index:40;background:#080B0D;border-bottom:1px solid var(--line);padding:16px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;max-height:calc(100dvh - 70px);overflow-y:auto;overscroll-behavior:contain;white-space:normal;box-shadow:0 24px 40px rgba(0,0,0,.6)}
+  .menu[open] .sheet{animation:sheetIn .2s ease-out}
+  @keyframes sheetIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  .sheet nav{display:flex;flex-direction:column}
+  .sheet nav a{display:flex;align-items:center;min-height:48px;padding:0 4px;color:var(--ink);font-family:var(--f-label);font-weight:600;font-size:17px;border-bottom:1px solid var(--line-3)}
+  .sheet nav a:active{color:var(--teal)}
+  .sheet .h{font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.16em;color:var(--mut);padding:16px 4px 6px}
+  .sheet .h:first-child{padding-top:0}
+  .cta2{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+  .who{display:flex;align-items:center;gap:12px;padding:12px;background:var(--panel);border:1px solid var(--line)}
+  .who>div{flex:1;min-width:0;display:flex;flex-direction:column}
+  .who>div b{font-family:var(--f-display);font-size:17px;overflow:hidden;text-overflow:ellipsis}
+  .who>div span{font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.12em;color:var(--mut)}
+  .wal{display:flex;flex-direction:column;align-items:flex-end;color:inherit}
+  .wal span{font-family:var(--f-label);font-weight:700;font-size:11px;letter-spacing:.14em;color:var(--mut)}
+  .wal b{font-family:var(--f-display);font-size:18px;color:var(--teal)}
   @media (max-width:1100px){.nav{display:none}.menu{display:block}}
+  @media (min-width:761px){.sheet{left:auto;right:24px;width:360px;border:1px solid var(--line)}}
   @media (max-width:760px){
     .in{padding:10px 12px;gap:8px}
     .right{gap:6px}
@@ -73,4 +125,24 @@ const nav = [
     .in :global(.logo .bot i){width:8px}
   }
   @media (max-width:400px){.right .btn img{display:none}}
+  /* Small phones (iPhone SE, older Androids): keep everything on one row. */
+  @media (max-width:374px){
+    .in{padding:10px 10px;gap:6px}
+    .in :global(.logo){gap:8px}
+    .in :global(.logo img){width:30px}
+    .in :global(.logo .top){font-size:13px!important}
+    .in :global(.logo .bot){font-size:10px!important;letter-spacing:.24em}
+    .vault-btn{width:40px;padding:0!important}
+    .vault-btn span{display:none}
+    .right .vault-btn img{display:block}
+  }
+  .in :global(.logo){min-height:44px}
 </style>
+<script>
+  // Menu sheet: close on outside tap, Escape, or after choosing a link.
+  document.querySelectorAll<HTMLDetailsElement>('[data-menu]').forEach((m) => {
+    document.addEventListener('click', (e) => { if (m.open && !m.contains(e.target as Node)) m.open = false; });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && m.open) { m.open = false; m.querySelector('summary')?.focus(); } });
+    m.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { m.open = false; }));
+  });
+</script>
