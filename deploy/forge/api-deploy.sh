@@ -1,18 +1,10 @@
-# Forge deploy script: CyberTech Vaults API site (Laravel lives in /backend)
-# Paste into Site > Deployments > Deploy script. Zero-downtime deployments: OFF.
+# Forge deploy script: API site (Laravel site type, Root directory /backend, Web directory /public)
 set -e
-cd $FORGE_SITE_PATH
+cd /home/forge/cybertech-api.on-forge.com
 git pull origin $FORGE_SITE_BRANCH
-
 cd backend
-# Forge's Environment panel edits the repo-root .env; Laravel reads backend/.env.
-[ -e .env ] || ln -s ../.env .env
-
 $FORGE_COMPOSER install --no-dev --no-interaction --prefer-dist --optimize-autoloader
-
-( flock -w 10 9 || exit 1
-    echo 'Restarting FPM...'; sudo -S service $FORGE_PHP_FPM reload ) 9>/tmp/fpmlock
-
+sudo -S service $FORGE_PHP_FPM reload
 $FORGE_PHP artisan migrate --force
 $FORGE_PHP artisan optimize:clear
 $FORGE_PHP artisan config:cache

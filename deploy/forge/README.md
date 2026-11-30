@@ -11,6 +11,15 @@ The front end talks to the API server-side; players only ever see the front-end 
 
 ---
 
+## Current preview (set up 30 Nov 2026)
+
+- Server `cybertech-staging` (Laravel VPS, London, 2 GB, PHP 8.4, MySQL 8.4), IP `129.212.202.62`.
+- API: `https://cybertech-api.on-forge.com`. Laravel site type, root directory `/backend`, web directory `/public`, database `forge`. Scheduler runs `php8.4 .../backend/artisan schedule:run` every minute.
+- Front end: `https://cybertech.on-forge.com`. "Other" site type, web directory `/frontend/dist/client`. Settings in `frontend/.env` on the server. Background process "Astro front end" runs `bash /home/forge/cybertech.on-forge.com/frontend/start.sh`. Nginx `location /` proxies to `127.0.0.1:4321`, and `client_max_body_size 24M` is set.
+- Push to deploy is on for both sites.
+
+The steps below are the general recipe. On this server the API uses Forge's own "Root directory" setting (`/backend`), so its `.env` is `backend/.env`.
+
 ## 1. Create the server
 
 Forge > **Create server**, as an App server (nginx + PHP + MySQL + Node):

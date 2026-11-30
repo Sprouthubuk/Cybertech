@@ -1,15 +1,9 @@
-# Forge deploy script: CyberTech Vaults front end (Astro in /frontend)
-# Paste into Site > Deployments > Deploy script. Zero-downtime deployments: OFF.
+# Forge deploy script: front-end site ("Other" site type, Web directory /frontend/dist/client)
+# Settings live in frontend/.env (created once on the server, not in git).
 set -e
-cd $FORGE_SITE_PATH
+cd /home/forge/cybertech.on-forge.com
 git pull origin $FORGE_SITE_BRANCH
-
 cd frontend
-# Forge's Environment panel edits the repo-root .env; the build (SITE_URL) and start.sh read frontend/.env.
-[ -e .env ] || ln -s ../.env .env
-
 npm ci --no-audit --no-fund
 npm run build
-
-# The daemon (supervisor) restarts the server straight away with the new build.
-pkill -f "frontend/dist/server/entry.mjs" || true
+pkill -f cybertech.on-forge.com/frontend/dist/server/entry.mjs || true
