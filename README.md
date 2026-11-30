@@ -83,6 +83,7 @@ Fill in `CASHFLOWS_CONFIGURATION_ID` / `CASHFLOWS_API_KEY` (Portal > Configurati
 
 **API (Laravel)**
 - `.env`: `APP_ENV=production`, `APP_DEBUG=false`, MySQL `DB_*`, `PAYMENT_GATEWAY=cashflows` + Cashflows keys, `FRONTEND_URL=https://cybertechvaults.co.uk`, real `MAIL_*` settings, `TRUSTED_PROXIES` = the Astro server's IP, `ADMIN_EMAIL` / strong `ADMIN_PASSWORD`.
+- Use MySQL 8 / MariaDB 10.6+ in production (not SQLite). Connections run at `READ COMMITTED` (set in `config/database.php`, override with `DB_ISOLATION_LEVEL`); the checkout, ticket and tier locks rely on it. `backend/tests/Concurrency/` has a parallel-request check to run on staging.
 - `php artisan key:generate` (once, then **never change it**: ticket codes are derived from it), `php artisan migrate --force`, `php artisan db:seed --force` (skips demo players in production), `php artisan config:cache route:cache`.
 - **Cron (required):** `* * * * * cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1`. This closes drops when their timer ends or they sell out, and expires abandoned orders (returning reserved credit and re-checking Cashflows first).
 - **PHP upload limits:** phone photos are 3-8MB. `backend/public/.user.ini` raises the limits for PHP-FPM (`upload_max_filesize=12M`, `post_max_size=24M`); set the same in nginx (`client_max_body_size 24M`).

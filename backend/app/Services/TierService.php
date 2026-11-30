@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Vault Clearance: 100 points per £1 spent on paid entries (1 point = 1p).
@@ -47,18 +48,24 @@ class TierService
         $earned = intdiv($paidEntryPence * (int) Setting::get('points_per_pound'), 100);
         if ($earned <= 0) return;
 
-        $before = self::tierFor($user->points);
-        $user->forceFill(['points' => $user->points + $earned])->save();
-        $after = self::tierFor($user->points);
+        // Lock the player row so parallel orders read the real running total and a bonus pays once.
+        DB::transaction(function () use ($user, $earned) {
+            $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+            $before = self::tierFor($locked->points);
+            $locked->forceFill(['points' => $locked->points + $earned])->save();
+            $after = self::tierFor($locked->points);
+            $user->setRawAttributes($locked->getAttributes(), true);
 
-        if ($after['key'] === $before['key']) return;
+            if ($after['key'] === $before['key']) return;
 
-        $user->forceFill(['tier' => $after['key']])->save();
-        // Pay every bonus between old and new tier (e.g. Bronze straight to Gold pays both).
-        foreach (self::tiers() as $t) {
-            if ($t['points'] > $before['points'] && $t['points'] <= $after['points'] && ($t['bonus_pence'] ?? 0) > 0) {
-                $this->wallet->adjust($user, (int) $t['bonus_pence'], 'tier_bonus', $t['name'].' clearance unlocked');
+            $locked->forceFill(['tier' => $after['key']])->save();
+            $user->setRawAttributes($locked->getAttributes(), true);
+            // Pay every bonus between old and new tier (e.g. Bronze straight to Gold pays both).
+            foreach (self::tiers() as $t) {
+                if ($t['points'] > $before['points'] && $t['points'] <= $after['points'] && ($t['bonus_pence'] ?? 0) > 0) {
+                    $this->wallet->adjust($locked, (int) $t['bonus_pence'], 'tier_bonus', $t['name'].' clearance unlocked');
+                }
             }
-        }
+        });
     }
 }

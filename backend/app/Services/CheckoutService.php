@@ -91,30 +91,37 @@ class CheckoutService
         if ($reason = $user->isBlockedFromPlay()) throw ValidationException::withMessages(['account' => $reason]);
         if (empty($items)) throw ValidationException::withMessages(['items' => 'Your basket is empty.']);
 
-        $q = $this->quote($items, $user, $code, $useWallet);
+        // Everything from the availability check to the order insert runs under a row lock on each
+        // competition, so parallel checkouts can't both claim the last tickets (holds count as sold).
+        $order = DB::transaction(function () use ($user, $items, $code, $useWallet) {
+            $ids = collect($items)->pluck('competition_id')->filter()->map(fn ($id) => (int) $id)->unique()->sort()->values();
+            Competition::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            // Lock and re-read the player so caps, spend limits and credit use their latest values.
+            $user->setRawAttributes(User::query()->lockForUpdate()->findOrFail($user->id)->getAttributes(), true);
 
-        foreach ($q['lines'] as $i => $l) {
-            $c = $l['competition'];
-            if ($l['block']) throw ValidationException::withMessages(["items.$i" => $this->blockMessage($l['block'], $c, $user)]);
-            if ($l['skill_answer'] === null) throw ValidationException::withMessages(["items.$i.skill_answer" => "Answer the skill question for {$c->title}."]);
-            if ($l['available'] !== null && $l['quantity'] > $l['available']) {
-                throw ValidationException::withMessages(["items.$i" => $l['available'] > 0 ? "Only {$l['available']} tickets left for {$c->title}." : "{$c->title} is sold out."]);
+            $q = $this->quote($items, $user, $code, $useWallet);
+
+            foreach ($q['lines'] as $i => $l) {
+                $c = $l['competition'];
+                if ($l['block']) throw ValidationException::withMessages(["items.$i" => $this->blockMessage($l['block'], $c, $user)]);
+                if ($l['skill_answer'] === null) throw ValidationException::withMessages(["items.$i.skill_answer" => "Answer the skill question for {$c->title}."]);
+                if ($l['available'] !== null && $l['quantity'] > $l['available']) {
+                    throw ValidationException::withMessages(["items.$i" => $l['available'] > 0 ? "Only {$l['available']} tickets left for {$c->title}." : "{$c->title} is sold out."]);
+                }
+                if ($c->max_per_user) {
+                    $owned = $c->tickets()->where('user_id', $user->id)->count() + $this->reserved($c, $user);
+                    if ($owned + $l['quantity'] > $c->max_per_user) throw ValidationException::withMessages(["items.$i" => "Max {$c->max_per_user} entries per player on {$c->title}."]);
+                }
             }
-            if ($c->max_per_user) {
-                $owned = $c->tickets()->where('user_id', $user->id)->count() + $this->reserved($c, $user);
-                if ($owned + $l['quantity'] > $c->max_per_user) throw ValidationException::withMessages(["items.$i" => "Max {$c->max_per_user} entries per player on {$c->title}."]);
+
+            if ($q['wallet_pence'] > 0 && $q['subtotal_pence'] < $q['min_basket_with_credit_pence']) {
+                throw ValidationException::withMessages(['use_wallet' => 'A minimum basket of £'.number_format($q['min_basket_with_credit_pence'] / 100, 2).' applies when paying with site credit.']);
             }
-        }
 
-        if ($q['wallet_pence'] > 0 && $q['subtotal_pence'] < $q['min_basket_with_credit_pence']) {
-            throw ValidationException::withMessages(['use_wallet' => 'A minimum basket of £'.number_format($q['min_basket_with_credit_pence'] / 100, 2).' applies when paying with site credit.']);
-        }
+            if ($user->monthly_limit_pence !== null && $user->spentThisMonthPence() + $q['subtotal_pence'] > $user->monthly_limit_pence) {
+                throw ValidationException::withMessages(['limit' => 'This order would take you over your monthly spend limit.']);
+            }
 
-        if ($user->monthly_limit_pence !== null && $user->spentThisMonthPence() + $q['subtotal_pence'] > $user->monthly_limit_pence) {
-            throw ValidationException::withMessages(['limit' => 'This order would take you over your monthly spend limit.']);
-        }
-
-        $order = DB::transaction(function () use ($user, $q) {
             // Credit is taken now (not after payment) so it can't be spent twice while the player is on the card page.
             $order = Order::create([
                 'user_id' => $user->id,
@@ -144,7 +151,7 @@ class CheckoutService
                 ]);
             }
             return $order;
-        });
+        }, 3);
 
         if ($order->total_pence === 0) {
             $this->fulfil($order);
@@ -209,7 +216,7 @@ class CheckoutService
             $this->tiers->awardForSpend($user->fresh(), $order->subtotal_pence - $order->discount_pence - $order->wallet_pence);
 
             return $order;
-        });
+        }, 3);
 
         if ($result->status === 'paid' && $result->wasChanged('status')) {
             \App\Support\Mail::safely(fn () => $result->user->notify(new \App\Notifications\OrderConfirmed($result)));
