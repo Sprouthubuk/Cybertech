@@ -25,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (! $this->app->runningInConsole() && function_exists('header_remove')) header_remove('X-Powered-By');
+
         // Separate limits per action (the shorthand throttle:N,1 shares one counter across routes).
         RateLimiter::for('login', fn (Request $r) => [
             Limit::perMinute(10)->by('login|'.$r->ip().'|'.strtolower((string) $r->input('email'))),
