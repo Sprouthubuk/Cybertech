@@ -19,7 +19,7 @@ const groups = order.items.map((i: any) => ({ ...i, tickets: order.tickets.filte
 <Site title={paid ? 'Access granted' : 'Order status'}>
   <div class="wrap" style="max-width:1100px">
     <div class="card-g ch stack" style="align-items:center;text-align:center;padding:40px">
-      <img src="/images/logo-mark-glow.webp" alt="" width="64" height="69" />
+      <img decoding="async" src="/images/logo-mark-glow.webp" alt="" width="64" height="69" />
       {paid ? (
         <>
           <span class="lbl ok">PAYMENT CONFIRMED · ORDER {order.reference}</span>

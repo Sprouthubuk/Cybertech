@@ -7,7 +7,7 @@ const data = await api('/winners');
 ---
 <Site title="Winners Archive">
   <div class="wrap">
-    <div class="center"><img src="/images/banner-breachlog.webp" alt="Breach log" style="height:70px;width:auto" /></div>
+    <div class="center"><img decoding="async" src="/images/banner-breachlog.webp" alt="Breach log" style="height:70px;width:auto" /></div>
     <PageHead kicker="WINNERS ARCHIVE" title="Every breach, on the record" sub="Real winners, real codes. Unboxing photos earn winners site credit." center />
     <div class="stats">
       <div class="card ch"><b class="ac">{num(data.stats.prizes_won)}</b><span class="lbl">PRIZES WON</span></div>
@@ -17,7 +17,7 @@ const data = await api('/winners');
     {data.featured.length > 0 && (
       <>
         <h2 style="font-size:22px;letter-spacing:.08em;margin:36px 0 16px">WINNER PHOTOS</h2>
-        <div class="photos">{data.featured.map((w: any) => <figure class="card ch ph"><img src={w.photo_url} alt={`${w.winner} with ${w.prize_name}`} loading="lazy" /><figcaption><b>{w.winner}</b> · {w.prize_name}</figcaption></figure>)}</div>
+        <div class="photos">{data.featured.map((w: any) => <figure class="card ch ph"><img decoding="async" src={w.photo_url} alt={`${w.winner} with ${w.prize_name}`} loading="lazy" /><figcaption><b>{w.winner}</b> · {w.prize_name}</figcaption></figure>)}</div>
       </>
     )}
     <h2 style="font-size:22px;letter-spacing:.08em;margin:36px 0 16px">RECENT WINNERS</h2>
@@ -25,7 +25,7 @@ const data = await api('/winners');
       {data.winners.map((w: any) => (
         <div class="card ch wc">
           <span class="lbl" style="font-size:12px">{w.source === 'main' ? 'MAIN DRAW' : 'INSTANT WIN'} · {date(w.created_at)}</span>
-          <img src={w.image_url ?? '/images/vault-door-round.webp'} alt={w.prize_name} loading="lazy" />
+          <img decoding="async" src={w.image_url ?? '/images/vault-door-round.webp'} alt={w.prize_name} loading="lazy" />
           <span class="d" style="font-weight:600;font-size:16px">{w.prize_name}</span>
           <span class="between" style="font-size:14px"><span>{w.winner}</span><span class="lbl ok" style="font-size:12px">BREACH CONFIRMED</span></span>
           <a href={`/results?code=${w.code}#verify`} class="code" style="font-size:13px">{w.code}</a>

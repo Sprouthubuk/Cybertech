@@ -30,12 +30,12 @@ const rapidBundles = rapid[0]?.bundles ?? [];
       <section id="vault" class="hero ch">
         <div class="hero-glow"></div>
         <div class="hero-art">
-          <img class="cv-glow door" src="/images/vault-door-round.webp" alt={vault.title} />
-          <img class="mascot hide-sm" src="/images/mascot-standing.webp" alt="CyberTech Vaults mascot standing guard" />
+          <img decoding="async" fetchpriority="high" class="cv-glow door" src="/images/vault-door-round.webp" alt={vault.title} />
+          <img decoding="async" class="mascot hide-sm" src="/images/mascot-standing.webp" alt="CyberTech Vaults mascot standing guard" />
         </div>
         <div class="stack" style="gap:20px;position:relative">
           <div class="row">
-            <img src="/images/banner-vault.webp" alt="The Vault" style="height:58px;width:auto" />
+            <img decoding="async" src="/images/banner-vault.webp" alt="The Vault" style="height:58px;width:auto" />
             <span class="lbl ok" style="display:inline-flex;align-items:center;gap:6px"><span class="dot pulse"></span>{vault.block === 'locked' ? 'UNLOCKING SOON' : 'BREACH ACTIVE'}</span>
           </div>
           <h1 class="h1">{vault.title.split(':')[0]}{vault.title.includes(':') && <>:<br /><span class="ac">{vault.title.split(':').slice(1).join(':').trim()}</span></>}</h1>
@@ -57,7 +57,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
 
     {free && (
       <section id="launch" class="launch ch">
-        <img src={free.image_url ?? ''} alt="ASUS ROG Xbox Ally handheld console" class="launch-img" />
+        <img decoding="async" src={free.image_url ?? ''} alt="ASUS ROG Xbox Ally handheld console" class="launch-img" />
         <div class="stack" style="gap:10px">
           <span class="lbl ok" style="font-size:14px;letter-spacing:.18em">LAUNCH SPECIAL · FREE ENTRY</span>
           <h2 style="font-size:clamp(26px,3vw,38px);line-height:1.05;text-transform:uppercase">Win an ASUS ROG Xbox Ally <span class="ac">free</span></h2>
@@ -77,13 +77,13 @@ const rapidBundles = rapid[0]?.bundles ?? [];
         <section id="safe" class="safe ch">
           <div class="between" style="align-items:flex-start">
             <div>
-              <h2><img src="/images/banner-safe.webp" alt="The Safe: instant-win extractions" style="height:86px;width:auto;display:block" /></h2>
+              <h2><img decoding="async" loading="lazy" src="/images/banner-safe.webp" alt="The Safe: instant-win extractions" style="height:86px;width:auto;display:block" /></h2>
               <div class="lbl ac" style="font-size:14px;letter-spacing:.16em;margin-top:6px">SCRATCH KEYCARD INSTANT WINS · WEEKLY DRAW</div>
             </div>
             <div style="text-align:right"><div class="d ac" style="font-size:26px">{money(safe.price_pence)}</div><div class="lbl" style="font-size:13px">PER ENTRY · {num(safe.max_tickets)} CAP</div></div>
           </div>
           <div class="row" style="gap:20px">
-            <img src={safe.image_url ?? ''} alt="ASUS ROG Xbox Ally X" style="width:220px;height:auto;filter:drop-shadow(0 14px 24px rgba(0,0,0,.7))" />
+            <img decoding="async" src={safe.image_url ?? ''} alt="ASUS ROG Xbox Ally X" style="width:220px;height:auto;filter:drop-shadow(0 14px 24px rgba(0,0,0,.7))" />
             <div style="flex:1 1 180px"><div class="lbl">MAIN PRIZE</div><div class="d" style="font-size:22px;line-height:1.15">ASUS ROG Ally X</div><div class="sub" style="font-size:15px">Plus {safe.instant_wins_left} of {safe.instant_wins_total} instant wins still sealed</div></div>
           </div>
           <div>
@@ -91,7 +91,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
             <div class="pool">
               {safePool.map((p) => (
                 <div class="chs">
-                  {p.image_url ? <img src={p.image_url} alt={p.prize_name} /> : <b class="d ac">{moneyShort(p.value_pence)}</b>}
+                  {p.image_url ? <img decoding="async" src={p.image_url} alt={p.prize_name} /> : <b class="d ac">{moneyShort(p.value_pence)}</b>}
                   <span>{p.count > 1 ? `${p.count} × ` : ''}{p.prize_name}</span>
                 </div>
               ))}
@@ -104,7 +104,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
       <section id="rapid" class="rapid ch">
         <div class="between" style="align-items:flex-start">
           <div>
-            <h2><img src="/images/banner-rapid.webp" alt="Rapid Extraction" style="height:54px;width:auto;max-width:100%;display:block" /></h2>
+            <h2><img decoding="async" loading="lazy" src="/images/banner-rapid.webp" alt="Rapid Extraction" style="height:54px;width:auto;max-width:100%;display:block" /></h2>
             <div class="lbl ac" style="font-size:14px;letter-spacing:.16em;margin-top:6px">FAST TURNOVER DROPS</div>
           </div>
           <div style="text-align:right"><div class="d ac" style="font-size:26px">{money(rapid[0]?.price_pence ?? 149)}</div><div class="lbl" style="font-size:13px">PER ENTRY · EVERY DROP</div></div>
@@ -116,7 +116,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
           {rapid.slice(0, 4).map((r, i) => (
             <a href={`/competitions/${r.slug}`} class="rcard chs">
               <div class="between lbl" style="font-size:13px"><span>DROP 0{i + 1}</span><span>{num(r.max_tickets)} CAP</span></div>
-              <img src={r.image_url ?? ''} alt={r.title} loading="lazy" />
+              <img decoding="async" src={r.image_url ?? ''} alt={r.title} loading="lazy" />
               <div class="d" style="font-weight:600;font-size:16px;line-height:1.2;min-height:40px">{r.title}</div>
               <div class="bar" style="height:6px"><i style={`width:${r.percent}%;background:var(--teal);box-shadow:none`}></i></div>
               <div class="between lbl" style="font-size:14px"><span data-until={r.closes_at} data-short>{short(r.closes_at)}</span><span class="ac">OVERRIDE DROP →</span></div>
@@ -127,11 +127,11 @@ const rapidBundles = rapid[0]?.bundles ?? [];
     </div>
 
     <section id="winners" style="margin-top:56px">
-      <div class="rule-h"><span></span><h2><img src="/images/banner-breaches.webp" alt="Recent vault breaches (winners)" style="height:62px;width:auto;display:block" /></h2><span></span></div>
+      <div class="rule-h"><span></span><h2><img decoding="async" loading="lazy" src="/images/banner-breaches.webp" alt="Recent vault breaches (winners)" style="height:62px;width:auto;display:block" /></h2><span></span></div>
       <div class="grid-auto">
         {latestMain && (
           <div class="ch flagship">
-            {featuredPhoto?.photo_url ? <img src={featuredPhoto.photo_url} alt="Winner unboxing photo" class="photo" /> : <img src={latestMain.image_url ?? '/images/vault-door-round.webp'} alt="" class="photo" style="object-fit:contain;padding:12px" />}
+            {featuredPhoto?.photo_url ? <img decoding="async" src={featuredPhoto.photo_url} alt="Winner unboxing photo" class="photo" /> : <img decoding="async" src={latestMain.image_url ?? '/images/vault-door-round.webp'} alt="" class="photo" style="object-fit:contain;padding:12px" />}
             <div class="stack" style="gap:8px;flex:1 1 200px">
               <span class="lbl ac">LATEST FLAGSHIP WINNER</span>
               <span class="d" style="font-size:22px">{latestMain.winner}</span>
@@ -145,7 +145,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
         {home.recent_breaches.slice(0, 4).map((w) => (
           <div class="ch wcard">
             <span class="lbl">{w.competition}</span>
-            {w.image_url ? <img src={w.image_url} alt={w.prize_name} loading="lazy" /> : <b class="d ac" style="font-size:34px;height:96px;display:flex;align-items:center;justify-content:center">{w.prize_name.split(' ')[0]}</b>}
+            {w.image_url ? <img decoding="async" src={w.image_url} alt={w.prize_name} loading="lazy" /> : <b class="d ac" style="font-size:34px;height:96px;display:flex;align-items:center;justify-content:center">{w.prize_name.split(' ')[0]}</b>}
             <span class="d" style="font-weight:600;font-size:16px">{w.prize_name}</span>
             <span class="between" style="font-size:14px"><span>{w.winner}</span><span class="lbl ok" style="font-size:13px">BREACH CONFIRMED</span></span>
             <span class="code" style="font-size:13px">{w.code}</span>
@@ -156,7 +156,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
 
     <div id="community" class="duo" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
       <section class="ch stream">
-        <img src="/images/banner-countdown.webp" alt="Live stream breach countdown" style="height:64px;width:auto;align-self:center" />
+        <img decoding="async" loading="lazy" src="/images/banner-countdown.webp" alt="Live stream breach countdown" style="height:64px;width:auto;align-self:center" />
         {nextDraw && <div style="max-width:420px;margin:0 auto;width:100%"><Countdown until={nextDraw} /></div>}
         <div class="row" style="justify-content:center">
           {s.socials?.discord && <a href={s.socials.discord} class="btn btn-sm bo" rel="noopener">JOIN DISCORD</a>}
@@ -169,7 +169,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
           {tiers.map((t) => (
             <a href="/tiers" style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;color:inherit">
-              <img src={`/images/tier-${t.key}.webp`} alt={`${t.name} badge`} style="width:100%;max-width:120px;height:auto" />
+              <img decoding="async" loading="lazy" src={`/images/tier-${t.key}.webp`} alt={`${t.name} badge`} style="width:100%;max-width:120px;height:auto" />
               <span class="d" style={`font-size:16px;letter-spacing:.08em;color:${tierColor[t.key] ?? '#fff'}`}>{t.name.toUpperCase()}</span>
               <span class="mut" style="font-size:12px">{t.points ? `${num(t.points)} points` : 'On sign-up'}</span>
             </a>

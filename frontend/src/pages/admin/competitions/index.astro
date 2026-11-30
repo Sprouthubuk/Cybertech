@@ -15,7 +15,7 @@ const { competitions } = await adminApi(Astro)('/competitions?' + new URLSearchP
   <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:960px"><thead><tr><th>DROP</th><th>TYPE</th><th>STATUS</th><th>PRICE</th><th>SOLD</th><th>INSTANT WINS</th><th>OPENS (PUBLIC)</th><th>CLOSES</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
     {competitions.map((c: any) => (
       <tr>
-        <td><div class="row" style="flex-wrap:nowrap"><img src={c.image_url} alt="" style="width:40px;height:40px;object-fit:contain" /><span>{c.title}</span></div></td>
+        <td><div class="row" style="flex-wrap:nowrap"><img decoding="async" src={c.image_url} alt="" style="width:40px;height:40px;object-fit:contain" /><span>{c.title}</span></div></td>
         <td class="lbl" style="font-size:12px">{typeLabel[c.type]}</td>
         <td><span class={`chip ${c.status === 'live' ? 'ok' : c.status === 'draft' ? 'gold' : ''}`}>{c.status}</span>{c.early_access_hours > 0 && <span class="chip ac" style="margin-left:4px">{c.early_access_hours}H EARLY</span>}{c.gold_only && <span class="chip gold" style="margin-left:4px">GOLD</span>}</td>
         <td>{c.price_pence ? money(c.price_pence) : 'Free'}</td>

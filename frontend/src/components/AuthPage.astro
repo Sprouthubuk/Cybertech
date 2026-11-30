@@ -10,7 +10,7 @@ const isAdmin = Astro.url.pathname.startsWith('/admin');
   <div class="wrap">
     <div class="auth ch">
       <div class="art">
-        <img src="/images/vault-door-round.webp" alt="" class="cv-glow" />
+        <img decoding="async" src="/images/vault-door-round.webp" alt="" class="cv-glow" />
         <div class="stack" style="gap:8px;text-align:center">
           <span class="d" style="font-size:22px;letter-spacing:.06em">{isAdmin ? 'CONTROL ROOM ACCESS' : 'Sign up and claim a free Launch Special ticket'}</span>
           <span class="sub" style="font-size:15px">{isAdmin ? 'Admin accounts only.' : 'Win an ASUS ROG Xbox Ally. One free entry per account, 18+ only.'}</span>

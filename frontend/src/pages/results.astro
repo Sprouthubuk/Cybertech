@@ -38,7 +38,7 @@ if (q) {
     <div class="stack">
       {data.completed.length ? data.completed.map((r: any) => (
         <div class="card ch res">
-          <img src={r.competition.image_url} alt="" />
+          <img decoding="async" src={r.competition.image_url} alt="" />
           <div class="stack" style="gap:6px;flex:1 1 320px">
             <span class="lbl">{typeLabel[r.competition.type]} · DRAWN {date(r.draw.drawn_at)} · {num(r.draw.entries)} VALID ENTRIES</span>
             <span class="d" style="font-size:20px">{r.competition.title}</span>

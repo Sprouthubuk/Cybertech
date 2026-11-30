@@ -28,7 +28,7 @@ const nav = [
         <>
           <a href="/account/wallet" class="wallet chs hide-sm"><span>USER WALLET</span><b>{money(user.wallet_pence)}</b></a>
           <a href="/account" class="btn btn-sm bo">
-            <img src={`/images/tier-${user.tier.tier}.webp`} alt="" width="22" height="22" />MY VAULT
+            <img decoding="async" src={`/images/tier-${user.tier.tier}.webp`} alt="" width="22" height="22" />MY VAULT
           </a>
           {user.is_admin && <a href="/admin" class="btn btn-sm bt hide-sm">ADMIN</a>}
         </>

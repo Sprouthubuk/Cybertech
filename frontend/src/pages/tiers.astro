@@ -23,7 +23,7 @@ const early = (await api('/competitions?type=vault', { token: Astro.locals.token
     <div class="tiers">
       {tiers.map((t) => (
         <div class={`card ch tier ${u?.tier.tier === t.key ? 'me' : ''}`} style={`--c:${color[t.key] ?? '#fff'}`}>
-          <img src={`/images/tier-${t.key}.webp`} alt={`${t.name} badge`} />
+          <img decoding="async" src={`/images/tier-${t.key}.webp`} alt={`${t.name} badge`} />
           <span class="d" style="font-size:24px;letter-spacing:.1em;color:var(--c)">{t.name.toUpperCase()}</span>
           <span class="lbl">{t.points ? `${num(t.points)} POINTS · ${money(t.points / (s.points_per_pound / 100))} SPENT` : '0 POINTS · ON SIGN-UP'}</span>
           <ul>{t.perks.map((p) => <li>{p}</li>)}</ul>

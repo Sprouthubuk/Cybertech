@@ -13,7 +13,7 @@ const cta = locked ? 'UNLOCKS SOON' : c.block === 'sold_out' ? 'SOLD OUT' : c.bl
     <span class="chip" style={`color:${typeColor[c.type]}`}>{typeLabel[c.type]}</span>
     <span class="lbl" style="font-size:12px">{extra}</span>
   </div>
-  <div class="img"><img src={c.image_url ?? '/images/vault-door-round.webp'} alt={c.title} loading="lazy" style={locked ? 'filter:grayscale(.6) brightness(.6)' : ''} />
+  <div class="img"><img decoding="async" src={c.image_url ?? '/images/vault-door-round.webp'} alt={c.title} loading="lazy" style={locked ? 'filter:grayscale(.6) brightness(.6)' : ''} />
     {locked && <span class="lock chs">🔒 {c.early_access_hours}H EARLY ACCESS · SILVER &amp; GOLD</span>}
   </div>
   <div class="d title">{c.title}</div>

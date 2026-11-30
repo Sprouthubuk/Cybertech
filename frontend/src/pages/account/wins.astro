@@ -42,7 +42,7 @@ const statusLabel: Record<string, string> = { pending: 'VERIFYING', approved: 'A
   {claims.map((c) => (
     <section class="card ch stack">
       <div class="between">
-        <div class="row"><img src={c.image_url ?? '/images/vault-door-round.webp'} alt="" style="width:80px;height:80px;object-fit:contain" /><div><span class="lbl" style="font-size:12px">{c.source === 'main' ? 'MAIN DRAW WIN' : 'INSTANT WIN'} · {date(c.created_at)}</span><div class="d" style="font-size:20px">{c.prize_name}</div><span class="code" style="font-size:13px">{c.code}</span></div></div>
+        <div class="row"><img decoding="async" src={c.image_url ?? '/images/vault-door-round.webp'} alt="" style="width:80px;height:80px;object-fit:contain" /><div><span class="lbl" style="font-size:12px">{c.source === 'main' ? 'MAIN DRAW WIN' : 'INSTANT WIN'} · {date(c.created_at)}</span><div class="d" style="font-size:20px">{c.prize_name}</div><span class="code" style="font-size:13px">{c.code}</span></div></div>
         <span class="chip" style={`color:${c.status === 'delivered' ? 'var(--green)' : c.status === 'pending' ? 'var(--gold)' : 'var(--teal)'}`}>{statusLabel[c.status]}</span>
       </div>
       <ol class="steps">{statusSteps.map((s, i) => <li class={statusSteps.indexOf(c.status) >= i ? 'on' : ''}>{statusLabel[s]}</li>)}</ol>
@@ -69,7 +69,7 @@ const statusLabel: Record<string, string> = { pending: 'VERIFYING', approved: 'A
           <span class="d" style="font-size:18px">Upload a winner or unboxing photo</span>
           <span class="sub" style="font-size:14px">{c.photo_status === 'approved' ? `Approved, ${money(photoCredit)} credit added. Thanks for sharing!` : c.photo_status === 'pending' ? 'Photo received, awaiting review.' : c.photo_status === 'rejected' ? 'Your last photo wasn\'t approved. Try another one.' : `When the team approves it, ${money(photoCredit)} site credit lands in your wallet and it may feature in the Winners Archive.`}</span>
         </div>
-        {c.photo_url && <img src={c.photo_url} alt="Your winner photo" style="width:120px;height:120px;object-fit:cover" />}
+        {c.photo_url && <img decoding="async" src={c.photo_url} alt="Your winner photo" style="width:120px;height:120px;object-fit:cover" />}
         {['none', 'rejected'].includes(c.photo_status) && (
           <form method="post" enctype="multipart/form-data" class="stack" style="gap:8px">
             <input type="hidden" name="action" value="photo" /><input type="hidden" name="claim_id" value={c.id} />

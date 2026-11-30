@@ -51,14 +51,21 @@ function bars() {
 }
 
 function spotlights() {
+  if (!matchMedia('(hover: hover)').matches) return; // no cursor on touch screens
   const els = document.querySelectorAll<HTMLElement>('.cc, .rcard, .wcard, .hero, .launch, .flagship, .card-g');
   els.forEach((el) => {
     el.classList.add('mo-spot');
+    let frame = 0, x = 0, y = 0;
     el.addEventListener('pointermove', (e) => {
-      const r = el.getBoundingClientRect();
-      el.style.setProperty('--mx', `${e.clientX - r.left}px`);
-      el.style.setProperty('--my', `${e.clientY - r.top}px`);
-    });
+      x = e.clientX; y = e.clientY;
+      if (frame) return; // at most one style update per frame
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', `${x - r.left}px`);
+        el.style.setProperty('--my', `${y - r.top}px`);
+      });
+    }, { passive: true });
   });
 }
 

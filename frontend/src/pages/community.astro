@@ -13,7 +13,7 @@ const next = results.upcoming[0];
     <PageHead kicker="COMMUNITY" title="Live draws & the crew" sub="Every main draw runs live on stream. Join the Discord for drop alerts, giveaways and the VIP channel for Gold clearance." />
     <div class="duo">
       <section class="card-g ch stack" style="text-align:center;align-items:center">
-        <img src="/images/banner-countdown.webp" alt="Live stream countdown" style="height:64px;width:auto" />
+        <img decoding="async" src="/images/banner-countdown.webp" alt="Live stream countdown" style="height:64px;width:auto" />
         {next ? <><div class="d" style="font-size:20px">{next.title}</div><div style="width:100%;max-width:420px"><Countdown until={next.draw_at} /></div><span class="mut">{dateTime(next.draw_at)} · {next.method}</span></> : <p class="sub">The next draw will be announced soon.</p>}
         <div class="row" style="justify-content:center">{s.socials?.twitch && <a href={s.socials.twitch} class="btn bp" rel="noopener">WATCH LIVE</a>}{s.socials?.discord && <a href={s.socials.discord} class="btn bo" rel="noopener">JOIN DISCORD</a>}</div>
       </section>
@@ -25,7 +25,7 @@ const next = results.upcoming[0];
       </section>
     </div>
     <h2 style="font-size:22px;letter-spacing:.08em;margin:40px 0 16px">DRAW REPLAYS</h2>
-    <div class="grid-auto">{results.completed.slice(0, 6).map((r: any) => <a href={r.draw.replay_url ?? '/results'} class="card ch stack" style="gap:8px;color:var(--ink)"><img src={r.competition.image_url} alt="" style="height:120px;object-fit:contain" /><span class="d">{r.competition.title}</span><span class="mut" style="font-size:14px">Winner {r.draw.winner}</span></a>)}</div>
+    <div class="grid-auto">{results.completed.slice(0, 6).map((r: any) => <a href={r.draw.replay_url ?? '/results'} class="card ch stack" style="gap:8px;color:var(--ink)"><img decoding="async" src={r.competition.image_url} alt="" style="height:120px;object-fit:contain" /><span class="d">{r.competition.title}</span><span class="mut" style="font-size:14px">Winner {r.draw.winner}</span></a>)}</div>
   </div>
 </Site>
 <style>.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:24px}</style>

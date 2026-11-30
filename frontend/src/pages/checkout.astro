@@ -70,7 +70,7 @@ const holdMins = s.basket_hold_minutes ?? 10;
           <div class="between"><h2 style="font-size:20px;letter-spacing:.06em">YOUR DROPS</h2><span class="lbl ac" style="font-size:12px">TICKETS ALLOCATED AT RANDOM WHEN YOU PAY</span></div>
           {quote.lines.map((l: any) => (
             <div class="between" style="border-bottom:1px solid var(--line-3);padding-bottom:12px">
-              <div class="row"><img src={l.competition.image_url} alt="" style="width:56px;height:56px;object-fit:contain" /><div><div style="font-weight:600">{l.competition.title}</div><div class="mut" style="font-size:14px">{l.quantity} {l.quantity === 1 ? 'entry' : 'entries'}{l.saving_pence ? ` (bundle, save ${money(l.saving_pence)})` : ''}</div></div></div>
+              <div class="row"><img decoding="async" src={l.competition.image_url} alt="" style="width:56px;height:56px;object-fit:contain" /><div><div style="font-weight:600">{l.competition.title}</div><div class="mut" style="font-size:14px">{l.quantity} {l.quantity === 1 ? 'entry' : 'entries'}{l.saving_pence ? ` (bundle, save ${money(l.saving_pence)})` : ''}</div></div></div>
               <span class="d" style="font-size:18px">{money(l.line_pence)}</span>
             </div>
           ))}

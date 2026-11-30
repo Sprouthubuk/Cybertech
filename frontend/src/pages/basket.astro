@@ -45,7 +45,7 @@ const minCredit = locals.settings.min_basket_with_credit_pence ?? 299;
     <Flash error={error} success={Astro.url.searchParams.get('added') ? 'Added to your basket. Tickets are allocated when you pay.' : null} />
     {!quote || !quote.lines.length ? (
       <div class="card ch stack" style="align-items:center;text-align:center;padding:48px">
-        <img src="/images/mascot-sitting.webp" alt="" style="height:180px;width:auto" />
+        <img decoding="async" src="/images/mascot-sitting.webp" alt="" style="height:180px;width:auto" />
         <h2 style="font-size:24px">YOUR BASKET IS EMPTY</h2>
         <p class="sub" style="margin:0">Pick a drop and breach your way in.</p>
         <a href="/competitions" class="btn bp">VIEW ALL DROPS</a>
@@ -55,7 +55,7 @@ const minCredit = locals.settings.min_basket_with_credit_pence ?? 299;
         <div class="stack">
           {quote.lines.map((l: any) => (
             <div class="card ch line">
-              <img src={l.competition.image_url} alt="" />
+              <img decoding="async" src={l.competition.image_url} alt="" />
               <div class="stack" style="gap:6px;flex:1 1 240px">
                 <span class="chip" style={`color:${typeColor[l.competition.type]};align-self:flex-start`}>{typeLabel[l.competition.type]}</span>
                 <a href={`/competitions/${l.competition.slug}`} class="d" style="font-size:19px;color:var(--ink)">{l.competition.title}</a>

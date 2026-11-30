@@ -14,7 +14,7 @@ const u = data.user;
     <div class="card ch"><span class="lbl">CLEARANCE</span><b>{u.tier.tier_name}</b><a href="/tiers">{num(u.tier.points)} points →</a></div>
   </div>
   {data.unrevealed > 0 && (
-    <div class="card ch between" style="border-color:var(--teal)"><div class="row"><img src="/images/safe-front.webp" alt="" style="width:70px" /><div><div class="d" style="font-size:20px">You have {data.unrevealed} Security Keycard{data.unrevealed > 1 ? 's' : ''} waiting</div><div class="sub">Scratch to reveal instant wins.</div></div></div><a href="/breach" class="btn bp glow">SCRATCH NOW</a></div>
+    <div class="card ch between" style="border-color:var(--teal)"><div class="row"><img decoding="async" src="/images/safe-front.webp" alt="" style="width:70px" /><div><div class="d" style="font-size:20px">You have {data.unrevealed} Security Keycard{data.unrevealed > 1 ? 's' : ''} waiting</div><div class="sub">Scratch to reveal instant wins.</div></div></div><a href="/breach" class="btn bp glow">SCRATCH NOW</a></div>
   )}
   <section class="card ch">
     <div class="between" style="margin-bottom:10px"><span class="lbl">VAULT CLEARANCE · {u.tier.tier_name.toUpperCase()}</span><span class="mut" style="font-size:14px">{u.tier.next_points ? `${num(u.tier.points)} / ${num(u.tier.next_points)} points to ${u.tier.next_tier_name}` : 'Top clearance reached'}</span></div>
@@ -26,7 +26,7 @@ const u = data.user;
     {!data.active_drops.length ? <p class="sub" style="margin:0">No active entries. <a href="/competitions">Find a drop</a>.</p> : (
       <div class="stack" style="gap:10px">{data.active_drops.map((d: any) => (
         <a href={`/competitions/${d.competition.slug}?tab=entries#info`} class="between drop chs">
-          <div class="row"><img src={d.competition.image_url} alt="" style="width:52px;height:52px;object-fit:contain" /><div><div style="font-weight:600;color:var(--ink)">{d.competition.title}</div><div class="mut" style="font-size:14px">{d.tickets} {d.tickets === 1 ? 'entry' : 'entries'} · ends in <span data-until={d.competition.closes_at} data-short>{short(d.competition.closes_at)}</span></div></div></div>
+          <div class="row"><img decoding="async" src={d.competition.image_url} alt="" style="width:52px;height:52px;object-fit:contain" /><div><div style="font-weight:600;color:var(--ink)">{d.competition.title}</div><div class="mut" style="font-size:14px">{d.tickets} {d.tickets === 1 ? 'entry' : 'entries'} · ends in <span data-until={d.competition.closes_at} data-short>{short(d.competition.closes_at)}</span></div></div></div>
           <span class="lbl ac">VIEW CODES →</span>
         </a>
       ))}</div>

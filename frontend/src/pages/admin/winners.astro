@@ -20,7 +20,7 @@ const next: Record<string, [string, string]> = { pending: ['approved', 'APPROVE 
   <div class="list">
     {claims.map((c: any) => (
       <div class="card item">
-        <img src={c.image_url ?? '/images/vault-door-round.webp'} alt="" class="pi" />
+        <img decoding="async" src={c.image_url ?? '/images/vault-door-round.webp'} alt="" class="pi" />
         <div class="stack" style="gap:4px;flex:1 1 260px">
           <span class="lbl" style="font-size:12px">{c.source === 'main' ? 'MAIN DRAW' : 'INSTANT WIN'} · {date(c.created_at)}</span>
           <b>{c.prize_name}</b>
@@ -35,7 +35,7 @@ const next: Record<string, [string, string]> = { pending: ['approved', 'APPROVE 
         </form>
         <div class="stack" style="gap:6px;min-width:220px">
           <span class="lbl" style="font-size:12px">WINNER PHOTO · {c.photo_status.toUpperCase()}</span>
-          {c.photo_url ? <a href={c.photo_url} target="_blank"><img src={c.photo_url} alt="Winner photo" style="width:120px;height:90px;object-fit:cover" /></a> : <span class="mut" style="font-size:13px">Not uploaded</span>}
+          {c.photo_url ? <a href={c.photo_url} target="_blank"><img decoding="async" src={c.photo_url} alt="Winner photo" style="width:120px;height:90px;object-fit:cover" /></a> : <span class="mut" style="font-size:13px">Not uploaded</span>}
           {c.photo_status === 'pending' && (
             <form method="post" class="stack" style="gap:6px">
               <input type="hidden" name="id" value={c.id} /><input type="hidden" name="action" value="photo" />

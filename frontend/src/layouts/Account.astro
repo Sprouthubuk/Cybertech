@@ -19,7 +19,7 @@ const items = [
   <div class="wrap acc">
     <aside class="card ch side">
       <div class="row" style="flex-wrap:nowrap">
-        <img src={`/images/tier-${u.tier.tier}.webp`} alt={`${u.tier.tier_name} clearance`} width="56" height="56" />
+        <img decoding="async" src={`/images/tier-${u.tier.tier}.webp`} alt={`${u.tier.tier_name} clearance`} width="56" height="56" />
         <div style="min-width:0"><div class="d" style="font-size:18px;overflow:hidden;text-overflow:ellipsis">{u.username ?? u.first_name}</div><div class="lbl" style="font-size:12px">{u.tier.tier_name.toUpperCase()} CLEARANCE</div></div>
       </div>
       <div class="between chs" style="background:var(--bg);border:1px solid var(--line);padding:10px 12px"><span class="lbl" style="font-size:12px">WALLET</span><b class="d ac" style="font-size:20px">{money(u.wallet_pence)}</b></div>

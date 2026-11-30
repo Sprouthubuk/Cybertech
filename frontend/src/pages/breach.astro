@@ -24,7 +24,7 @@ const user = locals.user!;
     {!ticket ? (
       <div class="wrap" style="max-width:760px;text-align:center">
         <div class="card-g ch stack" style="align-items:center;padding:48px">
-          <img src="/images/safe-front.webp" alt="" style="width:260px" />
+          <img decoding="async" src="/images/safe-front.webp" alt="" style="width:260px" />
           <h1 style="font-size:28px">NO KEYCARDS TO SCRATCH</h1>
           <p class="sub" style="margin:0">Every Security Keycard you own has been decrypted. Enter The Safe to get more.</p>
           <div class="row" style="justify-content:center"><a href="/competitions?type=safe" class="btn bp">ENTER THE SAFE</a><a href="/account/entries" class="btn bo">MY CODES</a></div>
@@ -35,7 +35,7 @@ const user = locals.user!;
         <!-- KEYCARD -->
         <section class="stack" style="gap:16px">
           <div class="keycard">
-            <div class="between"><img src="/images/logo-mark-white.webp" alt="" width="34" height="36" /><span class="lbl" style="font-size:11px;color:#9FB2B0;max-width:220px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{ticket.competition.type === 'free' ? 'LAUNCH SPECIAL' : 'THE SAFE'}</span></div>
+            <div class="between"><img decoding="async" src="/images/logo-mark-white.webp" alt="" width="34" height="36" /><span class="lbl" style="font-size:11px;color:#9FB2B0;max-width:220px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{ticket.competition.type === 'free' ? 'LAUNCH SPECIAL' : 'THE SAFE'}</span></div>
             <div><div class="d" style="font-size:18px;letter-spacing:.12em">CYBERTECH VAULTS</div><div class="lbl ac" style="font-size:12px">SECURITY KEYCARD</div></div>
             <div class="chip-gold" aria-hidden="true"></div>
             <div class="scratch" data-scratch>
@@ -52,11 +52,11 @@ const user = locals.user!;
         <!-- SAFE -->
         <section class="safe-col">
           <div class="burst" data-burst></div>
-          <img src="/images/safe-front.webp" alt="The Safe" class="safe door-idle" data-safe />
+          <img decoding="async" src="/images/safe-front.webp" alt="The Safe" class="safe door-idle" data-safe />
           <p class="visually-hidden" role="status" data-sr></p>
           <div class="result chs" data-result-panel hidden>
             <span class="lbl" data-result-kicker>BREACH RESULT</span>
-            <img data-result-img alt="" hidden />
+            <img decoding="async" data-result-img alt="" hidden />
             <b class="d" data-result-title style="font-size:30px"></b>
             <span class="sub" data-result-sub></span>
           </div>

@@ -18,6 +18,23 @@ const fullTitle = title ? `${title} | CyberTech Vaults` : 'CyberTech Vaults | Un
   <meta property="og:description" content={description} />
   <meta property="og:image" content="/images/logo-mark-glow.webp" />
   {motion && <script is:inline>if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('mo');</script>}
+  {motion && (
+    /* Instant page changes: Chrome/Edge pre-render a page while the visitor hovers or presses its link.
+       Pages with side effects (log out, basket/checkout actions, admin, downloads) are excluded. */
+    <script type="speculationrules" is:inline set:html={JSON.stringify({
+      prerender: [{ where: { and: [
+        { href_matches: '/*' },
+        { not: { href_matches: '/logout' } },
+        { not: { href_matches: '/admin*' } },
+        { not: { href_matches: '/checkout*' } },
+        { not: { href_matches: '/orders/*' } },
+        { not: { href_matches: '/media/*' } },
+        { not: { href_matches: '/*.csv' } },
+        { not: { href_matches: '/*\\?*' } },
+        { not: { selector_matches: '[rel~=nofollow], [download], [target=_blank]' } },
+      ] }, eagerness: 'moderate' }],
+    })} />
+  )}
 </head>
 <body class={`${bodyClass} ${motion ? 'mo-site' : ''}`.trim() || undefined}>
   <slot />

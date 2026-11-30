@@ -62,13 +62,13 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
       <!-- GALLERY / HERO ART -->
       <div class="stack" style="gap:14px">
         <div class={`art ch ${isSafe ? 'safe' : ''}`}>
-          <img class="cv-glow main" src={c.image_url ?? '/images/vault-door-square.webp'} alt={c.title} />
+          <img decoding="async" class="cv-glow main" src={c.image_url ?? '/images/vault-door-square.webp'} alt={c.title} />
           <span class="tag chs" style={`position:absolute;top:16px;left:16px;color:${typeColor[c.type]};border-color:${typeColor[c.type]}`}>{typeLabel[c.type]}</span>
-          {c.type === 'vault' && <img src="/images/mascot-sitting.webp" alt="" class="mascot hide-sm" />}
+          {c.type === 'vault' && <img decoding="async" src="/images/mascot-sitting.webp" alt="" class="mascot hide-sm" />}
         </div>
         {(c.gallery?.length ?? 0) > 0 && (
           <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
-            {c.gallery!.map((g) => <div class="thumb chs"><img src={g} alt="" /></div>)}
+            {c.gallery!.map((g) => <div class="thumb chs"><img decoding="async" src={g} alt="" /></div>)}
           </div>
         )}
       </div>
@@ -76,7 +76,7 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
       <!-- ENTRY PANEL -->
       <div class="stack" style="gap:20px">
         <div class="lbl ok row" style="gap:8px;font-size:14px;letter-spacing:.16em"><span class="dot pulse"></span>{c.draw?.drawn_at ? 'DRAWN' : c.block === 'locked' ? 'EARLY ACCESS' : c.block === 'sold_out' ? 'SOLD OUT' : c.block === 'closed' ? 'CLOSED' : 'BREACH ACTIVE'} · {kicker.toUpperCase()}</div>
-        {isSafe && <img src="/images/banner-safe.webp" alt="The Safe" style="height:92px;width:auto;align-self:flex-start" />}
+        {isSafe && <img decoding="async" src="/images/banner-safe.webp" alt="The Safe" style="height:92px;width:auto;align-self:flex-start" />}
         <h1 class="h1">{isFree ? <>Win an <span class="ok">ASUS ROG Xbox Ally</span> for free</> : <>{c.type === 'vault' ? 'The ' : ''}<span class="ac">{titleMain.replace(/^The /, '')}</span></>}</h1>
         <p class="sub" style="margin:0;font-size:17px">{c.subtitle}</p>
 
@@ -156,7 +156,7 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
               <div class="board">
                 {instant.map((w) => (
                   <div class={`chs prize ${w.won ? 'won' : ''}`}>
-                    {w.image_url ? <img src={w.image_url} alt={w.prize_name} loading="lazy" /> : <b class="d">{moneyShort(w.value_pence)}</b>}
+                    {w.image_url ? <img decoding="async" src={w.image_url} alt={w.prize_name} loading="lazy" /> : <b class="d">{moneyShort(w.value_pence)}</b>}
                     <span style="font-size:14px;font-weight:600">{w.prize_name}</span>
                     <span class="lbl" style={`font-size:11px;color:${w.won ? 'var(--mut)' : 'var(--teal)'}`}>{w.won ? `BREACHED · ${w.code}` : 'SEALED'}</span>
                   </div>
