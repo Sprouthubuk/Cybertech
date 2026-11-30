@@ -39,7 +39,7 @@ class CompetitionRulesTest extends TestCase
     {
         $u = User::create(['name' => 'P', 'email' => uniqid().'@x.com', 'password' => 'password', 'date_of_birth' => '1990-01-01']);
         $u->forceFill($o)->save();
-        return $u;
+        return $u->refresh();
     }
 
     private function buy(User $u, Competition $c, int $qty, int $answer = 0, bool $wallet = false)
@@ -155,13 +155,13 @@ class CompetitionRulesTest extends TestCase
 
     public function test_winner_photo_approval_pays_credit(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $c = $this->comp();
         $u = $this->player();
         $this->pay($u, $this->buy($u, $c, 1)->json('order.reference'));
         $claim = PrizeClaim::create(['user_id' => $u->id, 'competition_id' => $c->id, 'ticket_id' => Ticket::first()->id, 'source' => 'main', 'prize_name' => 'PC']);
 
-        $this->actingAs($u)->post("/api/account/claims/{$claim->id}/photo", ['photo' => UploadedFile::fake()->image('win.jpg')], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('claim.photo_status', 'pending');
+        $this->actingAs($u)->post("/api/account/claims/{$claim->id}/photo", ['photo' => UploadedFile::fake()->image('win.jpg', 800, 600)], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('claim.photo_status', 'pending');
 
         $admin = $this->player(['is_admin' => true]);
         $before = $u->fresh()->wallet_pence;
@@ -338,5 +338,50 @@ class CompetitionRulesTest extends TestCase
         $c = $this->comp();
         $u = $this->player();
         $this->pay($u, $this->buy($u, $c, 1)->json('order.reference'))->assertOk()->assertJsonPath('order.status', 'paid');
+    }
+
+    public function test_players_cannot_touch_other_players_data(): void
+    {
+        Storage::fake('local');
+        $c = $this->comp();
+        $owner = $this->player();
+        $other = $this->player();
+        $ref = $this->buy($owner, $c, 1)->json('order.reference');
+        $this->pay($owner, $ref);
+        $code = Ticket::query()->value('code');
+        $claim = PrizeClaim::create(['user_id' => $owner->id, 'competition_id' => $c->id, 'ticket_id' => Ticket::first()->id, 'source' => 'main', 'prize_name' => 'PC']);
+
+        $this->actingAs($other)->getJson("/api/orders/$ref")->assertNotFound();
+        $this->actingAs($other)->postJson("/api/orders/$ref/confirm")->assertNotFound();
+        $this->actingAs($other)->postJson("/api/tickets/$code/reveal")->assertNotFound();
+        $this->actingAs($other)->postJson("/api/account/claims/{$claim->id}", ['delivery_address' => ['line1' => 'x', 'city' => 'x', 'postcode' => 'x']])->assertNotFound();
+        $this->actingAs($other)->post("/api/account/claims/{$claim->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg', 800, 600)], ['Accept' => 'application/json'])->assertNotFound();
+        $this->actingAs($other)->getJson("/api/admin/claims/{$claim->id}/id-document")->assertForbidden();
+    }
+
+    public function test_profile_cannot_escalate_privileges_or_balance(): void
+    {
+        $u = $this->player();
+        $this->actingAs($u)->putJson('/api/account/profile', ['is_admin' => true, 'wallet_pence' => 99999, 'points' => 99999, 'tier' => 'gold', 'first_name' => 'Ok'])->assertOk();
+        $u->refresh();
+        $this->assertFalse($u->is_admin);
+        $this->assertSame(0, $u->wallet_pence);
+        $this->assertSame('bronze', $u->tier);
+        $this->assertSame('Ok', $u->first_name);
+    }
+
+    public function test_photo_upload_rejects_non_images(): void
+    {
+        Storage::fake('local');
+        $c = $this->comp();
+        $u = $this->player();
+        $this->pay($u, $this->buy($u, $c, 1)->json('order.reference'));
+        $claim = PrizeClaim::create(['user_id' => $u->id, 'competition_id' => $c->id, 'ticket_id' => Ticket::first()->id, 'source' => 'main', 'prize_name' => 'PC']);
+        $fake = UploadedFile::fake()->createWithContent('win.jpg', '<?php echo "pwned";');
+        $this->actingAs($u)->post("/api/account/claims/{$claim->id}/photo", ['photo' => $fake], ['Accept' => 'application/json'])->assertStatus(422);
+        $this->actingAs($u)->post("/api/account/claims/{$claim->id}/photo", ['photo' => UploadedFile::fake()->image('big.jpg', 800, 600)->size(11000)], ['Accept' => 'application/json'])->assertStatus(422);
+        $this->actingAs($u)->post("/api/account/claims/{$claim->id}/photo", ['photo' => UploadedFile::fake()->create('shell.php', 1, 'application/x-php')], ['Accept' => 'application/json'])->assertStatus(422);
+        $this->actingAs($u)->post("/api/account/claims/{$claim->id}/photo", ['photo' => UploadedFile::fake()->image('ok.jpg', 800, 600)], ['Accept' => 'application/json'])->assertOk();
+        Storage::disk('local')->assertExists($claim->fresh()->photo_path);
     }
 }

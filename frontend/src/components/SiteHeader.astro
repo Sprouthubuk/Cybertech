@@ -3,7 +3,7 @@ import Logo from './Logo.astro';
 import { money } from '../lib/format';
 import { readBasket } from '../lib/basket';
 const user = Astro.locals.user;
-const count = readBasket(Astro.cookies).reduce((n, l) => n + 1, 0);
+const count = readBasket(Astro.cookies).length;
 const path = Astro.url.pathname + Astro.url.search;
 const nav = [
   ['/competitions?type=vault', 'Vault Drops'],

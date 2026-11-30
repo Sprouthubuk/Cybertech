@@ -6,7 +6,7 @@ const local = toLocalInput;
 const bundles = (c.bundles ?? []).filter((b: any) => b.qty !== 1);
 while (bundles.length < 3) bundles.push({ qty: '', price_pence: '' });
 const opts = [...(c.skill_options ?? []), '', '', '', ''].slice(0, 4);
-const pounds = (p: number | null | undefined) => (p === null || p === undefined || p === '' ? '' : (Number(p) / 100).toFixed(2));
+const pounds = (p: number | string | null | undefined) => (p === null || p === undefined || p === '' ? '' : (Number(p) / 100).toFixed(2));
 const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
 
 ---

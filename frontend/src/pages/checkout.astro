@@ -5,7 +5,7 @@ import SkillQuestion from '../components/SkillQuestion.astro';
 import Flash from '../components/Flash.astro';
 import { api, ApiError } from '../lib/api';
 import { readBasket, writeBasket } from '../lib/basket';
-import { money, typeLabel, typeColor } from '../lib/format';
+import { money, typeColor } from '../lib/format';
 
 const { cookies, locals, request, redirect } = Astro;
 const lines = readBasket(cookies);

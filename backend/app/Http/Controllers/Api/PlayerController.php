@@ -70,7 +70,7 @@ class PlayerController extends Controller
             'delivery_address.line2' => 'nullable|string|max:120',
             'delivery_address.city' => 'required_with:delivery_address|string|max:80',
             'delivery_address.postcode' => 'required_with:delivery_address|string|max:12',
-            'id_document' => 'sometimes|file|mimes:jpg,jpeg,png,pdf|max:10240',
+            'id_document' => 'sometimes|file|mimes:jpg,jpeg,png,webp,pdf|max:10240',
         ]);
         if (isset($data['delivery_address'])) $claim->delivery_address = $data['delivery_address'];
         if ($r->hasFile('id_document')) $claim->id_document_path = $r->file('id_document')->store('id-documents', 'local');
@@ -82,8 +82,10 @@ class PlayerController extends Controller
     {
         abort_unless($claim->user_id === $r->user()->id, 404);
         if ($claim->photo_status === 'approved') throw ValidationException::withMessages(['photo' => 'You have already earned credit for this prize.']);
-        $r->validate(['photo' => 'required|image|max:10240']);
-        $claim->forceFill(['photo_path' => $r->file('photo')->store('winner-photos', 'public'), 'photo_status' => 'pending'])->save();
+        // Must decode as a real image (dimensions are read from the pixels), and is stored on the
+        // private disk: photos are only ever streamed through the app, never served from the web root.
+        $r->validate(['photo' => 'required|file|mimes:jpg,jpeg,png,webp|dimensions:min_width=100,min_height=100|max:10240']);
+        $claim->forceFill(['photo_path' => $r->file('photo')->store('winner-photos', 'local'), 'photo_status' => 'pending'])->save();
         return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
     }
 

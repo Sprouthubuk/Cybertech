@@ -1,7 +1,7 @@
 ---
 import Site from '../layouts/Site.astro';
 import PageHead from '../components/PageHead.astro';
-import { api, ApiError } from '../lib/api';
+import { api } from '../lib/api';
 import { num, date, dateTime, typeLabel } from '../lib/format';
 const data = await api('/results');
 const q = Astro.url.searchParams.get('code')?.trim() ?? '';

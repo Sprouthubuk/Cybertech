@@ -19,8 +19,9 @@ Route::get('/winners', [PublicController::class, 'winners']);
 Route::get('/breaches', [PublicController::class, 'breaches']);
 Route::get('/media/winner-photos/{file}', function (string $file) {
     $path = 'winner-photos/'.basename($file);
-    abort_unless(\Illuminate\Support\Facades\Storage::disk('public')->exists($path), 404);
-    return \Illuminate\Support\Facades\Storage::disk('public')->response($path, null, ['Cache-Control' => 'public, max-age=86400']);
+    $disk = \Illuminate\Support\Facades\Storage::disk('local');
+    abort_unless($disk->exists($path) && preg_match('/\.(jpe?g|png|webp)$/i', $path), 404);
+    return $disk->response($path, null, ['Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'"]);
 })->where('file', '[A-Za-z0-9._-]+');
 Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:contact');
 Route::post('/payments/cashflows/webhook', CashflowsWebhookController::class);

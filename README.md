@@ -21,7 +21,6 @@ composer install
 php artisan key:generate
 touch database/database.sqlite
 php artisan migrate --seed        # launch drops + demo players and activity
-php artisan storage:link          # serves winner photos
 php artisan serve --port=8000
 
 # 2. Front end (new terminal)
@@ -84,10 +83,10 @@ Fill in `CASHFLOWS_CONFIGURATION_ID` / `CASHFLOWS_API_KEY` (Portal > Configurati
 
 **API (Laravel)**
 - `.env`: `APP_ENV=production`, `APP_DEBUG=false`, MySQL `DB_*`, `PAYMENT_GATEWAY=cashflows` + Cashflows keys, `FRONTEND_URL=https://cybertechvaults.co.uk`, real `MAIL_*` settings, `TRUSTED_PROXIES` = the Astro server's IP, `ADMIN_EMAIL` / strong `ADMIN_PASSWORD`.
-- `php artisan key:generate` (once, then **never change it**: ticket codes are derived from it), `php artisan migrate --force`, `php artisan db:seed --force` (skips demo players in production), `php artisan storage:link`, `php artisan config:cache route:cache`.
+- `php artisan key:generate` (once, then **never change it**: ticket codes are derived from it), `php artisan migrate --force`, `php artisan db:seed --force` (skips demo players in production), `php artisan config:cache route:cache`.
 - **Cron (required):** `* * * * * cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1`. This closes drops when their timer ends or they sell out, and expires abandoned orders (returning reserved credit and re-checking Cashflows first).
 - **PHP upload limits:** phone photos are 3-8MB. `backend/public/.user.ini` raises the limits for PHP-FPM (`upload_max_filesize=12M`, `post_max_size=24M`); set the same in nginx (`client_max_body_size 24M`).
-- The API only needs to be reachable by the Astro server (winner photos and ID documents are streamed through Astro). Keep it on a private network or firewall it.
+- The API only needs to be reachable by the Astro server. Winner photos and ID documents are stored privately (`storage/app/private`), validated as real images/documents, and streamed through Astro; nothing uploaded is ever served from the web root. Keep the API on a private network or firewall it.
 
 **Front end (Astro)**
 - `npm ci && npm run build`, then run `node dist/server/entry.mjs` under a process manager (pm2/systemd) with `HOST`, `PORT`, `API_URL` (read at runtime). Put it behind nginx/Caddy with HTTPS.
