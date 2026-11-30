@@ -87,7 +87,8 @@ p a:not(.btn),.sub a:not(.btn),.check a:not(.btn),.mut a:not(.btn){text-decorati
 .cd.sm b{font-size:24px}
 
 /* Bundle picker */
-.bundles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.bundles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;border:0;padding:0;margin:0;min-width:0}
+.picker.is-blocked .bundles{opacity:.4}
 .bundle{cursor:pointer;text-align:center;padding:10px 4px;background:var(--panel);border:1px solid var(--line);color:var(--ink);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:filter .15s}
 .bundle:hover{filter:brightness(1.15)}
 .bundle:disabled{opacity:.35;cursor:not-allowed}

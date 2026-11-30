@@ -1,6 +1,7 @@
 ---
-// Bundle buttons + stepper inside a form that adds to the basket. Works without JS
-// (bundle buttons submit their own quantity); JS keeps the total live.
+// Bundle buttons + stepper inside a form that adds to the basket. Works without JS:
+// each bundle button is a submit button carrying its own quantity. With JS, a bundle click
+// only selects it and the main button submits the chosen quantity.
 import type { Competition } from '../lib/types';
 import { money } from '../lib/format';
 interface Props { c: Competition; cta: string; tone?: 'teal' | 'green'; qty?: number; walletPence?: number }
@@ -8,31 +9,36 @@ const { c, cta } = Astro.props;
 const unitLabel = c.type === 'vault' ? 'TICKET' : 'ENTRY';
 const plural = c.type === 'vault' ? 'TICKETS' : 'ENTRIES';
 const disabled = !!c.block;
+const drawn = !!c.draw?.drawn_at;
+// When entries aren't possible the main button says why instead of repeating the call to action.
+const blockedLabel: Record<string, string> = {
+  sold_out: 'SOLD OUT', closed: drawn ? 'DRAWN · ENTRIES CLOSED' : 'ENTRIES CLOSED', locked: 'OPENS SOON', gold_only: 'GOLD CLEARANCE ONLY',
+};
 // Never let the stepper go past what can actually be bought.
 const max = Math.max(1, Math.min(500, c.max_tickets ? c.max_tickets - c.sold : 500, c.max_per_user ? c.max_per_user - (c.my_tickets ?? 0) : 500));
 const qty = Math.min(Astro.props.qty ?? (c.bundles.find((b) => b.qty === 5) ? 5 : 1), max);
 ---
-<form method="post" action="/basket" class="picker stack" data-picker data-price={c.price_pence} data-max={max} data-bundles={JSON.stringify(c.bundles)}>
+<form method="post" action="/basket" class={`picker stack ${disabled ? 'is-blocked' : ''}`} data-picker data-price={c.price_pence} data-max={max} data-bundles={JSON.stringify(c.bundles)}>
   <input type="hidden" name="action" value="add" />
   <input type="hidden" name="id" value={c.id} />
   <input type="hidden" name="qty" value={qty} data-qty-input />
-  <div class="bundles" role="group" aria-label="Ticket bundles">
+  <fieldset class="bundles" aria-label="Ticket bundles" disabled={disabled}>
     {c.bundles.map((b) => (
-      <button type="button" class={`bundle ${b.qty === qty ? 'on' : ''}`} data-bundle={b.qty} aria-pressed={b.qty === qty ? 'true' : 'false'} disabled={b.qty > max}>
+      <button type="submit" name="bundle_qty" value={b.qty} class={`bundle ${b.qty === qty ? 'on' : ''}`} data-bundle={b.qty} aria-pressed={b.qty === qty ? 'true' : 'false'} disabled={b.qty > max}>
         <b>{b.qty} {b.qty === 1 ? unitLabel : plural}</b>
         <strong>{money(b.price_pence)}</strong>
         <small>{b.save_percent > 0 ? `SAVE ${b.save_percent}%` : ''}</small>
       </button>
     ))}
-  </div>
+  </fieldset>
   <div class="row" style="align-items:stretch">
-    <div class="stepper chs">
+    <div class="stepper chs" hidden={disabled}>
       <button type="button" data-step="-1" aria-label="Remove a ticket">−</button>
       <output data-qty aria-live="polite">{qty}</output>
       <button type="button" data-step="1" aria-label="Add a ticket">+</button>
     </div>
     <button type="submit" class="btn btn-lg bp glow" style="flex:1 1 240px" disabled={disabled}>
-      {cta} · <span data-total>{money(c.bundles.find((b) => b.qty === qty)?.price_pence ?? qty * c.price_pence)}</span>
+      {disabled ? blockedLabel[c.block!] ?? 'ENTRIES CLOSED' : <>{cta} · <span data-total>{money(c.bundles.find((b) => b.qty === qty)?.price_pence ?? qty * c.price_pence)}</span></>}
     </button>
   </div>
 </form>
@@ -42,20 +48,21 @@ const qty = Math.min(Astro.props.qty ?? (c.bundles.find((b) => b.qty === 5) ? 5 
     const bundles: { qty: number; price_pence: number }[] = JSON.parse(f.dataset.bundles || '[]');
     const input = f.querySelector<HTMLInputElement>('[data-qty-input]')!;
     const out = f.querySelector<HTMLElement>('[data-qty]')!;
-    const total = f.querySelector<HTMLElement>('[data-total]')!;
+    const total = f.querySelector<HTMLElement>('[data-total]');
+    if (!total) return; // drop can't be entered: nothing to keep live
     const set = (q: number) => {
       q = Math.max(1, Math.min(Number(f.dataset.max) || 500, q));
       input.value = String(q);
       out.textContent = String(q);
       const p = bundles.find((b) => b.qty === q)?.price_pence ?? q * price;
-      total.textContent = '£' + (p / 100).toFixed(2);
+      total!.textContent = '£' + (p / 100).toFixed(2);
       f.querySelectorAll<HTMLButtonElement>('[data-bundle]').forEach((b) => {
         const on = Number(b.dataset.bundle) === q;
         b.classList.toggle('on', on);
         b.setAttribute('aria-pressed', String(on));
       });
     };
-    f.querySelectorAll<HTMLButtonElement>('[data-bundle]').forEach((b) => b.addEventListener('click', () => set(Number(b.dataset.bundle))));
+    f.querySelectorAll<HTMLButtonElement>('[data-bundle]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); set(Number(b.dataset.bundle)); }));
     f.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => set(Number(input.value) + Number(b.dataset.step))));
   });
 </script>

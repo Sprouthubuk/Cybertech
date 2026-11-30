@@ -13,7 +13,7 @@ if (request.method === 'POST') {
   const f = await request.formData();
   const action = String(f.get('action'));
   const id = Number(f.get('id'));
-  const qty = Math.max(1, Math.min(500, Number(f.get('qty') || 1)));
+  const qty = Math.max(1, Math.min(500, Number(f.get('bundle_qty') || f.get('qty') || 1))); // bundle_qty: no-JS bundle buttons
   if (action === 'add') {
     addToBasket(cookies, id, qty);
     return redirect('/basket?added=1');

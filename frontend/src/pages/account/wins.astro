@@ -53,12 +53,12 @@ const statusLabel: Record<string, string> = { pending: 'VERIFYING', approved: 'A
           <input type="hidden" name="claim_id" value={c.id} />
           <span class="lbl">DELIVERY DETAILS</span>
           <div class="g2">
-            <input class="inp" name="line1" placeholder="Address line 1" required value={c.delivery_address?.line1 ?? home.line1 ?? ''} />
-            <input class="inp" name="line2" placeholder="Address line 2" value={c.delivery_address?.line2 ?? home.line2 ?? ''} />
-            <input class="inp" name="city" placeholder="Town / city" required value={c.delivery_address?.city ?? home.city ?? ''} />
-            <input class="inp" name="postcode" placeholder="Postcode" required value={c.delivery_address?.postcode ?? home.postcode ?? ''} />
+            <input class="inp" name="line1" aria-label="Address line 1" autocomplete="address-line1" placeholder="Address line 1" required value={c.delivery_address?.line1 ?? home.line1 ?? ''} />
+            <input class="inp" name="line2" aria-label="Address line 2" autocomplete="address-line2" placeholder="Address line 2" value={c.delivery_address?.line2 ?? home.line2 ?? ''} />
+            <input class="inp" name="city" aria-label="Town or city" autocomplete="address-level2" placeholder="Town / city" required value={c.delivery_address?.city ?? home.city ?? ''} />
+            <input class="inp" name="postcode" aria-label="Postcode" autocomplete="postal-code" placeholder="Postcode" required value={c.delivery_address?.postcode ?? home.postcode ?? ''} />
           </div>
-          <label class="fld"><span class="lbl">PHOTO ID (PASSPORT OR DRIVING LICENCE){c.has_id_document && ' · RECEIVED ✓'}</span><input type="file" name="id_document" accept="image/*,application/pdf" class="inp" /></label>
+          <label class="fld"><span class="lbl">PHOTO ID (PASSPORT OR DRIVING LICENCE){c.has_id_document && ' · RECEIVED ✓'}</span><input type="file" name="id_document" accept="image/jpeg,image/png,image/webp,application/pdf" class="inp" /></label>
           <button class="btn bp" style="align-self:flex-start">SAVE CLAIM DETAILS</button>
         </form>
       )}
@@ -73,7 +73,7 @@ const statusLabel: Record<string, string> = { pending: 'VERIFYING', approved: 'A
         {['none', 'rejected'].includes(c.photo_status) && (
           <form method="post" enctype="multipart/form-data" class="stack" style="gap:8px">
             <input type="hidden" name="action" value="photo" /><input type="hidden" name="claim_id" value={c.id} />
-            <input type="file" name="photo" accept="image/*" required class="inp" />
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required class="inp" aria-label="Winner photo (JPG, PNG or WebP, up to 10MB)" />
             <button class="btn btn-sm bp">UPLOAD PHOTO</button>
           </form>
         )}
@@ -82,8 +82,9 @@ const statusLabel: Record<string, string> = { pending: 'VERIFYING', approved: 'A
   ))}
 </Account>
 <style>
-  .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   .steps li{padding:8px;text-align:center;border-top:3px solid var(--line);font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.12em;color:var(--dim)}
+  @media (max-width:520px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.steps li{font-size:11px;letter-spacing:.06em;padding:6px 4px}}
   .steps li.on{border-color:var(--teal);color:var(--teal)}
   .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .photo{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px;border:1px dashed #2A5A55;background:var(--bg)}
