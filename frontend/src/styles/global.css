@@ -74,7 +74,9 @@ select.inp{appearance:auto}
 table.t{width:100%;border-collapse:collapse;font-size:15px}
 .t th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-family:var(--f-label);font-weight:700;font-size:13px;letter-spacing:.14em;color:var(--mut);white-space:nowrap}
 .t td{padding:12px;border-bottom:1px solid var(--line-3);vertical-align:middle}
-.scroll-x{overflow-x:auto}
+.scroll-x{overflow-x:auto;position:relative}
+/* Links sitting inside running text are underlined so they don't rely on colour alone (WCAG 1.4.1). */
+p a:not(.btn),.sub a:not(.btn),.check a:not(.btn),.mut a:not(.btn){text-decoration:underline;text-underline-offset:3px}
 
 /* Countdown boxes */
 .cd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -110,7 +112,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 @keyframes cvPulse{0%,100%{opacity:1}50%{opacity:.35}}
 .cv-glow{filter:drop-shadow(0 0 28px rgba(0,244,200,.35))}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:currentColor}
-.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 
 @media (max-width:760px){.hide-sm{display:none!important}.wrap{padding:20px 16px}.bundles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}

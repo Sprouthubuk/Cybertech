@@ -159,8 +159,8 @@ const rapidBundles = rapid[0]?.bundles ?? [];
         <img src="/images/banner-countdown.webp" alt="Live stream breach countdown" style="height:64px;width:auto;align-self:center" />
         {nextDraw && <div style="max-width:420px;margin:0 auto;width:100%"><Countdown until={nextDraw} /></div>}
         <div class="row" style="justify-content:center">
-          <a href={s.socials?.discord ?? '#'} class="btn btn-sm bo">JOIN DISCORD</a>
-          <a href={s.socials?.tiktok ?? '#'} class="btn btn-sm bo">WATCH ON TIKTOK</a>
+          {s.socials?.discord && <a href={s.socials.discord} class="btn btn-sm bo" rel="noopener">JOIN DISCORD</a>}
+          {s.socials?.tiktok && <a href={s.socials.tiktok} class="btn btn-sm bo" rel="noopener">WATCH ON TIKTOK</a>}
           <a href="/community" class="btn btn-sm bo">STREAM SCHEDULE</a>
         </div>
       </section>

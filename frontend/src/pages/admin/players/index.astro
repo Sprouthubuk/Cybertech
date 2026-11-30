@@ -7,8 +7,8 @@ const tier = Astro.url.searchParams.get('tier') ?? '';
 const { players } = await adminApi(Astro)('/players?' + new URLSearchParams({ search, tier }));
 ---
 <Admin title="Players" active="players">
-  <form method="get" class="row"><input name="search" class="inp" placeholder="Name, email or username" value={search} style="max-width:320px" /><select name="tier" class="inp" style="width:auto"><option value="">All tiers</option>{['bronze', 'silver', 'gold'].map((t) => <option selected={t === tier}>{t}</option>)}</select><button class="btn bo">FILTER</button></form>
-  <div class="card scroll-x"><table class="t" style="min-width:900px"><thead><tr><th>PLAYER</th><th>EMAIL</th><th>TIER</th><th>POINTS</th><th>WALLET</th><th>TICKETS</th><th>SPENT</th><th>JOINED</th><th></th></tr></thead><tbody>
+  <form method="get" class="row"><input name="search" class="inp" placeholder="Name, email or username" value={search} style="max-width:320px" /><select aria-label="Filter by tier" name="tier" class="inp" style="width:auto"><option value="">All tiers</option>{['bronze', 'silver', 'gold'].map((t) => <option selected={t === tier}>{t}</option>)}</select><button class="btn bo">FILTER</button></form>
+  <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:900px"><thead><tr><th>PLAYER</th><th>EMAIL</th><th>TIER</th><th>POINTS</th><th>WALLET</th><th>TICKETS</th><th>SPENT</th><th>JOINED</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
     {players.map((p: any) => <tr><td>{p.username ?? p.name}{p.suspended && <span class="chip bad" style="margin-left:6px">SUSPENDED</span>}</td><td class="mut">{p.email}</td><td><img src={`/images/tier-${p.tier}.webp`} alt="" width="22" style="vertical-align:middle" /> {p.tier}</td><td>{num(p.points)}</td><td>{money(p.wallet_pence)}</td><td>{num(p.tickets)}</td><td>{money(p.spent_pence)}</td><td class="mut">{date(p.joined)}</td><td><a href={`/admin/players/${p.id}`}>View</a></td></tr>)}
   </tbody></table></div>
 </Admin>

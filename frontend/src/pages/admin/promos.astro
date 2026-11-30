@@ -23,7 +23,7 @@ const bundleTypes = ['vault', 'safe', 'rapid'].map((t) => competitions.find((c: 
     <h2 style="font-size:17px">NEW DISCOUNT CODE</h2>
     <div class="g3">
       <input name="code" class="inp" placeholder="CODE" required style="text-transform:uppercase" />
-      <select name="type" class="inp"><option value="percent">% off</option><option value="fixed">£ off</option></select>
+      <select aria-label="Filter by type" name="type" class="inp"><option value="percent">% off</option><option value="fixed">£ off</option></select>
       <input name="value" type="number" step="0.01" min="0" class="inp" placeholder="Value (% or £)" required />
       <input name="max_uses" type="number" min="1" class="inp" placeholder="Max uses (blank = unlimited)" />
       <input name="min_basket" type="number" step="0.01" min="0" class="inp" placeholder="Min basket £" />
@@ -31,7 +31,7 @@ const bundleTypes = ['vault', 'safe', 'rapid'].map((t) => competitions.find((c: 
     </div>
     <button class="btn bp" style="align-self:flex-start">CREATE CODE</button>
   </form>
-  <div class="card scroll-x"><table class="t" style="min-width:700px"><thead><tr><th>CODE</th><th>VALUE</th><th>USED</th><th>MIN BASKET</th><th>EXPIRES</th><th>STATUS</th><th></th></tr></thead><tbody>
+  <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:700px"><thead><tr><th>CODE</th><th>VALUE</th><th>USED</th><th>MIN BASKET</th><th>EXPIRES</th><th>STATUS</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
     {codes.map((c: any) => <tr><td class="code">{c.code}</td><td>{c.type === 'percent' ? `${c.value}%` : money(c.value)}</td><td>{c.used}{c.max_uses ? ` / ${c.max_uses}` : ''}</td><td>{money(c.min_basket_pence)}</td><td class="mut">{c.expires_at ? date(c.expires_at) : 'Never'}</td><td>{c.active ? <span class="ok">Active</span> : <span class="mut">Off</span>}</td><td><form method="post"><input type="hidden" name="action" value="toggle" /><input type="hidden" name="id" value={c.id} /><input type="hidden" name="active" value={c.active ? '0' : '1'} /><button class="btn btn-sm bo">{c.active ? 'DISABLE' : 'ENABLE'}</button></form></td></tr>)}
   </tbody></table></div>
 </Admin>

@@ -12,7 +12,7 @@ const label: Record<string, string> = { instant_win: 'Instant win', photo_reward
     <div class="card ch"><span class="lbl">CREDIT EARNED</span><b class="ok">{money(w.won_pence)}</b></div>
     <div class="card ch"><span class="lbl">CREDIT SPENT</span><b>{money(w.spent_pence)}</b></div>
   </div>
-  <div class="card ch scroll-x" style="padding:8px">
+  <div class="card ch scroll-x" tabindex="0" role="region" aria-label="Scrollable table" style="padding:8px">
     <table class="t" style="min-width:600px"><thead><tr><th>DATE</th><th>TYPE</th><th>DETAILS</th><th style="text-align:right">AMOUNT</th><th style="text-align:right">BALANCE</th></tr></thead>
       <tbody>{w.transactions.length ? w.transactions.map((t: any) => (
         <tr><td class="mut">{dateTime(t.created_at)}</td><td class="lbl" style="font-size:12px">{label[t.type] ?? t.type}</td><td>{t.description}</td><td style="text-align:right" class={t.amount_pence > 0 ? 'ok' : ''}>{t.amount_pence > 0 ? '+' : '−'}{money(Math.abs(t.amount_pence))}</td><td style="text-align:right">{money(t.balance_after_pence)}</td></tr>

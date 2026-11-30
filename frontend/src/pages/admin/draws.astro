@@ -14,7 +14,7 @@ const { draws } = await A('/draws');
 <Admin title="Draw room" active="draws">
   <Flash error={r.error} success={r.ok} />
   <div class="card mut" style="font-size:14px">1) <b>Commit seed</b> before the stream: a secret seed is generated and only its SHA-256 fingerprint is shown publicly. 2) On stream, press <b>Run draw</b>: the seed is revealed and the winner is picked from valid entries only. Anyone can re-check it on the results page.</div>
-  <div class="card scroll-x"><table class="t" style="min-width:1000px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>ENTRIES (VALID)</th><th>FINGERPRINT</th><th>RESULT</th><th></th></tr></thead><tbody>
+  <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:1000px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>ENTRIES (VALID)</th><th>FINGERPRINT</th><th>RESULT</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
     {draws.map((d: any) => (
       <tr>
         <td>{d.title}</td><td class="lbl" style="font-size:12px">{typeLabel[d.type]}</td><td class="mut">{dateTime(d.draw_at)}</td>

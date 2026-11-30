@@ -6,7 +6,7 @@ const d = await adminApi(Astro)('/wallet');
 ---
 <Admin title="Wallet ledger" active="wallet">
   <div class="kpis"><div class="card"><span class="lbl">TOTAL CREDIT HELD BY PLAYERS</span><b class="ac">{money(d.liability_pence)}</b></div></div>
-  <div class="card scroll-x"><table class="t" style="min-width:800px"><thead><tr><th>DATE</th><th>PLAYER</th><th>TYPE</th><th>DETAILS</th><th>AMOUNT</th><th>BALANCE</th></tr></thead><tbody>
+  <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:800px"><thead><tr><th>DATE</th><th>PLAYER</th><th>TYPE</th><th>DETAILS</th><th>AMOUNT</th><th>BALANCE</th></tr></thead><tbody>
     {d.transactions.map((t: any) => <tr><td class="mut">{dateTime(t.created_at)}</td><td>{t.player}</td><td class="lbl" style="font-size:12px">{t.type.replace('_', ' ')}</td><td>{t.description}</td><td class={t.amount_pence > 0 ? 'ok' : ''}>{money(t.amount_pence)}</td><td>{money(t.balance_after_pence)}</td></tr>)}
   </tbody></table></div>
 </Admin>

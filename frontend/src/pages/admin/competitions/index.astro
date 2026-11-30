@@ -9,10 +9,10 @@ const { competitions } = await adminApi(Astro)('/competitions?' + new URLSearchP
 <Admin title="All drops" active="comps">
   <a slot="actions" href="/admin/competitions/new" class="btn bp">+ NEW DROP</a>
   <form method="get" class="row">
-    <select name="type" class="inp" style="width:auto" onchange="this.form.submit()"><option value="">All types</option>{['vault', 'safe', 'rapid', 'free'].map((t) => <option value={t} selected={t === type}>{typeLabel[t]}</option>)}</select>
-    <select name="status" class="inp" style="width:auto" onchange="this.form.submit()"><option value="">All statuses</option>{['draft', 'live', 'closed', 'drawn'].map((t) => <option value={t} selected={t === status}>{t}</option>)}</select>
+    <select aria-label="Filter by type" name="type" class="inp" style="width:auto" onchange="this.form.submit()"><option value="">All types</option>{['vault', 'safe', 'rapid', 'free'].map((t) => <option value={t} selected={t === type}>{typeLabel[t]}</option>)}</select>
+    <select aria-label="Filter by status" name="status" class="inp" style="width:auto" onchange="this.form.submit()"><option value="">All statuses</option>{['draft', 'live', 'closed', 'drawn'].map((t) => <option value={t} selected={t === status}>{t}</option>)}</select>
   </form>
-  <div class="card scroll-x"><table class="t" style="min-width:960px"><thead><tr><th>DROP</th><th>TYPE</th><th>STATUS</th><th>PRICE</th><th>SOLD</th><th>INSTANT WINS</th><th>OPENS (PUBLIC)</th><th>CLOSES</th><th></th></tr></thead><tbody>
+  <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:960px"><thead><tr><th>DROP</th><th>TYPE</th><th>STATUS</th><th>PRICE</th><th>SOLD</th><th>INSTANT WINS</th><th>OPENS (PUBLIC)</th><th>CLOSES</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
     {competitions.map((c: any) => (
       <tr>
         <td><div class="row" style="flex-wrap:nowrap"><img src={c.image_url} alt="" style="width:40px;height:40px;object-fit:contain" /><span>{c.title}</span></div></td>

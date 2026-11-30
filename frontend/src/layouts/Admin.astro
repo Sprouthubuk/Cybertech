@@ -38,6 +38,7 @@ const groups: [string, [string, string, string][]][] = [
   .shell .kpis b{font-family:var(--f-display);font-size:26px}
   .shell .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .shell .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .shell .g2>*,.shell .g3>*{min-width:0}
   @media (max-width:900px){.shell .g2,.shell .g3{grid-template-columns:1fr}}
 </style>
 <style>

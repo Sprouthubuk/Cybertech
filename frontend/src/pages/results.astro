@@ -30,7 +30,7 @@ if (q) {
     </section>
 
     <h2 style="font-size:22px;letter-spacing:.08em;margin:40px 0 16px">UPCOMING LIVE DRAWS</h2>
-    <div class="card ch scroll-x" style="padding:8px"><table class="t" style="min-width:700px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>METHOD</th><th>SEED FINGERPRINT</th></tr></thead><tbody>
+    <div class="card ch scroll-x" tabindex="0" role="region" aria-label="Scrollable table" style="padding:8px"><table class="t" style="min-width:700px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>METHOD</th><th>SEED FINGERPRINT</th></tr></thead><tbody>
       {data.upcoming.map((u: any) => <tr><td><a href={`/competitions/${u.slug}`} style="color:var(--ink)">{u.title}</a></td><td class="lbl" style="font-size:12px">{typeLabel[u.type]}</td><td>{dateTime(u.draw_at)}</td><td class="mut">{u.method}</td><td class="code" style="font-size:12px">{u.seed_hash ? u.seed_hash.slice(0, 16) + '…' : 'Published before the draw'}</td></tr>)}
     </tbody></table></div>
 

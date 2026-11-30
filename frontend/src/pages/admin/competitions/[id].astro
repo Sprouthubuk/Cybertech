@@ -47,13 +47,13 @@ const { competition: c } = await A(`/competitions/${id}`);
       <p class="mut" style="margin:0;font-size:14px">Prizes are locked to random unsold ticket numbers. Credit prizes pay to the winner's wallet automatically.</p>
       <div class="g2">
         <input name="iw_name" class="inp" placeholder="Prize name, e.g. £10 site credit" required />
-        <select name="iw_type" class="inp"><option value="credit">Site credit</option><option value="physical">Physical prize</option></select>
+        <select aria-label="Prize type" name="iw_type" class="inp"><option value="credit">Site credit</option><option value="physical">Physical prize</option></select>
         <input name="iw_value" type="number" step="0.01" min="0" class="inp" placeholder="Credit value £ (credit only)" />
         <input name="iw_count" type="number" min="1" max="5000" class="inp" placeholder="How many" required />
       </div>
       <input name="iw_image" class="inp" placeholder="Image URL (optional)" />
       <button class="btn bo" style="align-self:flex-start">ADD TO PRIZE POOL</button>
-      {c.instant_wins?.length > 0 && <div class="scroll-x"><table class="t"><tbody>{c.instant_wins.map((w: any) => <tr><td>{w.prize_name}</td><td>{w.prize_type === 'credit' ? money(w.value_pence) : 'Physical'}</td><td>{w.won ? <span class="ok">Won by {w.winner} · <span class="code">{w.code}</span></span> : <span class="mut">Sealed</span>}</td></tr>)}</tbody></table></div>}
+      {c.instant_wins?.length > 0 && <div class="scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t"><tbody>{c.instant_wins.map((w: any) => <tr><td>{w.prize_name}</td><td>{w.prize_type === 'credit' ? money(w.value_pence) : 'Physical'}</td><td>{w.won ? <span class="ok">Won by {w.winner} · <span class="code">{w.code}</span></span> : <span class="mut">Sealed</span>}</td></tr>)}</tbody></table></div>}
     </form>
     <div class="stack">
       <form method="post" class="card stack">

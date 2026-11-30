@@ -131,7 +131,7 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
             {isSafe && myTickets.some((t) => !t.revealed) && <a href="/breach" class="btn btn-sm bp">SCRATCH KEYCARDS</a>}
           </div>
           {!user ? <p class="sub"><a href={`/login?next=/competitions/${c.slug}`}>Log in</a> to see your entries.</p> : !myTickets.length ? <p class="sub">You haven't entered this drop yet.</p> : (
-            <div class="scroll-x"><table class="t" style="min-width:560px">
+            <div class="scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:560px">
               <thead><tr><th>ENCRYPTED CODE</th><th>TICKET NO.</th><th>ISSUED</th><th>STATUS</th></tr></thead>
               <tbody>{myTickets.map((t) => (
                 <tr>
