@@ -41,9 +41,12 @@ class Setting extends Model
         'socials' => ['discord' => '', 'twitch' => '', 'tiktok' => '', 'instagram' => ''], // empty = button hidden until set in admin
     ];
 
+    /** Settings loaded once per request (the cache store itself may be the database). */
+    private static ?array $memo = null;
+
     public static function get(string $key, mixed $default = null): mixed
     {
-        $all = Cache::rememberForever('settings.all', fn () => static::query()->pluck('value', 'key')->all());
+        $all = static::$memo ??= Cache::rememberForever('settings.all', fn () => static::query()->pluck('value', 'key')->all());
         return $all[$key] ?? static::DEFAULTS[$key] ?? $default;
     }
 
@@ -51,6 +54,7 @@ class Setting extends Model
     {
         static::query()->updateOrCreate(['key' => $key], ['value' => $value]);
         Cache::forget('settings.all');
+        static::$memo = null;
     }
 
     public static function allPublic(): array

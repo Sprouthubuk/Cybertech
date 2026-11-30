@@ -1,4 +1,17 @@
 import { fromLocalInput } from './format';
+import { api } from './api';
+
+/** If the admin picked an image file, upload it and use its address as the main image. */
+export async function uploadImageIfAny(raw: FormData, token: string | null, f: Record<string, string>) {
+  const file = raw.get('image_file');
+  if (file instanceof File && file.size > 0) {
+    const form = new FormData();
+    form.append('image', file, file.name);
+    const res = await api<{ url: string }>('/admin/uploads', { token, form });
+    f.image_url = res.url;
+  }
+  return f;
+}
 // Turns the admin competition form into the API payload.
 const toPence = (v: string | undefined) => (v === undefined || v === '' ? null : Math.round(Number(v) * 100));
 const toInt = (v: string | undefined) => (v === undefined || v === '' ? null : Number(v));

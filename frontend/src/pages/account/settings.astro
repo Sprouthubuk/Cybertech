@@ -12,7 +12,7 @@ if (request.method === 'POST') {
       await api('/account/password', { method: 'PUT', token: locals.token, body: { current_password: f.current_password, password: f.password, password_confirmation: f.password_confirmation } });
       return redirect('/account/settings?ok=Password+updated');
     }
-    await api('/account/profile', { method: 'PUT', token: locals.token, body: { first_name: f.first_name, last_name: f.last_name, email: f.email, phone: f.phone || null, discord_handle: f.discord_handle || null, marketing_opt_in: f.marketing_opt_in === 'on', delivery_address: { line1: f.line1, line2: f.line2, city: f.city, postcode: f.postcode } } });
+    await api('/account/profile', { method: 'PUT', token: locals.token, body: { first_name: f.first_name, last_name: f.last_name, email: f.email, current_password: f.email_password || null, phone: f.phone || null, discord_handle: f.discord_handle || null, marketing_opt_in: f.marketing_opt_in === 'on', delivery_address: { line1: f.line1, line2: f.line2, city: f.city, postcode: f.postcode } } });
     return redirect('/account/settings?ok=Profile+saved');
   } catch (e) {
     error = e instanceof ApiError ? e.first : 'Could not save changes.';
@@ -29,7 +29,8 @@ const a = u.delivery_address ?? {};
     <div class="g2">
       <label class="fld"><span class="lbl">First name</span><input class="inp" name="first_name" value={u.first_name} required /></label>
       <label class="fld"><span class="lbl">Last name</span><input class="inp" name="last_name" value={u.last_name} required /></label>
-      <label class="fld"><span class="lbl">Email</span><input class="inp" type="email" name="email" value={u.email} required /></label>
+      <label class="fld"><span class="lbl">Email</span><input class="inp" type="email" name="email" value={u.email} autocomplete="email" required /></label>
+      <label class="fld"><span class="lbl">Current password (only to change email)</span><input class="inp" type="password" name="email_password" autocomplete="current-password" /></label>
       <label class="fld"><span class="lbl">Phone</span><input class="inp" name="phone" value={u.phone} /></label>
       <label class="fld"><span class="lbl">Username</span><input class="inp" value={u.username} disabled /></label>
       <label class="fld"><span class="lbl">Date of birth</span><input class="inp" value={u.date_of_birth} disabled /></label>

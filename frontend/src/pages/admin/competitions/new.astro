@@ -3,13 +3,15 @@ import Admin from '../../../layouts/Admin.astro';
 import CompetitionForm from '../../../components/CompetitionForm.astro';
 import Flash from '../../../components/Flash.astro';
 import { adminApi } from '../../../lib/admin';
-import { competitionPayload } from '../../../lib/competitionForm';
+import { competitionPayload, uploadImageIfAny } from '../../../lib/competitionForm';
 import { ApiError } from '../../../lib/api';
 let error: string | null = null, errors: Record<string, string> = {}, values: any = { type: Astro.url.searchParams.get('type') ?? 'vault', status: 'draft', early_access_hours: 24, bundles: [] };
 if (Astro.request.method === 'POST') {
-  const f = Object.fromEntries((await Astro.request.formData()).entries()) as Record<string, string>;
+  const raw = await Astro.request.formData();
+  const f = Object.fromEntries([...raw.entries()].filter(([, v]) => typeof v === 'string')) as Record<string, string>;
   values = competitionPayload(f);
   try {
+    values = competitionPayload(await uploadImageIfAny(raw, Astro.locals.token, f));
     const res = await adminApi(Astro)('/competitions', { body: values });
     return Astro.redirect(`/admin/competitions/${res.competition.id}?ok=Drop+created`);
   } catch (e) {
@@ -19,7 +21,7 @@ if (Astro.request.method === 'POST') {
 ---
 <Admin title="New drop" active="new">
   <Flash error={error} />
-  <form method="post" class="stack">
+  <form method="post" class="stack" enctype="multipart/form-data">
     <CompetitionForm c={values} errors={errors} />
     <button class="btn bp" style="align-self:flex-start">CREATE DROP</button>
   </form>

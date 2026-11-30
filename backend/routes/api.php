@@ -18,12 +18,12 @@ Route::get('/results/{slug}/entries', [PublicController::class, 'entries']);
 Route::get('/verify/{code}', [PublicController::class, 'verify'])->middleware('throttle:verify');
 Route::get('/winners', [PublicController::class, 'winners']);
 Route::get('/breaches', [PublicController::class, 'breaches']);
-Route::get('/media/winner-photos/{file}', function (string $file) {
-    $path = 'winner-photos/'.basename($file);
+Route::get('/media/{folder}/{file}', function (string $folder, string $file) {
+    $path = $folder.'/'.basename($file);
     $disk = \Illuminate\Support\Facades\Storage::disk('local');
     abort_unless($disk->exists($path) && preg_match('/\.(jpe?g|png|webp)$/i', $path), 404);
     return $disk->response($path, null, ['Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'"]);
-})->where('file', '[A-Za-z0-9._-]+');
+})->where(['folder' => 'winner-photos|prize-images', 'file' => '[A-Za-z0-9._-]+']);
 Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:contact');
 Route::post('/payments/cashflows/webhook', CashflowsWebhookController::class);
 
@@ -43,8 +43,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/account/claims', [PlayerController::class, 'claims']);
     Route::post('/account/claims/{claim}', [PlayerController::class, 'updateClaim']);
     Route::post('/account/claims/{claim}/photo', [PlayerController::class, 'uploadPhoto']);
-    Route::put('/account/profile', [PlayerController::class, 'updateProfile']);
-    Route::put('/account/password', [PlayerController::class, 'updatePassword']);
+    Route::put('/account/profile', [PlayerController::class, 'updateProfile'])->middleware('throttle:profile');
+    Route::put('/account/password', [PlayerController::class, 'updatePassword'])->middleware('throttle:password');
     Route::put('/account/play-limits', [PlayerController::class, 'playLimits']);
 
     Route::post('/checkout', [PlayerController::class, 'checkout'])->middleware('throttle:checkout');
@@ -55,6 +55,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/dashboard', [AdminController::class, 'dashboard']);
+        Route::post('/uploads', [AdminController::class, 'upload']);
         Route::get('/reports', [AdminController::class, 'reports']);
         Route::get('/competitions', [AdminController::class, 'competitions']);
         Route::post('/competitions', [AdminController::class, 'storeCompetition']);

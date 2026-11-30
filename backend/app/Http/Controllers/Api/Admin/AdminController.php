@@ -28,6 +28,16 @@ class AdminController extends Controller
 {
     // ---------- Dashboard & reports ----------
 
+    /** Prize image upload for drops and instant wins. Re-encoded server-side is not needed: only real JPG/PNG/WebP pass the mimes check. */
+    public function upload(Request $r)
+    {
+        $r->validate(['image' => 'required|file|mimes:jpg,jpeg,png,webp|mimetypes:image/jpeg,image/png,image/webp|max:8192|dimensions:max_width=6000,max_height=6000']);
+        $file = $r->file('image');
+        $name = \Illuminate\Support\Str::uuid()->toString().'.'.strtolower($file->extension() === 'jpeg' ? 'jpg' : $file->extension());
+        $file->storeAs('prize-images', $name, 'local');
+        return ['url' => '/media/prize-images/'.$name];
+    }
+
     public function dashboard()
     {
         $paid = Order::query()->where('status', 'paid');

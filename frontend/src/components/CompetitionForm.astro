@@ -22,7 +22,11 @@ const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
     <label class="fld"><span class="lbl">Subtitle</span><input name="subtitle" class="inp" value={c.subtitle} /></label>
     <label class="fld"><span class="lbl">Description</span><textarea name="description" class="inp" rows="4">{c.description}</textarea></label>
     <div class="g2">
-      <label class="fld"><span class="lbl">Main image URL</span><input name="image_url" class="inp" value={c.image_url} placeholder="/images/prize.webp" /></label>
+      <div class="stack" style="gap:8px">
+        <label class="fld"><span class="lbl">Main image</span><input type="file" name="image_file" class="inp" accept="image/jpeg,image/png,image/webp" style="padding:8px" /><span class="mut" style="font-size:13px">JPG, PNG or WebP up to 8 MB. Transparent PNG/WebP looks best. Leave empty to keep the current image.</span></label>
+        {c.image_url && <img src={c.image_url} alt="Current main image" style="max-height:90px;max-width:160px;object-fit:contain;align-self:flex-start;background:#0A0F11;border:1px solid var(--line);padding:6px" />}
+        <label class="fld"><span class="lbl">…or image address</span><input name="image_url" class="inp" value={c.image_url} placeholder="/images/prize.webp" /></label>
+      </div>
       <label class="fld"><span class="lbl">Gallery image URLs (one per line)</span><textarea name="gallery" class="inp" rows="2" style="min-height:42px">{(c.gallery ?? []).join('\n')}</textarea></label>
     </div>
     <label class="fld"><span class="lbl">Specs (one per line, "LABEL: value")</span><textarea name="specs" class="inp" rows="4" placeholder="GRAPHICS: [GPU to be confirmed]">{specs}</textarea></label>

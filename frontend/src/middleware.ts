@@ -11,6 +11,21 @@ const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  // Scripts and styles only from this site (inline allowed for the few small inline handlers).
+  // Forms may only post here or hand over to an https page (the Cashflows payment page).
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self' https:",
+    "frame-ancestors 'none'",
+  ].join('; '),
 };
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
@@ -58,6 +73,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
     const res = await next();
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!res.headers.has(k)) res.headers.set(k, v);
+    // HSTS only over HTTPS (behind Nginx the scheme arrives as X-Forwarded-Proto).
+    const proto = ctx.request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '');
+    if (proto === 'https') res.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     // Preview/staging servers (NOINDEX=true) must never appear in search results.
     if (process.env.NOINDEX === 'true') res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     if (url.pathname.startsWith('/account') || url.pathname.startsWith('/admin') || url.pathname.startsWith('/checkout') || url.pathname.startsWith('/orders')) {

@@ -6,8 +6,11 @@ import { api } from '../lib/api';
 import { money, moneyShort, num, short } from '../lib/format';
 import type { Competition } from '../lib/types';
 
-const home = await api<{ vault: Competition | null; safe: Competition | null; free: Competition | null; rapid: Competition[]; recent_breaches: any[] }>('/home', { token: Astro.locals.token });
-const winners = await api<{ featured: any[]; winners: any[] }>('/winners');
+// Both calls at once rather than one after the other.
+const [home, winners] = await Promise.all([
+  api<{ vault: Competition | null; safe: Competition | null; free: Competition | null; rapid: Competition[]; recent_breaches: any[] }>('/home', { token: Astro.locals.token }),
+  api<{ featured: any[]; winners: any[] }>('/winners'),
+]);
 const s = Astro.locals.settings;
 const { vault, safe, free, rapid } = home;
 const latestMain = winners.winners.find((w) => w.source === 'main');
@@ -23,6 +26,7 @@ const safePool = (safe?.instant_wins ?? []).reduce((acc: any[], w) => {
 const rapidBundles = rapid[0]?.bundles ?? [];
 ---
 <Site>
+  <link slot="head" rel="preload" as="image" href="/images/vault-door-round.webp" fetchpriority="high" />
   <div class="wrap" style="padding-bottom:0">
     <div class="tagline"><span>UNLOCK <span class="ac">THE VAULT</span></span><span aria-hidden="true" class="sep"></span><span>UPGRADE YOUR GAME</span></div>
 
@@ -30,7 +34,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
       <section id="vault" class="hero ch">
         <div class="hero-glow"></div>
         <div class="hero-art">
-          <img decoding="async" fetchpriority="high" class="cv-glow door" src="/images/vault-door-round.webp" alt={vault.title} />
+          <img decoding="async" fetchpriority="high" class="cv-glow door" src="/images/vault-door-round.webp" alt={vault.title} width="840" height="809" />
           <img decoding="async" class="mascot hide-sm" src="/images/mascot-standing.webp" alt="CyberTech Vaults mascot standing guard" />
         </div>
         <div class="stack" style="gap:20px;position:relative">
@@ -237,7 +241,8 @@ const rapidBundles = rapid[0]?.bundles ?? [];
   .steps .n{font-size:34px;line-height:1}.steps .t{font-size:19px}.steps .x{font-size:15px}
   @media (max-width:760px){
     .sep{display:none}
-    .tagline{font-size:14px;flex-direction:row;gap:4px 10px;margin-bottom:14px}
+    /* Two fixed lines so the hero doesn't jump when the web font arrives. */
+    .tagline{font-size:14px;flex-direction:column;gap:2px;margin-bottom:14px;white-space:nowrap}
     .hero{padding:20px 18px;gap:18px}
     .hero-art{min-height:0;justify-content:center}
     .door{width:62%;max-width:240px}

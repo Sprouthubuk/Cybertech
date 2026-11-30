@@ -7,6 +7,7 @@ interface Props { title?: string; description?: string; ticker?: boolean; wide?:
 const { title, description, ticker = true } = Astro.props;
 ---
 <Base title={title} description={description}>
+  <slot name="head" slot="head" />
   <div class="gbg" style="min-height:100vh">
     {ticker && <Ticker />}
     <SiteHeader />

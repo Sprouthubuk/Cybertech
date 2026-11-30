@@ -104,7 +104,16 @@ class PlayerController extends Controller
             'delivery_address.line2' => 'nullable|string|max:120',
             'delivery_address.city' => 'nullable|string|max:80',
             'delivery_address.postcode' => 'nullable|string|max:12',
+            'current_password' => 'nullable|string',
         ]);
+        // Logins match lower-case emails, and changing the sign-in email needs the current password.
+        if (isset($data['email'])) {
+            $data['email'] = strtolower($data['email']);
+            if ($data['email'] !== $u->email && ! \Illuminate\Support\Facades\Hash::check((string) ($data['current_password'] ?? ''), $u->password)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['current_password' => 'Enter your current password to change your email.']);
+            }
+        }
+        unset($data['current_password']);
         $u->fill($data);
         if (isset($data['first_name']) || isset($data['last_name'])) $u->name = trim(($u->first_name ?? '').' '.($u->last_name ?? ''));
         $u->save();
@@ -116,6 +125,9 @@ class PlayerController extends Controller
         $data = $r->validate(['current_password' => 'required', 'password' => 'required|string|min:8|confirmed']);
         if (! Hash::check($data['current_password'], $r->user()->password)) throw ValidationException::withMessages(['current_password' => 'Current password is incorrect.']);
         $r->user()->update(['password' => $data['password']]);
+        // Sign out every other device that was using the old password.
+        $current = $r->user()->currentAccessToken()?->id;
+        $r->user()->tokens()->when($current, fn ($q) => $q->where('id', '!=', $current))->delete();
         return ['ok' => true];
     }
 

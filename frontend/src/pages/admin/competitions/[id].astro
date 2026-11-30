@@ -3,12 +3,12 @@ import Admin from '../../../layouts/Admin.astro';
 import CompetitionForm from '../../../components/CompetitionForm.astro';
 import Flash from '../../../components/Flash.astro';
 import { adminApi, adminAction } from '../../../lib/admin';
-import { competitionPayload } from '../../../lib/competitionForm';
+import { competitionPayload, uploadImageIfAny } from '../../../lib/competitionForm';
 import { money, num } from '../../../lib/format';
 const A = adminApi(Astro);
 const id = Astro.params.id;
 let errors: Record<string, string> = {};
-const r = await adminAction(Astro, async (f) => {
+const r = await adminAction(Astro, async (f, raw) => {
   if (f.action === 'instant') {
     await A(`/competitions/${id}/instant-wins`, { body: { prizes: [{ name: f.iw_name, type: f.iw_type, value_pence: Math.round(Number(f.iw_value || 0) * 100), count: Number(f.iw_count), image_url: f.iw_image || null }] } });
     return 'Instant wins added and hidden in random ticket numbers.';
@@ -21,7 +21,7 @@ const r = await adminAction(Astro, async (f) => {
     await A(`/competitions/${id}`, { method: 'DELETE' });
     return Astro.redirect('/admin/competitions');
   }
-  await A(`/competitions/${id}`, { method: 'PUT', body: competitionPayload(f) });
+  await A(`/competitions/${id}`, { method: 'PUT', body: competitionPayload(await uploadImageIfAny(raw, Astro.locals.token, f)) });
   return 'Drop saved';
 });
 if ('response' in r && r.response) return r.response;
@@ -36,7 +36,7 @@ const { competition: c } = await A(`/competitions/${id}`);
     <div class="card"><span class="lbl">INSTANT WINS</span><b>{c.instant_wins?.filter((w: any) => !w.won).length ?? 0} / {c.instant_wins?.length ?? 0}</b><span class="mut">still sealed</span></div>
     <div class="card"><span class="lbl">DRAW</span><b>{c.draw?.drawn_at ? 'Drawn' : c.draw ? 'Seed committed' : 'Not prepared'}</b><a href="/admin/draws">Draw room →</a></div>
   </div>
-  <form method="post" class="stack">
+  <form method="post" class="stack" enctype="multipart/form-data">
     <CompetitionForm c={c} errors={errors} />
     <button class="btn bp" style="align-self:flex-start">SAVE CHANGES</button>
   </form>

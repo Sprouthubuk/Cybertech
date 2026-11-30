@@ -17,6 +17,7 @@ const fullTitle = title ? `${title} | CyberTech Vaults` : 'CyberTech Vaults | Un
   <meta property="og:title" content={fullTitle} />
   <meta property="og:description" content={description} />
   <meta property="og:image" content="/images/logo-mark-glow.webp" />
+  <slot name="head" />
   {motion && <script is:inline>if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('mo');</script>}
   {motion && (
     /* Instant page changes: Chrome/Edge pre-render a page while the visitor hovers or presses its link.

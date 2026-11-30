@@ -59,6 +59,8 @@ const canEnter = !c.block && !(isFree && alreadyClaimed);
 const fromPrice = isFree ? 'FREE' : money(c.price_pence);
 ---
 <Site title={c.title} description={c.subtitle ?? undefined}>
+  {isSafe && <link slot="head" rel="preload" as="image" href="/images/safe-front.webp" fetchpriority="high" />}
+  <link slot="head" rel="preload" as="image" href={c.image_url ?? '/images/vault-door-square.webp'} fetchpriority="high" />
   <div class="wrap">
     <nav class="lbl crumbs" aria-label="Breadcrumb"><a href="/">HOME</a> / <a href={`/competitions?type=${c.type}`}>{typeLabel[c.type]}</a> / <span style="color:var(--ink)">{titleMain.toUpperCase()}</span></nav>
     <Flash error={error} info={Astro.url.searchParams.get('welcome') ? 'Welcome to CyberTech Vaults! Claim your free Launch Special ticket below.' : null} />
