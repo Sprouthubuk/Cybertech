@@ -1,3 +1,4 @@
+import { safeRedirect } from './redirect';
 import type { AstroGlobal } from 'astro';
 import { api, ApiError, TOKEN_COOKIE } from './api';
 
@@ -7,7 +8,7 @@ export async function handleAuth(Astro: AstroGlobal, mode: 'login' | 'join') {
   let errors: Record<string, string> = {};
   let values: Record<string, string> = {};
   const next = url.searchParams.get('next');
-  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
+  const safeNext = safeRedirect(next);
 
   if (request.method === 'POST') {
     const f = await request.formData();
