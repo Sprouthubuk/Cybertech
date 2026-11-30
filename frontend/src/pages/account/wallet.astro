@@ -9,8 +9,8 @@ const label: Record<string, string> = { instant_win: 'Instant win', photo_reward
   <div class="between"><div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">Wallet</h1><p class="sub" style="margin:4px 0 0">Site credit from instant wins, clearance bonuses and winner photos. Apply it at checkout (minimum basket {money(Astro.locals.settings.min_basket_with_credit_pence ?? 299)}).</p></div><a href="/competitions" class="btn bp">SPEND CREDIT</a></div>
   <div class="stats">
     <div class="card ch"><span class="lbl">BALANCE</span><b class="ac">{money(w.balance_pence)}</b></div>
-    <div class="card ch"><span class="lbl">TOTAL WON</span><b class="ok">{money(w.won_pence)}</b></div>
-    <div class="card ch"><span class="lbl">TOTAL SPENT</span><b>{money(w.spent_pence)}</b></div>
+    <div class="card ch"><span class="lbl">CREDIT EARNED</span><b class="ok">{money(w.won_pence)}</b></div>
+    <div class="card ch"><span class="lbl">CREDIT SPENT</span><b>{money(w.spent_pence)}</b></div>
   </div>
   <div class="card ch scroll-x" style="padding:8px">
     <table class="t" style="min-width:600px"><thead><tr><th>DATE</th><th>TYPE</th><th>DETAILS</th><th style="text-align:right">AMOUNT</th><th style="text-align:right">BALANCE</th></tr></thead>

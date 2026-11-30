@@ -26,7 +26,7 @@ const next: Record<string, [string, string]> = { pending: ['approved', 'APPROVE 
           <b>{c.prize_name}</b>
           <span>{c.winner} · <span class="mut">{c.player_email}</span></span>
           <span class="code" style="font-size:13px">{c.code}</span>
-          <span class="mut" style="font-size:13px">{c.delivery_address ? Object.values(c.delivery_address).filter(Boolean).join(', ') : 'No delivery address yet'} · ID {c.has_id_document ? 'received ✓' : 'missing'}</span>
+          <span class="mut" style="font-size:13px">{c.delivery_address ? Object.values(c.delivery_address).filter(Boolean).join(', ') : 'No delivery address yet'} · ID {c.has_id_document ? <a href={`/admin/claims/${c.id}/id-document`} target="_blank" rel="noopener">view document ✓</a> : 'missing'}</span>
         </div>
         <form method="post" class="stack" style="gap:6px;min-width:220px">
           <input type="hidden" name="id" value={c.id} />

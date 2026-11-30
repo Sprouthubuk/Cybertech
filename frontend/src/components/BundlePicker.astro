@@ -4,18 +4,21 @@
 import type { Competition } from '../lib/types';
 import { money } from '../lib/format';
 interface Props { c: Competition; cta: string; tone?: 'teal' | 'green'; qty?: number; walletPence?: number }
-const { c, cta, qty = c.bundles.find((b) => b.qty === 5) ? 5 : 1 } = Astro.props;
+const { c, cta } = Astro.props;
 const unitLabel = c.type === 'vault' ? 'TICKET' : 'ENTRY';
 const plural = c.type === 'vault' ? 'TICKETS' : 'ENTRIES';
 const disabled = !!c.block;
+// Never let the stepper go past what can actually be bought.
+const max = Math.max(1, Math.min(500, c.max_tickets ? c.max_tickets - c.sold : 500, c.max_per_user ? c.max_per_user - (c.my_tickets ?? 0) : 500));
+const qty = Math.min(Astro.props.qty ?? (c.bundles.find((b) => b.qty === 5) ? 5 : 1), max);
 ---
-<form method="post" action="/basket" class="picker stack" data-picker data-price={c.price_pence} data-bundles={JSON.stringify(c.bundles)}>
+<form method="post" action="/basket" class="picker stack" data-picker data-price={c.price_pence} data-max={max} data-bundles={JSON.stringify(c.bundles)}>
   <input type="hidden" name="action" value="add" />
   <input type="hidden" name="id" value={c.id} />
   <input type="hidden" name="qty" value={qty} data-qty-input />
   <div class="bundles" role="group" aria-label="Ticket bundles">
     {c.bundles.map((b) => (
-      <button type="button" class={`bundle ${b.qty === qty ? 'on' : ''}`} data-bundle={b.qty} aria-pressed={b.qty === qty ? 'true' : 'false'}>
+      <button type="button" class={`bundle ${b.qty === qty ? 'on' : ''}`} data-bundle={b.qty} aria-pressed={b.qty === qty ? 'true' : 'false'} disabled={b.qty > max}>
         <b>{b.qty} {b.qty === 1 ? unitLabel : plural}</b>
         <strong>{money(b.price_pence)}</strong>
         <small>{b.save_percent > 0 ? `SAVE ${b.save_percent}%` : ''}</small>
@@ -41,7 +44,7 @@ const disabled = !!c.block;
     const out = f.querySelector<HTMLElement>('[data-qty]')!;
     const total = f.querySelector<HTMLElement>('[data-total]')!;
     const set = (q: number) => {
-      q = Math.max(1, Math.min(500, q));
+      q = Math.max(1, Math.min(Number(f.dataset.max) || 500, q));
       input.value = String(q);
       out.textContent = String(q);
       const p = bundles.find((b) => b.qty === q)?.price_pence ?? q * price;

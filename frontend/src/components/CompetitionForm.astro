@@ -1,14 +1,14 @@
 ---
-import { typeLabel } from '../lib/format';
+import { typeLabel, toLocalInput } from '../lib/format';
 interface Props { c?: any; errors?: Record<string, string> }
 const { c = {}, errors = {} } = Astro.props;
-const local = (iso: string | null | undefined) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
+const local = toLocalInput;
 const bundles = (c.bundles ?? []).filter((b: any) => b.qty !== 1);
 while (bundles.length < 3) bundles.push({ qty: '', price_pence: '' });
 const opts = [...(c.skill_options ?? []), '', '', '', ''].slice(0, 4);
 const pounds = (p: number | null | undefined) => (p === null || p === undefined || p === '' ? '' : (Number(p) / 100).toFixed(2));
 const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
-const E = (k: string) => errors[k] && `<span class="err">${errors[k]}</span>`;
+
 ---
 <div class="stack">
   <section class="card stack">
@@ -18,7 +18,7 @@ const E = (k: string) => errors[k] && `<span class="err">${errors[k]}</span>`;
       <label class="fld"><span class="lbl">Status</span><select name="status" class="inp">{['draft', 'live', 'closed', 'drawn'].map((t) => <option value={t} selected={(c.status ?? 'draft') === t}>{t}</option>)}</select></label>
       <label class="fld"><span class="lbl">Slug (URL)</span><input name="slug" class="inp" value={c.slug} placeholder="auto from title" /></label>
     </div>
-    <label class="fld"><span class="lbl">Title</span><input name="title" class="inp" value={c.title} required /><Fragment set:html={E('title')} /></label>
+    <label class="fld"><span class="lbl">Title</span><input name="title" class="inp" value={c.title} required />{errors.title && <span class="err">{errors.title}</span>}</label>
     <label class="fld"><span class="lbl">Subtitle</span><input name="subtitle" class="inp" value={c.subtitle} /></label>
     <label class="fld"><span class="lbl">Description</span><textarea name="description" class="inp" rows="4">{c.description}</textarea></label>
     <div class="g2">
@@ -32,7 +32,7 @@ const E = (k: string) => errors[k] && `<span class="err">${errors[k]}</span>`;
     <h2 style="font-size:17px">PRICING &amp; BUNDLES</h2>
     <div class="g3">
       <label class="fld"><span class="lbl">Price per entry (£)</span><input name="price" type="number" step="0.01" min="0" class="inp" value={pounds(c.price_pence ?? 0)} required /></label>
-      <label class="fld"><span class="lbl">Max tickets (blank = uncapped)</span><input name="max_tickets" type="number" min="1" class="inp" value={c.max_tickets} /><Fragment set:html={E('max_tickets')} /></label>
+      <label class="fld"><span class="lbl">Max tickets (blank = uncapped)</span><input name="max_tickets" type="number" min="1" class="inp" value={c.max_tickets} />{errors.max_tickets && <span class="err">{errors.max_tickets}</span>}</label>
       <label class="fld"><span class="lbl">Max per player</span><input name="max_per_user" type="number" min="1" class="inp" value={c.max_per_user} /></label>
     </div>
     <span class="lbl">BUNDLES (QTY 1 ALWAYS USES THE BASE PRICE)</span>
@@ -47,7 +47,7 @@ const E = (k: string) => errors[k] && `<span class="err">${errors[k]}</span>`;
   </section>
 
   <section class="card stack">
-    <h2 style="font-size:17px">SCHEDULE &amp; CLEARANCE ACCESS</h2>
+    <h2 style="font-size:17px">SCHEDULE &amp; CLEARANCE ACCESS <span class="mut" style="font-size:13px;font-family:var(--f-body);font-weight:400">(UK time)</span></h2>
     <div class="g3">
       <label class="fld"><span class="lbl">Public open time (Bronze)</span><input name="opens_at" type="datetime-local" class="inp" value={local(c.opens_at)} /></label>
       <label class="fld"><span class="lbl">Closes</span><input name="closes_at" type="datetime-local" class="inp" value={local(c.closes_at)} /></label>
@@ -67,7 +67,7 @@ const E = (k: string) => errors[k] && `<span class="err">${errors[k]}</span>`;
 
   <section class="card stack">
     <h2 style="font-size:17px">SKILL QUESTION (GAMBLING ACT 2005 S.14(3))</h2>
-    <label class="fld"><span class="lbl">Question</span><input name="skill_question" class="inp" value={c.skill_question} required /><Fragment set:html={E('skill_question')} /></label>
+    <label class="fld"><span class="lbl">Question</span><input name="skill_question" class="inp" value={c.skill_question} required />{errors.skill_question && <span class="err">{errors.skill_question}</span>}</label>
     <div class="g2">{opts.map((o: string, i: number) => (
       <label class="row" style="flex-wrap:nowrap"><input type="radio" name="skill_answer" value={i} checked={c.skill_answer === i || (c.skill_answer === undefined && i === 0)} aria-label={`Option ${'ABCD'[i]} is correct`} style="width:20px;height:20px;accent-color:var(--teal)" /><input name={`option_${i}`} class="inp" value={o} placeholder={`Option ${'ABCD'[i]}${i > 1 ? ' (optional)' : ''}`} required={i < 2} /></label>
     ))}</div>

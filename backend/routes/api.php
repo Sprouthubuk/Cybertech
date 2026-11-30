@@ -14,14 +14,22 @@ Route::get('/competitions', [PublicController::class, 'competitions']);
 Route::get('/competitions/{slug}', [PublicController::class, 'competition']);
 Route::post('/basket/quote', [PublicController::class, 'quote']);
 Route::get('/results', [PublicController::class, 'results']);
-Route::get('/verify/{code}', [PublicController::class, 'verify'])->middleware('throttle:30,1');
+Route::get('/verify/{code}', [PublicController::class, 'verify'])->middleware('throttle:verify');
 Route::get('/winners', [PublicController::class, 'winners']);
-Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:5,1');
+Route::get('/breaches', [PublicController::class, 'breaches']);
+Route::get('/media/winner-photos/{file}', function (string $file) {
+    $path = 'winner-photos/'.basename($file);
+    abort_unless(\Illuminate\Support\Facades\Storage::disk('public')->exists($path), 404);
+    return \Illuminate\Support\Facades\Storage::disk('public')->response($path, null, ['Cache-Control' => 'public, max-age=86400']);
+})->where('file', '[A-Za-z0-9._-]+');
+Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:contact');
 Route::post('/payments/cashflows/webhook', CashflowsWebhookController::class);
 
 // Auth
-Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
-Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/auth/forgot-password', [AuthController::class, 'forgot'])->middleware('throttle:password');
+Route::post('/auth/reset-password', [AuthController::class, 'reset'])->middleware('throttle:password');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -37,7 +45,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/account/password', [PlayerController::class, 'updatePassword']);
     Route::put('/account/play-limits', [PlayerController::class, 'playLimits']);
 
-    Route::post('/checkout', [PlayerController::class, 'checkout'])->middleware('throttle:20,1');
+    Route::post('/checkout', [PlayerController::class, 'checkout'])->middleware('throttle:checkout');
     Route::get('/orders/{reference}', [PlayerController::class, 'showOrder']);
     Route::post('/orders/{reference}/confirm', [PlayerController::class, 'confirmPayment']);
     Route::post('/tickets/{code}/reveal', [PlayerController::class, 'reveal']);
@@ -65,6 +73,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/claims', [AdminController::class, 'claims']);
         Route::put('/claims/{claim}', [AdminController::class, 'updateClaimStatus']);
         Route::post('/claims/{claim}/photo', [AdminController::class, 'reviewPhoto']);
+        Route::get('/claims/{claim}/id-document', [AdminController::class, 'idDocument']);
+        Route::post('/orders/{reference}/refunded', [AdminController::class, 'markRefunded']);
         Route::get('/discount-codes', [AdminController::class, 'discountCodes']);
         Route::post('/discount-codes', [AdminController::class, 'storeDiscountCode']);
         Route::put('/discount-codes/{code}', [AdminController::class, 'updateDiscountCode']);

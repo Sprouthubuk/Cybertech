@@ -63,6 +63,7 @@ class PlayerController extends Controller
     public function updateClaim(Request $r, PrizeClaim $claim)
     {
         abort_unless($claim->user_id === $r->user()->id, 404);
+        if ($claim->status !== 'pending') throw ValidationException::withMessages(['claim' => 'This prize has already been verified. Contact support to change delivery details.']);
         $data = $r->validate([
             'delivery_address' => 'sometimes|array',
             'delivery_address.line1' => 'required_with:delivery_address|string|max:120',
@@ -97,6 +98,10 @@ class PlayerController extends Controller
             'discord_handle' => 'nullable|string|max:60',
             'marketing_opt_in' => 'sometimes|boolean',
             'delivery_address' => 'nullable|array',
+            'delivery_address.line1' => 'nullable|string|max:120',
+            'delivery_address.line2' => 'nullable|string|max:120',
+            'delivery_address.city' => 'nullable|string|max:80',
+            'delivery_address.postcode' => 'nullable|string|max:12',
         ]);
         $u->fill($data);
         if (isset($data['first_name']) || isset($data['last_name'])) $u->name = trim(($u->first_name ?? '').' '.($u->last_name ?? ''));
@@ -154,10 +159,14 @@ class PlayerController extends Controller
     {
         $order = Order::query()->where('reference', $reference)->where('user_id', $r->user()->id)->firstOrFail();
         if ($order->status === 'pending') {
+            if ($r->filled('paymentref') && ! $order->gateway_payment_ref) {
+                $order->forceFill(['gateway_payment_ref' => (string) $r->input('paymentref')])->save();
+            }
             if ($ref = $gateway->confirm($order, $r->only(['status', 'paymentjobref', 'paymentref']))) {
                 $order = $checkout->fulfil($order, $ref);
             } elseif (in_array($r->input('status'), ['failed', 'cancelled'], true)) {
-                $order->forceFill(['status' => $r->input('status') === 'failed' ? 'failed' : 'cancelled'])->save();
+                // The return URL is only a hint; double-check nothing was taken before releasing the order.
+                $order = $checkout->cancel($order, $r->input('status') === 'failed' ? 'failed' : 'cancelled');
             }
         }
         return ['order' => $this->order($order->fresh())];
@@ -200,9 +209,11 @@ class PlayerController extends Controller
         if ($reason = $u->isBlockedFromPlay()) throw ValidationException::withMessages(['account' => $reason]);
         $c = Competition::query()->withCount('tickets')->where('type', 'free')->findOrFail($data['competition_id']);
         if ($c->entryBlockReason($u)) throw ValidationException::withMessages(['competition_id' => 'This free draw is closed.']);
-        if ($c->tickets()->where('user_id', $u->id)->exists()) throw ValidationException::withMessages(['competition_id' => 'You have already claimed your free ticket.']);
-
-        $ticket = $entries->issue($c, $u, 1, null, (int) $data['skill_answer'] === $c->skill_answer)->first();
+        $ticket = \Illuminate\Support\Facades\DB::transaction(function () use ($u, $c, $entries, $data) {
+            \App\Models\User::query()->lockForUpdate()->find($u->id); // one claim at a time per player
+            if ($c->tickets()->where('user_id', $u->id)->exists()) throw ValidationException::withMessages(['competition_id' => 'You have already claimed your free ticket.']);
+            return $entries->issue($c, $u, 1, null, (int) $data['skill_answer'] === $c->skill_answer)->first();
+        });
         return response()->json(['ticket' => Present::ticket($ticket->load(['competition', 'instantWin']))], 201);
     }
 }

@@ -14,6 +14,7 @@ const s = d.stats;
     <div class="card"><span class="lbl">PLAYERS</span><b>{num(s.players)}</b><span class="mut">+{s.new_players_today} today</span></div>
     <div class="card"><span class="lbl">CLAIMS TO VERIFY</span><b class="gold">{s.claims_pending}</b><a href="/admin/winners">Review →</a></div>
     <div class="card"><span class="lbl">PHOTOS TO APPROVE</span><b class="gold">{s.photos_pending}</b><a href="/admin/winners?photos=1">Review →</a></div>
+    {s.refunds_due > 0 && <div class="card" style="border-color:#6B2E2E"><span class="lbl bad">CARD REFUNDS NEEDED</span><b class="bad">{s.refunds_due}</b><a href="/admin/orders?status=refund_due">Review →</a></div>}
     <div class="card"><span class="lbl">WALLET LIABILITY</span><b>{money(s.wallet_liability_pence)}</b><a href="/admin/wallet">Ledger →</a></div>
   </div>
   <section class="card">

@@ -23,6 +23,9 @@ class DatabaseSeeder extends Seeder
         $safeBundles = [['qty' => 3, 'price_pence' => 569], ['qty' => 5, 'price_pence' => 929], ['qty' => 10, 'price_pence' => 1799]];
         $rapidBundles = [['qty' => 3, 'price_pence' => 429], ['qty' => 5, 'price_pence' => 699], ['qty' => 10, 'price_pence' => 1349]];
 
+        if (app()->environment('production') && (! env('ADMIN_EMAIL') || ! env('ADMIN_PASSWORD') || env('ADMIN_PASSWORD') === 'ChangeMe!2026')) {
+            throw new \RuntimeException('Set ADMIN_EMAIL and a strong ADMIN_PASSWORD in .env before seeding production.');
+        }
         $admin = User::query()->create(['name' => 'Vault Admin', 'first_name' => 'Vault', 'last_name' => 'Admin', 'username' => 'vaultadmin', 'email' => env('ADMIN_EMAIL', 'admin@cybertechvaults.co.uk'), 'password' => env('ADMIN_PASSWORD', 'ChangeMe!2026'), 'date_of_birth' => '1990-01-01']);
         $admin->forceFill(['is_admin' => true])->save();
 

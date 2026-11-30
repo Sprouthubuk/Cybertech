@@ -6,6 +6,8 @@ const { ref } = Astro.params;
 let order: any;
 try {
   order = (await api(`/orders/${ref}`, { token: Astro.locals.token })).order;
+  // Still waiting? Ask the API to re-check with the payment provider (covers a missed webhook).
+  if (order.status === 'pending') order = (await api(`/orders/${ref}/confirm`, { token: Astro.locals.token, body: {} })).order;
 } catch {
   return Astro.rewrite('/404');
 }
@@ -28,6 +30,13 @@ const groups = order.items.map((i: any) => ({ ...i, tickets: order.tickets.filte
             <a href="/account/entries" class="btn btn-lg bo">VIEW ALL MY CODES</a>
           </div>
         </>
+      ) : order.status === 'refund_due' ? (
+        <>
+          <span class="lbl gold">PAYMENT RECEIVED · TICKETS NO LONGER AVAILABLE</span>
+          <h1 style="font-size:36px">We'll refund you</h1>
+          <p class="sub" style="margin:0;max-width:620px">Your payment arrived after the last tickets sold. Your card will be refunded in full and any site credit has been returned to your wallet. Sorry about that.</p>
+          <a href="/competitions" class="btn bp">BACK TO DROPS</a>
+        </>
       ) : order.status === 'pending' ? (
         <>
           <span class="lbl gold">AWAITING PAYMENT CONFIRMATION</span>
@@ -39,7 +48,7 @@ const groups = order.items.map((i: any) => ({ ...i, tickets: order.tickets.filte
         <>
           <span class="lbl bad">PAYMENT {order.status.toUpperCase()}</span>
           <h1 style="font-size:36px">Breach failed</h1>
-          <p class="sub">No money has been taken. You can try again from your basket.</p>
+          <p class="sub">No money has been taken{order.wallet_pence ? ' and your site credit has been returned' : ''}. You can try again from your basket.</p>
           <a href="/competitions" class="btn bp">BACK TO DROPS</a>
         </>
       )}

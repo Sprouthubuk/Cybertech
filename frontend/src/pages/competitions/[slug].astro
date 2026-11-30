@@ -85,7 +85,7 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
           <Countdown until={c.block === 'locked' ? c.opens_for_you_at : c.closes_at} tone={isFree ? 'green' : c.block === 'locked' ? 'gold' : ''} reload={c.block === 'locked'} />
           {c.max_tickets ? (
             <>
-              <div class="between lbl" style="margin-top:16px;font-weight:600"><span>{isSafe ? 'SAFE INTEGRITY' : 'VAULT INTEGRITY'}</span><span style="color:var(--ink)">{c.percent}% OF {num(c.max_tickets)} BREACHED</span></div>
+              <div class="between lbl" style="margin-top:16px;font-weight:600"><span>{isSafe ? 'SAFE INTEGRITY' : c.type === 'vault' ? 'VAULT INTEGRITY' : 'DROP INTEGRITY'}</span><span style="color:var(--ink)">{c.percent}% OF {num(c.max_tickets)} BREACHED</span></div>
               <div class="bar" style="margin-top:6px"><i style={`width:${c.percent}%`}></i></div>
             </>
           ) : (
@@ -146,7 +146,7 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
 
       {tab === 'prize' && (
         <div class="card ch" style="margin-top:20px">
-          {c.description && <p class="sub" style="margin:0 0 20px;font-size:16px;max-width:860px">{c.description}</p>}
+          {c.description ? <p class="sub" style="margin:0 0 20px;font-size:16px;max-width:860px">{c.description}</p> : !(c.specs?.length) && !instant.length && <p class="sub" style="margin:0">Full prize details will be revealed before this drop opens.</p>}
           {(c.specs?.length ?? 0) > 0 && (
             <div class="specs">{c.specs!.map((sp) => <div><div class="lbl">{sp.k}</div><div class="d" style="font-weight:600;font-size:18px">{sp.v}</div></div>)}</div>
           )}

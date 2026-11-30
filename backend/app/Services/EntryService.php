@@ -41,7 +41,11 @@ class EntryService
                     'is_postal' => $postal,
                 ]);
 
-                if ($valid) $this->checkInstantWin($ticket, $user);
+                if ($valid) {
+                    $this->checkInstantWin($ticket, $user);
+                } else {
+                    $this->relocateInstantWin($comp, $n);
+                }
                 $tickets->push($ticket);
             }
 
@@ -69,6 +73,23 @@ class EntryService
         return $picked;
     }
 
+    /**
+     * An invalid entry (wrong skill answer) landed on an instant-win number. Move that prize
+     * to another unsold number so it stays winnable instead of being lost.
+     */
+    private function relocateInstantWin(Competition $comp, int $number): void
+    {
+        $win = InstantWin::query()->where('competition_id', $comp->id)->where('ticket_number', $number)->whereNull('ticket_id')->lockForUpdate()->first();
+        if (! $win) return;
+        $range = $comp->max_tickets ?? $comp->instant_win_range ?? 1000;
+        $taken = array_flip(array_merge(
+            Ticket::query()->where('competition_id', $comp->id)->pluck('number')->all(),
+            InstantWin::query()->where('competition_id', $comp->id)->pluck('ticket_number')->all(),
+        ));
+        $free = array_values(array_filter(range(1, $range), fn ($n) => ! isset($taken[$n])));
+        if ($free) $win->forceFill(['ticket_number' => $free[random_int(0, count($free) - 1)]])->save();
+    }
+
     private function checkInstantWin(Ticket $ticket, User $user): void
     {
         $win = InstantWin::query()
@@ -84,7 +105,7 @@ class EntryService
         if ($win->prize_type === 'credit') {
             $this->wallet->adjust($user, $win->value_pence, 'instant_win', 'Instant win: '.$win->prize_name, $ticket);
         } else {
-            PrizeClaim::create([
+            $claim = PrizeClaim::create([
                 'user_id' => $user->id,
                 'competition_id' => $ticket->competition_id,
                 'ticket_id' => $ticket->id,
@@ -92,6 +113,7 @@ class EntryService
                 'prize_name' => $win->prize_name,
                 'image_url' => $win->image_url,
             ]);
+            DB::afterCommit(fn () => \App\Support\Mail::safely(fn () => $user->notify(new \App\Notifications\PrizeWon($claim))));
         }
     }
 

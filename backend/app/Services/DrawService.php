@@ -34,8 +34,16 @@ class DrawService
     public function run(Competition $comp): Draw
     {
         return DB::transaction(function () use ($comp) {
+            $comp = Competition::query()->lockForUpdate()->findOrFail($comp->id);
             $draw = $this->prepare($comp);
             if ($draw->drawn_at) throw new RuntimeException('This competition has already been drawn.');
+            $soldOut = $comp->max_tickets !== null && $comp->tickets()->count() >= $comp->max_tickets;
+            if ($comp->status === 'live' && ! $soldOut && $comp->closes_at && $comp->closes_at->isFuture()) {
+                throw new RuntimeException('This drop is still open. Close it (or wait for the timer / sell-out) before drawing.');
+            }
+            if ($draw->wasRecentlyCreated) {
+                throw new RuntimeException('Commit the seed and publish its fingerprint before running the draw.');
+            }
 
             $valid = Ticket::query()->where('competition_id', $comp->id)->where('is_valid', true)->orderBy('number');
             $count = (clone $valid)->count();
@@ -46,7 +54,7 @@ class DrawService
             $draw->forceFill(['winning_ticket_id' => $winner->id, 'entries_count' => $count, 'drawn_at' => now()])->save();
             $comp->forceFill(['status' => 'drawn'])->save();
 
-            PrizeClaim::create([
+            $claim = PrizeClaim::create([
                 'user_id' => $winner->user_id,
                 'competition_id' => $comp->id,
                 'ticket_id' => $winner->id,
@@ -54,6 +62,7 @@ class DrawService
                 'prize_name' => $comp->title,
                 'image_url' => $comp->image_url,
             ]);
+            DB::afterCommit(fn () => \App\Support\Mail::safely(fn () => $winner->user->notify(new \App\Notifications\PrizeWon($claim))));
 
             return $draw->fresh(['winningTicket.user']);
         });

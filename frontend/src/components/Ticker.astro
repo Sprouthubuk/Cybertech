@@ -1,7 +1,6 @@
 ---
-import { api } from '../lib/api';
-let items: { winner: string; prize_name: string; competition: string }[] = [];
-try { items = (await api('/home')).recent_breaches; } catch {}
+import { getBreaches } from '../lib/cache';
+let items = await getBreaches();
 if (!items.length) items = [{ winner: 'CyberTech', prize_name: 'the first prize', competition: 'The Safe' }];
 const loop = [...items, ...items];
 ---

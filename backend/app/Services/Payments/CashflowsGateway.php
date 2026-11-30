@@ -66,12 +66,22 @@ class CashflowsGateway implements PaymentGateway
     public function confirm(Order $order, array $returnParams = []): ?string
     {
         $job = $order->gateway_job_ref ?: ($returnParams['paymentjobref'] ?? null);
+        if (! $job) return null;
         $pay = $returnParams['paymentref'] ?? $order->gateway_payment_ref;
-        if (! $job || ! $pay) return null;
 
-        $res = Http::withHeaders($this->headers(''))->get($this->base()."/payment-jobs/{$job}/payments/{$pay}");
+        // With a payment reference, read that payment; otherwise read the job and look for a paid payment.
+        $res = $pay
+            ? Http::withHeaders($this->headers(''))->get($this->base()."/payment-jobs/{$job}/payments/{$pay}")
+            : Http::withHeaders($this->headers(''))->get($this->base()."/payment-jobs/{$job}");
         if (! $res->successful()) return null;
-        $status = $res->json('data.status') ?? $res->json('status');
-        return strcasecmp((string) $status, 'Paid') === 0 ? $pay : null;
+
+        if ($pay) {
+            $status = $res->json('data.status') ?? $res->json('status');
+            return strcasecmp((string) $status, 'Paid') === 0 ? $pay : null;
+        }
+        foreach ((array) ($res->json('data.payments') ?? []) as $p) {
+            if (strcasecmp((string) ($p['status'] ?? ''), 'Paid') === 0) return (string) ($p['reference'] ?? $job);
+        }
+        return strcasecmp((string) $res->json('data.status'), 'Paid') === 0 ? (string) $job : null;
     }
 }

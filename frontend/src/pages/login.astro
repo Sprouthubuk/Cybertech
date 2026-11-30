@@ -5,4 +5,4 @@ if (Astro.locals.user && Astro.request.method === 'GET') return Astro.redirect('
 const r = await handleAuth(Astro, 'login');
 if (r.response) return r.response;
 ---
-<Auth mode="login" errors={r.errors} values={r.values} />
+<Auth mode="login" errors={r.errors} values={r.values} notice={Astro.url.searchParams.get('reset') ? 'Password updated. Log in with your new password.' : null} />

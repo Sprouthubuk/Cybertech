@@ -52,6 +52,12 @@ class PublicController extends Controller
             ->all();
     }
 
+    /** Lightweight feed for the live ticker. */
+    public function breaches()
+    {
+        return ['breaches' => $this->recentBreaches(12)];
+    }
+
     public function competitions(Request $r)
     {
         $user = $r->user('sanctum');
@@ -148,7 +154,9 @@ class PublicController extends Controller
     public function contact(Request $r)
     {
         $data = $r->validate(['name' => 'required|string|max:120', 'email' => 'required|email', 'topic' => 'nullable|string|max:60', 'order_reference' => 'nullable|string|max:40', 'message' => 'required|string|max:5000']);
-        ContactMessage::create($data);
+        $msg = ContactMessage::create($data);
+        \App\Support\Mail::safely(fn () => \Illuminate\Support\Facades\Notification::route('mail', Setting::get('support_email'))
+            ->notify(new \App\Notifications\StaffAlert('Website enquiry: '.($msg->topic ?: 'General'), ['From: '.$msg->name.' <'.$msg->email.'>', 'Order: '.($msg->order_reference ?: 'n/a'), $msg->message], $msg->email)));
         return response()->json(['ok' => true], 201);
     }
 }

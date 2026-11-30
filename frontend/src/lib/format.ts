@@ -19,8 +19,25 @@ export function short(iso: string | null | undefined) {
   return `${d.v}d ${h.v}h ${m.v}m`;
 }
 
-export const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-export const dateTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const TZ = 'Europe/London';
+export const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ }) : '');
+export const dateTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '');
+
+/** ISO -> value for <input type="datetime-local">, in UK time. */
+export function toLocalInput(iso: string | null | undefined) {
+  if (!iso) return '';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/** <input type="datetime-local"> value entered in UK time -> ISO (handles GMT/BST). */
+export function fromLocalInput(v: string | undefined) {
+  if (!v) return null;
+  const guess = new Date(v + 'Z');
+  const shown = toLocalInput(guess.toISOString());
+  const drift = new Date(shown + 'Z').getTime() - guess.getTime();
+  return new Date(guess.getTime() - drift).toISOString();
+}
 
 export const typeLabel: Record<string, string> = { vault: 'THE VAULT', safe: 'THE SAFE', rapid: 'RAPID EXTRACTION', free: 'LAUNCH SPECIAL' };
 export const typeColor: Record<string, string> = { vault: '#00F4C8', safe: '#1E8FFF', rapid: '#F2C94C', free: '#3BF07A' };

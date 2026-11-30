@@ -17,7 +17,7 @@ const data = await api('/winners');
     {data.featured.length > 0 && (
       <>
         <h2 style="font-size:22px;letter-spacing:.08em;margin:36px 0 16px">WINNER PHOTOS</h2>
-        <div class="grid-auto">{data.featured.map((w: any) => <figure class="card ch ph"><img src={w.photo_url} alt={`${w.winner} with ${w.prize_name}`} loading="lazy" /><figcaption><b>{w.winner}</b> · {w.prize_name}</figcaption></figure>)}</div>
+        <div class="photos">{data.featured.map((w: any) => <figure class="card ch ph"><img src={w.photo_url} alt={`${w.winner} with ${w.prize_name}`} loading="lazy" /><figcaption><b>{w.winner}</b> · {w.prize_name}</figcaption></figure>)}</div>
       </>
     )}
     <h2 style="font-size:22px;letter-spacing:.08em;margin:36px 0 16px">RECENT WINNERS</h2>
@@ -39,6 +39,7 @@ const data = await api('/winners');
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
   .stats .card{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
   .stats b{font-family:var(--f-display);font-size:34px}
+  .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,260px));gap:18px}
   .ph{margin:0;padding:10px}.ph img{width:100%;aspect-ratio:1/1;object-fit:cover}.ph figcaption{padding:8px 4px 0;font-size:14px}
   .wc{display:flex;flex-direction:column;gap:10px;padding:18px}.wc img{height:110px;object-fit:contain}
 </style>

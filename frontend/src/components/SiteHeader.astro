@@ -62,5 +62,15 @@ const nav = [
   .menu nav{position:absolute;right:0;top:52px;z-index:20;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-width:220px;padding:8px}
   .menu nav a{padding:10px 12px;color:var(--ink);font-family:var(--f-label);font-weight:600}
   @media (max-width:1100px){.nav{display:none}.menu{display:block}}
-  @media (max-width:760px){.in{padding:12px 16px}}
+  @media (max-width:760px){
+    .in{padding:10px 12px;gap:8px}
+    .right{gap:6px}
+    .right .btn{padding:0 10px;font-size:13px;letter-spacing:.06em}
+    .icon{width:40px;height:40px}
+    .in :global(.logo img){width:34px;height:auto}
+    .in :global(.logo .top){font-size:15px!important}
+    .in :global(.logo .bot){font-size:11px!important;gap:4px}
+    .in :global(.logo .bot i){width:8px}
+  }
+  @media (max-width:400px){.right .btn img{display:none}}
 </style>

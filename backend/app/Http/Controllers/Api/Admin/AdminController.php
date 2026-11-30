@@ -44,6 +44,7 @@ class AdminController extends Controller
                 'new_players_today' => User::query()->where('created_at', '>=', now()->startOfDay())->count(),
                 'claims_pending' => PrizeClaim::query()->where('status', 'pending')->count(),
                 'photos_pending' => PrizeClaim::query()->where('photo_status', 'pending')->count(),
+                'refunds_due' => Order::query()->where('status', 'refund_due')->count(),
                 'wallet_liability_pence' => (int) User::query()->sum('wallet_pence'),
             ],
             'live' => $live->map(fn ($c) => Present::competition($c)),
@@ -102,7 +103,10 @@ class AdminController extends Controller
             'description' => 'nullable|string',
             'image_url' => 'nullable|string|max:500',
             'gallery' => 'nullable|array',
+            'gallery.*' => 'string|max:500',
             'specs' => 'nullable|array',
+            'specs.*.k' => 'required|string|max:40',
+            'specs.*.v' => 'required|string|max:200',
             'price_pence' => 'required|integer|min:0',
             'max_tickets' => 'nullable|integer|min:1',
             'max_per_user' => 'nullable|integer|min:1',
@@ -117,6 +121,7 @@ class AdminController extends Controller
             'draw_at' => 'nullable|date',
             'skill_question' => 'required|string|max:255',
             'skill_options' => 'required|array|min:2|max:6',
+            'skill_options.*' => 'required|string|max:120',
             'skill_answer' => 'required|integer|min:0',
             'cash_alternative_pence' => 'nullable|integer|min:0',
             'instant_win_range' => 'nullable|integer|min:1',
@@ -296,6 +301,20 @@ class AdminController extends Controller
         return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
     }
 
+    public function idDocument(PrizeClaim $claim)
+    {
+        abort_unless($claim->id_document_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($claim->id_document_path), 404);
+        return \Illuminate\Support\Facades\Storage::disk('local')->response($claim->id_document_path, null, ['Cache-Control' => 'no-store']);
+    }
+
+    public function markRefunded(string $reference)
+    {
+        $order = Order::query()->where('reference', $reference)->firstOrFail();
+        if ($order->status !== 'refund_due') throw ValidationException::withMessages(['order' => 'Only orders awaiting a refund can be marked refunded.']);
+        $order->forceFill(['status' => 'refunded'])->save();
+        return ['ok' => true];
+    }
+
     // ---------- Promotions ----------
 
     public function discountCodes()
@@ -325,15 +344,31 @@ class AdminController extends Controller
 
     public function updateSettings(Request $r)
     {
+        // Every setting must have a rule: validate() only returns fields it has rules for.
         $data = $r->validate([
             'settings' => 'required|array',
-            'settings.points_per_pound' => 'sometimes|integer|min:0',
+            'settings.company_name' => 'sometimes|string|max:120',
+            'settings.company_number' => 'sometimes|string|max:20',
+            'settings.registered_address' => 'sometimes|string|max:255',
+            'settings.postal_entry_address' => 'sometimes|string|max:255',
+            'settings.support_email' => 'sometimes|email',
+            'settings.points_per_pound' => 'sometimes|integer|min:0|max:10000',
             'settings.min_basket_with_credit_pence' => 'sometimes|integer|min:0',
             'settings.winner_photo_credit_pence' => 'sometimes|integer|min:0',
-            'settings.tiers' => 'sometimes|array|min:1',
-            'settings.tiers.*.key' => 'required_with:settings.tiers|string',
+            'settings.basket_hold_minutes' => 'sometimes|integer|min:1|max:120',
+            'settings.tiers' => 'sometimes|array|min:1|max:6',
+            'settings.tiers.*.key' => 'required_with:settings.tiers|alpha_dash|max:20',
+            'settings.tiers.*.name' => 'required_with:settings.tiers|string|max:30',
             'settings.tiers.*.points' => 'required_with:settings.tiers|integer|min:0',
             'settings.tiers.*.bonus_pence' => 'required_with:settings.tiers|integer|min:0',
+            'settings.tiers.*.perks' => 'required_with:settings.tiers|array',
+            'settings.tiers.*.perks.*' => 'string|max:120',
+            'settings.stream_schedule' => 'sometimes|array',
+            'settings.stream_schedule.*.day' => 'required|string|max:20',
+            'settings.stream_schedule.*.time' => 'required|string|max:20',
+            'settings.stream_schedule.*.title' => 'nullable|string|max:120',
+            'settings.socials' => 'sometimes|array',
+            'settings.socials.*' => 'nullable|string|max:255',
         ]);
         foreach ($data['settings'] as $k => $v) {
             if (array_key_exists($k, Setting::DEFAULTS)) Setting::put($k, $v);

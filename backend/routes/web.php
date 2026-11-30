@@ -2,6 +2,5 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// The API has no public pages; send stray visitors to the Astro site.
+Route::get('/', fn () => redirect()->away(config('services.frontend_url')));

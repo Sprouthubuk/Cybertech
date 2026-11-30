@@ -8,6 +8,7 @@ use App\Support\Present;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -50,6 +51,28 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => 'Those details don\'t match an account.']);
         }
         return ['token' => $user->createToken('web')->plainTextToken, 'user' => Present::user($user)];
+    }
+
+    public function forgot(Request $r)
+    {
+        $r->validate(['email' => 'required|email']);
+        \App\Support\Mail::safely(fn () => Password::sendResetLink(['email' => strtolower($r->input('email'))]));
+        // Same answer whether or not the account exists, so emails can't be probed.
+        return ['ok' => true, 'message' => 'If that email has an account, a reset link is on its way.'];
+    }
+
+    public function reset(Request $r)
+    {
+        $data = $r->validate(['token' => 'required', 'email' => 'required|email', 'password' => 'required|string|min:8|confirmed']);
+        $status = Password::reset(
+            ['email' => strtolower($data['email']), 'token' => $data['token'], 'password' => $data['password'], 'password_confirmation' => $r->input('password_confirmation')],
+            function (User $user, string $password) {
+                $user->forceFill(['password' => $password])->save();
+                $user->tokens()->delete(); // sign out everywhere
+            }
+        );
+        if ($status !== Password::PASSWORD_RESET) throw ValidationException::withMessages(['email' => 'This reset link is invalid or has expired.']);
+        return ['ok' => true];
     }
 
     public function logout(Request $r)

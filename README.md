@@ -42,9 +42,11 @@ Locally `PAYMENT_GATEWAY=fake` skips the card page so the full flow can be teste
 
 Run the API tests with `cd backend && php artisan test`.
 
+Locally, emails (order confirmations, prize alerts, password resets) are written to `backend/storage/logs/laravel.log` because `MAIL_MAILER=log`.
+
 ## What's built
 
-**Public site:** homepage, all drops (filter/sort), Vault / Safe / Rapid / Free Draw pages, basket, checkout, payment return, order confirmation ("Access granted"), Security Keycard scratch reveal, results and code verification, Winners Archive, How it works and FAQs, Vault Clearance tiers, community / stream schedule, contact, policies, 404.
+**Public site:** homepage, password reset, all drops (filter/sort), Vault / Safe / Rapid / Free Draw pages, basket, checkout, payment return, order confirmation ("Access granted"), Security Keycard scratch reveal, results and code verification, Winners Archive, How it works and FAQs, Vault Clearance tiers, community / stream schedule, contact, policies, 404.
 
 **Player account:** overview, encrypted entries, wallet ledger, wins and prize claims (delivery address, ID upload, winner photo upload), settings, responsible play (monthly limit, breaks, self-exclusion).
 
@@ -64,6 +66,8 @@ Run the API tests with `cd backend && php artisan test`.
 - **Early access:** per-drop setting (default 24h). Silver and Gold can buy from `opens_at − early_access_hours`; Bronze sees an unlock countdown. Optional Gold-only drops.
 - **Verifiable draws (commit-reveal):** "Commit seed" publishes SHA-256(seed) before the stream; "Run draw" reveals the seed and picks valid ticket `HMAC-SHA256(seed, competition id) mod valid entries`, counting valid tickets in number order from 0.
 - **Responsible play:** monthly spend limit (can only be lowered by the player), cooling-off breaks, self-exclusion; all enforced at checkout.
+- **Draw safety:** a draw can only run once the drop is closed or sold out, and only after the seed has been committed (fingerprint published).
+- **Emails:** order confirmation with codes, prize-won alerts, password reset, and contact-form / refund alerts to the support inbox. A mail outage never blocks a payment or draw.
 
 ## Payments: Cashflows
 
@@ -76,11 +80,27 @@ Run the API tests with `cd backend && php artisan test`.
 
 Fill in `CASHFLOWS_CONFIGURATION_ID` / `CASHFLOWS_API_KEY` (Portal > Configuration > API Data), test on the integration environment, then set `CASHFLOWS_LIVE=true`.
 
-## Production notes
+## Production checklist
 
-- **API:** MySQL (`DB_CONNECTION=mysql`), `APP_ENV=production`, `APP_DEBUG=false`, `PAYMENT_GATEWAY=cashflows`, `FRONTEND_URL=https://cybertechvaults.co.uk`. Run `php artisan migrate --force` and `php artisan db:seed --force` (the seeder skips demo players in production), then `php artisan storage:link`.
-- **Front end:** `npm run build`, then `node dist/server/entry.mjs` (set `HOST`, `PORT`, `API_URL`). Keep the API on a private URL if possible; only Astro needs to reach it.
-- **Images:** prize images live in `frontend/public/images` and are referenced by URL in the admin drop form.
+**API (Laravel)**
+- `.env`: `APP_ENV=production`, `APP_DEBUG=false`, MySQL `DB_*`, `PAYMENT_GATEWAY=cashflows` + Cashflows keys, `FRONTEND_URL=https://cybertechvaults.co.uk`, real `MAIL_*` settings, `TRUSTED_PROXIES` = the Astro server's IP, `ADMIN_EMAIL` / strong `ADMIN_PASSWORD`.
+- `php artisan key:generate` (once, then **never change it**: ticket codes are derived from it), `php artisan migrate --force`, `php artisan db:seed --force` (skips demo players in production), `php artisan storage:link`, `php artisan config:cache route:cache`.
+- **Cron (required):** `* * * * * cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1`. This closes drops when their timer ends or they sell out, and expires abandoned orders (returning reserved credit and re-checking Cashflows first).
+- **PHP upload limits:** phone photos are 3-8MB. `backend/public/.user.ini` raises the limits for PHP-FPM (`upload_max_filesize=12M`, `post_max_size=24M`); set the same in nginx (`client_max_body_size 24M`).
+- The API only needs to be reachable by the Astro server (winner photos and ID documents are streamed through Astro). Keep it on a private network or firewall it.
+
+**Front end (Astro)**
+- `npm ci && npm run build`, then run `node dist/server/entry.mjs` under a process manager (pm2/systemd) with `HOST`, `PORT`, `API_URL` (read at runtime). Put it behind nginx/Caddy with HTTPS.
+- All dates are shown and entered in UK time (Europe/London) whatever the server clock.
+
+**Images:** prize images live in `frontend/public/images` and are referenced by URL in the admin drop form.
+
+## How payments, holds and refunds work
+
+- Placing an order **holds** its tickets for the basket-hold time (default 10 minutes) and **takes any site credit straight away**, so neither can be double-spent while the player is on the Cashflows page.
+- Cancelled, failed or abandoned (60 min) orders release the hold and return the credit automatically.
+- If a payment lands after the hold expired and the drop has since sold out, the order becomes **Refund due**: credit is returned automatically, the support inbox is emailed, and it's flagged on the admin dashboard. Refund the card in the Cashflows portal, then press "Mark refunded" in Admin > Orders.
+- Vault Clearance points are earned on money spent (card), not on site credit.
 
 ## Still to confirm before launch
 

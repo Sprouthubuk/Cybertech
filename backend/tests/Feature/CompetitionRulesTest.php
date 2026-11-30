@@ -93,6 +93,8 @@ class CompetitionRulesTest extends TestCase
         $this->pay($right, $this->buy($right, $c, 1, 0)->json('order.reference'));
         $this->assertSame(5, Ticket::query()->where('user_id', $wrong->id)->where('is_valid', false)->count());
 
+        $c->update(['status' => 'closed']);
+        app(DrawService::class)->prepare($c);
         $draw = app(DrawService::class)->run($c);
         $this->assertSame(1, $draw->entries_count);
         $this->assertSame($right->id, $draw->winningTicket->user_id);
@@ -195,5 +197,146 @@ class CompetitionRulesTest extends TestCase
     {
         $this->actingAs($this->player())->getJson('/api/admin/dashboard')->assertForbidden();
         $this->actingAs($this->player(['is_admin' => true]))->getJson('/api/admin/dashboard')->assertOk();
+    }
+
+    public function test_tickets_are_held_while_another_player_pays(): void
+    {
+        config(['services.payment_gateway' => 'fake']);
+        $c = $this->comp(['max_tickets' => 5, 'bundles' => []]);
+        $a = $this->player();
+        $b = $this->player();
+        $this->buy($a, $c, 4)->assertOk(); // pending, holds 4
+        $this->buy($b, $c, 2)->assertStatus(422)->assertJsonValidationErrors('items.0');
+        $this->buy($b, $c, 1)->assertOk();
+    }
+
+    public function test_wallet_credit_is_reserved_at_checkout_and_returned_on_cancel(): void
+    {
+        $c = $this->comp();
+        $u = $this->player(['wallet_pence' => 500]);
+        $ref = $this->buy($u, $c, 3, 0, true)->assertOk()->json('order.reference'); // £9.99, £5 credit
+        $this->assertSame(0, $u->fresh()->wallet_pence);
+        $this->actingAs($u)->postJson("/api/orders/$ref/confirm", ['status' => 'cancelled'])->assertJsonPath('order.status', 'cancelled');
+        $this->assertSame(500, $u->fresh()->wallet_pence);
+    }
+
+    public function test_late_payment_for_sold_out_drop_is_flagged_for_refund(): void
+    {
+        $c = $this->comp(['max_tickets' => 2, 'bundles' => []]);
+        $a = $this->player();
+        $b = $this->player();
+        $refA = $this->buy($a, $c, 2)->json('order.reference');
+        $this->artisan('ctv:expire-orders', ['--minutes' => 0]); // A abandons, hold released
+        $this->assertSame('expired', Order::query()->where('reference', $refA)->value('status'));
+        $this->pay($b, $this->buy($b, $c, 2)->json('order.reference'))->assertJsonPath('order.status', 'paid');
+        // A's payment lands late: no tickets left.
+        $this->pay($a, $refA);
+        $this->assertSame('expired', Order::query()->where('reference', $refA)->value('status'));
+        app(CheckoutService::class)->fulfil(Order::query()->where('reference', $refA)->first(), 'LATE');
+        $this->assertSame('refund_due', Order::query()->where('reference', $refA)->value('status'));
+        $this->assertSame(2, Ticket::query()->count());
+    }
+
+    public function test_duplicate_basket_lines_cannot_bypass_per_player_cap(): void
+    {
+        $c = $this->comp(['max_per_user' => 5, 'bundles' => []]);
+        $u = $this->player();
+        $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 4, 'skill_answer' => 0], ['competition_id' => $c->id, 'quantity' => 4, 'skill_answer' => 0]], 'agree' => true])->assertStatus(422);
+    }
+
+    public function test_draw_needs_committed_seed_and_closed_drop(): void
+    {
+        $c = $this->comp();
+        $u = $this->player();
+        $this->pay($u, $this->buy($u, $c, 1)->json('order.reference'));
+        $admin = $this->player(['is_admin' => true]);
+        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertStatus(422); // still open
+        $c->update(['status' => 'closed']);
+        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertStatus(422); // no seed committed
+        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/prepare")->assertOk();
+        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertOk()->assertJsonPath('draw.entries', 1);
+    }
+
+    public function test_instant_win_moves_when_an_invalid_entry_lands_on_it(): void
+    {
+        $c = $this->comp(['type' => 'safe', 'max_tickets' => 10, 'bundles' => []]);
+        app(EntryService::class)->seedInstantWins($c, [['name' => 'Mouse', 'count' => 1]]);
+        $u = $this->player();
+        $this->pay($u, $this->buy($u, $c, 9, 2)->json('order.reference')); // 9 invalid entries
+        $win = \App\Models\InstantWin::first();
+        $this->assertNull($win->ticket_id);
+        $this->assertFalse(Ticket::query()->where('number', $win->ticket_number)->exists()); // still winnable
+    }
+
+    public function test_points_ignore_site_credit_spend(): void
+    {
+        $c = $this->comp();
+        $u = $this->player(['wallet_pence' => 1000]);
+        $this->pay($u, $this->buy($u, $c, 10, 0, true)->json('order.reference')); // £31.99 = £10 credit + £21.99 card
+        $this->assertSame(2199, $u->fresh()->points);
+    }
+
+    public function test_close_command_and_password_reset(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $c = $this->comp(['closes_at' => now()->subMinute()]);
+        $this->artisan('ctv:close-competitions')->assertSuccessful();
+        $this->assertSame('closed', $c->fresh()->status);
+
+        $u = $this->player();
+        $this->postJson('/api/auth/forgot-password', ['email' => $u->email])->assertOk();
+        $this->postJson('/api/auth/forgot-password', ['email' => 'nobody@example.com'])->assertOk(); // no account probing
+        \Illuminate\Support\Facades\Notification::assertSentTo($u, \App\Notifications\ResetPassword::class, function ($n) use ($u) {
+            $this->postJson('/api/auth/reset-password', ['email' => $u->email, 'token' => $n->token, 'password' => 'newpass123', 'password_confirmation' => 'newpass123'])->assertOk();
+            return true;
+        });
+        $this->postJson('/api/auth/login', ['email' => $u->email, 'password' => 'newpass123'])->assertOk();
+    }
+
+    public function test_order_confirmation_email_is_sent(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $c = $this->comp();
+        $u = $this->player();
+        $this->pay($u, $this->buy($u, $c, 1)->json('order.reference'));
+        \Illuminate\Support\Facades\Notification::assertSentTo($u, \App\Notifications\OrderConfirmed::class);
+    }
+
+    public function test_admin_settings_round_trip_keeps_every_field(): void
+    {
+        $admin = $this->player(['is_admin' => true]);
+        $s = $this->actingAs($admin)->getJson('/api/admin/settings')->json('settings');
+        $s['support_email'] = 'help@cybertechvaults.co.uk';
+        $s['tiers'][1]['points'] = 3000;
+        $s['winner_photo_credit_pence'] = 100;
+        $this->actingAs($admin)->putJson('/api/admin/settings', ['settings' => $s])->assertOk();
+        $after = $this->getJson('/api/settings')->json('settings');
+        $this->assertSame('help@cybertechvaults.co.uk', $after['support_email']);
+        $this->assertSame('Silver', $after['tiers'][1]['name']);
+        $this->assertSame(3000, $after['tiers'][1]['points']);
+        $this->assertCount(3, $after['tiers'][1]['perks']);
+        $this->assertSame(100, $after['winner_photo_credit_pence']);
+        $this->assertSame($s['stream_schedule'], $after['stream_schedule']);
+    }
+
+    public function test_admin_competition_round_trip_keeps_specs_and_options(): void
+    {
+        $admin = $this->player(['is_admin' => true]);
+        $payload = ['type' => 'vault', 'title' => 'RT', 'status' => 'draft', 'price_pence' => 349, 'skill_question' => 'Q', 'skill_options' => ['A', 'B'], 'skill_answer' => 1,
+            'specs' => [['k' => 'GPU', 'v' => 'TBC']], 'gallery' => ['/images/x.webp'], 'bundles' => [['qty' => 3, 'price_pence' => 999]]];
+        $id = $this->actingAs($admin)->postJson('/api/admin/competitions', $payload)->assertCreated()->json('competition.id');
+        $c = Competition::find($id);
+        $this->assertSame([['k' => 'GPU', 'v' => 'TBC']], $c->specs);
+        $this->assertSame(['A', 'B'], $c->skill_options);
+        $this->assertSame(['/images/x.webp'], $c->gallery);
+        $this->assertSame(999, $c->priceFor(3));
+    }
+
+    public function test_mail_outage_does_not_break_a_paid_order(): void
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+        $c = $this->comp();
+        $u = $this->player();
+        $this->pay($u, $this->buy($u, $c, 1)->json('order.reference'))->assertOk()->assertJsonPath('order.status', 'paid');
     }
 }

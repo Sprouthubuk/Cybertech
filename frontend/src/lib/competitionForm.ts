@@ -1,7 +1,8 @@
+import { fromLocalInput } from './format';
 // Turns the admin competition form into the API payload.
 const toPence = (v: string | undefined) => (v === undefined || v === '' ? null : Math.round(Number(v) * 100));
 const toInt = (v: string | undefined) => (v === undefined || v === '' ? null : Number(v));
-const toIso = (v: string | undefined) => (v ? new Date(v).toISOString() : null);
+const toIso = (v: string | undefined) => fromLocalInput(v);
 
 export function competitionPayload(f: Record<string, string>) {
   const bundles = [0, 1, 2]

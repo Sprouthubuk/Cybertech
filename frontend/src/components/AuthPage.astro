@@ -1,8 +1,8 @@
 ---
 import Site from '../layouts/Site.astro';
 import Flash from './Flash.astro';
-interface Props { mode: 'login' | 'join'; errors: Record<string, string>; values: Record<string, string> }
-const { mode, errors, values } = Astro.props;
+interface Props { mode: 'login' | 'join'; errors: Record<string, string>; values: Record<string, string>; notice?: string | null }
+const { mode, errors, values, notice = null } = Astro.props;
 const next = Astro.url.searchParams.get('next');
 const isAdmin = Astro.url.pathname.startsWith('/admin');
 ---
@@ -24,7 +24,7 @@ const isAdmin = Astro.url.pathname.startsWith('/admin');
           </div>
         )}
         <h1 style="font-size:28px;letter-spacing:.04em">{mode === 'login' ? (isAdmin ? 'Admin sign in' : 'Welcome back') : 'Create your account'}</h1>
-        <Flash error={errors._ || null} />
+        <Flash error={errors._ || null} success={notice} />
         <form method="post" class="stack" style="gap:14px" novalidate>
           {mode === 'join' && (
             <>
@@ -46,7 +46,7 @@ const isAdmin = Astro.url.pathname.startsWith('/admin');
             </>
           )}
           <button class="btn btn-lg bp">{mode === 'login' ? 'LOG IN' : 'CREATE ACCOUNT & CLAIM FREE TICKET'}</button>
-          {mode === 'login' && !isAdmin && <span class="mut" style="font-size:14px">Forgotten your password? <a href="/contact?topic=Account">Contact support</a></span>}
+          {mode === 'login' && <span class="mut" style="font-size:14px"><a href="/forgot-password">Forgotten your password?</a></span>}
         </form>
       </div>
     </div>

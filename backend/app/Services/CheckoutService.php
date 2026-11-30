@@ -29,6 +29,18 @@ class CheckoutService
     {
         $lines = [];
         $subtotal = 0;
+        // Merge duplicate drops so per-player caps can't be bypassed with repeated lines.
+        $merged = [];
+        foreach (array_values($items) as $item) {
+            $id = (int) ($item['competition_id'] ?? 0);
+            if (isset($merged[$id])) {
+                $merged[$id]['quantity'] = (int) $merged[$id]['quantity'] + (int) ($item['quantity'] ?? 1);
+                $merged[$id]['skill_answer'] = $merged[$id]['skill_answer'] ?? ($item['skill_answer'] ?? null);
+            } else {
+                $merged[$id] = $item + ['skill_answer' => null];
+            }
+        }
+        $items = array_values($merged);
         foreach ($items as $i => $item) {
             $comp = Competition::query()->withCount('tickets')->find($item['competition_id'] ?? 0);
             if (! $comp || ! $comp->isPaid()) throw ValidationException::withMessages(["items.$i" => 'That drop is not available.']);
@@ -42,6 +54,7 @@ class CheckoutService
                 'saving_pence' => max(0, $full - $line),
                 'skill_answer' => isset($item['skill_answer']) && $item['skill_answer'] !== '' ? (int) $item['skill_answer'] : null,
                 'block' => $comp->entryBlockReason($user),
+                'available' => $comp->max_tickets === null ? null : max(0, $comp->max_tickets - $comp->tickets_count - $this->reserved($comp)),
             ];
             $subtotal += $line;
         }
@@ -84,8 +97,11 @@ class CheckoutService
             $c = $l['competition'];
             if ($l['block']) throw ValidationException::withMessages(["items.$i" => $this->blockMessage($l['block'], $c, $user)]);
             if ($l['skill_answer'] === null) throw ValidationException::withMessages(["items.$i.skill_answer" => "Answer the skill question for {$c->title}."]);
+            if ($l['available'] !== null && $l['quantity'] > $l['available']) {
+                throw ValidationException::withMessages(["items.$i" => $l['available'] > 0 ? "Only {$l['available']} tickets left for {$c->title}." : "{$c->title} is sold out."]);
+            }
             if ($c->max_per_user) {
-                $owned = $c->tickets()->where('user_id', $user->id)->count();
+                $owned = $c->tickets()->where('user_id', $user->id)->count() + $this->reserved($c, $user);
                 if ($owned + $l['quantity'] > $c->max_per_user) throw ValidationException::withMessages(["items.$i" => "Max {$c->max_per_user} entries per player on {$c->title}."]);
             }
         }
@@ -99,6 +115,7 @@ class CheckoutService
         }
 
         $order = DB::transaction(function () use ($user, $q) {
+            // Credit is taken now (not after payment) so it can't be spent twice while the player is on the card page.
             $order = Order::create([
                 'user_id' => $user->id,
                 'reference' => 'CTV-'.strtoupper(Str::random(8)),
@@ -110,6 +127,13 @@ class CheckoutService
                 'gateway' => $q['total_pence'] > 0 ? $this->gateway->name() : 'wallet',
                 'discount_code_id' => $q['discount_code']?->id,
             ]);
+            if ($q['wallet_pence'] > 0) {
+                try {
+                    $this->wallet->adjust($user, -$q['wallet_pence'], 'purchase', 'Order '.$order->reference, $order);
+                } catch (\RuntimeException) {
+                    throw ValidationException::withMessages(['use_wallet' => 'Your wallet balance has changed. Please try again.']);
+                }
+            }
             foreach ($q['lines'] as $l) {
                 $order->items()->create([
                     'competition_id' => $l['competition']->id,
@@ -127,37 +151,94 @@ class CheckoutService
             return [$order->fresh(), null];
         }
 
-        $redirect = $this->gateway->start($order);
+        try {
+            $redirect = $this->gateway->start($order);
+        } catch (\Throwable $e) {
+            report($e);
+            $this->cancel($order, 'failed');
+            throw ValidationException::withMessages(['payment' => 'We couldn\'t reach the payment provider. No money has been taken, please try again.']);
+        }
         return [$order->fresh(), $redirect];
     }
 
-    /** Mark an order paid and issue tickets. Safe to call more than once. */
+    /**
+     * Mark an order paid and issue tickets. Safe to call more than once.
+     * If payment lands after the order expired and the tickets or credit are no longer
+     * available, the order becomes "refund_due" for the team to refund the card.
+     */
     public function fulfil(Order $order, ?string $paymentRef = null): Order
     {
-        return DB::transaction(function () use ($order, $paymentRef) {
+        $result = DB::transaction(function () use ($order, $paymentRef) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
-            if ($order->status === 'paid') return $order;
+            if (in_array($order->status, ['paid', 'refund_due', 'refunded'], true)) return $order;
 
             $user = $order->user;
-            if ($order->wallet_pence > 0) {
+            $items = $order->items()->with('competition')->get();
+            $late = $order->status !== 'pending'; // expired / cancelled / failed: reservations were released
+
+            $fits = $items->every(function ($item) {
+                $c = Competition::query()->lockForUpdate()->find($item->competition_id);
+                return $c->max_tickets === null || $c->tickets()->count() + $item->quantity <= $c->max_tickets;
+            });
+            $walletOk = ! $late || $order->wallet_pence === 0 || $user->fresh()->wallet_pence >= $order->wallet_pence;
+
+            if (! $fits || ! $walletOk) {
+                $order->forceFill(['status' => 'refund_due', 'gateway_payment_ref' => $paymentRef ?? $order->gateway_payment_ref])->save();
+                if (! $late && $order->wallet_pence > 0) {
+                    $this->wallet->adjust($user, $order->wallet_pence, 'refund', 'Refund: order '.$order->reference, $order);
+                }
+                return $order;
+            }
+
+            if ($late && $order->wallet_pence > 0) {
                 $this->wallet->adjust($user, -$order->wallet_pence, 'purchase', 'Order '.$order->reference, $order);
             }
 
-            foreach ($order->items()->with('competition')->get() as $item) {
+            foreach ($items as $item) {
                 // Wrong skill answers are still recorded, but those entries are invalid and
                 // excluded from instant wins and the draw (Gambling Act 2005 s.14(3)).
                 $this->entries->issue($item->competition, $user, $item->quantity, $order, $item->skill_correct);
             }
 
             if ($order->discount_code_id) {
-                \App\Models\DiscountCode::query()->whereKey($order->discount_code_id)->increment('used');
+                DiscountCode::query()->whereKey($order->discount_code_id)->increment('used');
             }
 
             $order->forceFill(['status' => 'paid', 'paid_at' => now(), 'gateway_payment_ref' => $paymentRef ?? $order->gateway_payment_ref])->save();
-            $this->tiers->awardForSpend($user->fresh(), $order->subtotal_pence - $order->discount_pence);
+            // Points are earned on money actually spent (site credit doesn't earn points).
+            $this->tiers->awardForSpend($user->fresh(), $order->subtotal_pence - $order->discount_pence - $order->wallet_pence);
 
             return $order;
         });
+
+        if ($result->status === 'paid' && $result->wasChanged('status')) {
+            \App\Support\Mail::safely(fn () => $result->user->notify(new \App\Notifications\OrderConfirmed($result)));
+        }
+        return $result;
+    }
+
+    /** Cancel / fail / expire a pending order and give back any reserved credit. */
+    public function cancel(Order $order, string $status = 'cancelled'): Order
+    {
+        return DB::transaction(function () use ($order, $status) {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($order->status !== 'pending') return $order;
+            $order->forceFill(['status' => $status])->save();
+            if ($order->wallet_pence > 0) {
+                $this->wallet->adjust($order->user, $order->wallet_pence, 'refund', 'Credit returned: order '.$order->reference.' '.$status, $order);
+            }
+            return $order;
+        });
+    }
+
+    /** Tickets held by other players' unpaid orders (inside the basket hold window). */
+    public function reserved(Competition $c, ?User $only = null): int
+    {
+        $q = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('order_items.competition_id', $c->id)->where('orders.status', 'pending')
+            ->where('orders.created_at', '>=', now()->subMinutes((int) Setting::get('basket_hold_minutes')));
+        if ($only) $q->where('orders.user_id', $only->id);
+        return (int) $q->sum('order_items.quantity');
     }
 
     public function blockMessage(string $reason, Competition $c, ?User $user): string

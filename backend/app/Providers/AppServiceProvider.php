@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Services\Payments\CashflowsGateway;
 use App\Services\Payments\FakeGateway;
 use App\Services\Payments\PaymentGateway;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,6 +25,15 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        //
+        // Separate limits per action (the shorthand throttle:N,1 shares one counter across routes).
+        RateLimiter::for('login', fn (Request $r) => [
+            Limit::perMinute(10)->by('login|'.$r->ip().'|'.strtolower((string) $r->input('email'))),
+            Limit::perMinute(30)->by('login-ip|'.$r->ip()),
+        ]);
+        RateLimiter::for('register', fn (Request $r) => Limit::perMinute(10)->by('register|'.$r->ip()));
+        RateLimiter::for('password', fn (Request $r) => Limit::perMinute(5)->by('password|'.$r->ip()));
+        RateLimiter::for('contact', fn (Request $r) => Limit::perMinute(5)->by('contact|'.$r->ip()));
+        RateLimiter::for('verify', fn (Request $r) => Limit::perMinute(30)->by('verify|'.$r->ip()));
+        RateLimiter::for('checkout', fn (Request $r) => Limit::perMinute(20)->by('checkout|'.($r->user()?->id ?? $r->ip())));
     }
 }

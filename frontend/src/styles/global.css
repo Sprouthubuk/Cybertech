@@ -17,6 +17,7 @@
   --f-display: Oxanium, sans-serif; --f-label: 'Chakra Petch', sans-serif; --f-body: Inter, system-ui, sans-serif;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
 a{color:var(--teal);text-decoration:none}a:hover{color:var(--teal-2)}
@@ -87,6 +88,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .bundles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .bundle{cursor:pointer;text-align:center;padding:10px 4px;background:var(--panel);border:1px solid var(--line);color:var(--ink);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:filter .15s}
 .bundle:hover{filter:brightness(1.15)}
+.bundle:disabled{opacity:.35;cursor:not-allowed}
 .bundle.on{background:rgba(0,244,200,.12);border-color:var(--teal);color:var(--teal)}
 .bundle b{display:block;font-family:var(--f-label);font-weight:700;font-size:15px;letter-spacing:.08em}
 .bundle strong{display:block;font-family:var(--f-display);font-weight:700;font-size:20px}

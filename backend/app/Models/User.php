@@ -32,6 +32,11 @@ class User extends Authenticatable
         ];
     }
 
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\ResetPassword($token));
+    }
+
     public function tickets(): HasMany { return $this->hasMany(Ticket::class); }
     public function orders(): HasMany { return $this->hasMany(Order::class); }
     public function walletTransactions(): HasMany { return $this->hasMany(WalletTransaction::class); }

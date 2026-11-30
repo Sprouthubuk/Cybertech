@@ -18,7 +18,11 @@ export async function handleAuth(Astro: AstroGlobal, mode: 'login' | 'join') {
         : { first_name: values.first_name, last_name: values.last_name, username: values.username, email: values.email, password: values.password, date_of_birth: values.date_of_birth, marketing_opt_in: values.marketing_opt_in === 'on', agree: values.agree === 'on' };
       const res = await api(mode === 'login' ? '/auth/login' : '/auth/register', { body });
       cookies.set(TOKEN_COOKIE, res.token, { path: '/', httpOnly: true, sameSite: 'lax', secure: import.meta.env.PROD, maxAge: 60 * 60 * 24 * 30 });
-      if (mode === 'join') return { response: redirect('/competitions/launch-special-asus-rog-xbox-ally?welcome=1'), errors, values };
+      if (mode === 'join') {
+        // Send new players to whichever free draw is live right now.
+        const free = (await api('/competitions?type=free').catch(() => ({ competitions: [] }))).competitions.find((c: any) => !c.block);
+        return { response: redirect(free ? `/competitions/${free.slug}?welcome=1` : '/account'), errors, values };
+      }
       const dest = url.pathname.startsWith('/admin') ? (res.user.is_admin ? '/admin' : '/') : safeNext ?? '/account';
       return { response: redirect(dest), errors, values };
     } catch (e) {

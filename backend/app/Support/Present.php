@@ -130,7 +130,8 @@ class Present
             'has_id_document' => (bool) $c->id_document_path,
             'tracking_ref' => $c->tracking_ref,
             'photo_status' => $c->photo_status,
-            'photo_url' => $c->photo_path ? Storage::disk('public')->url($c->photo_path) : null,
+            // Served through Astro's /media proxy so the API never needs a public domain.
+            'photo_url' => $c->photo_path ? '/media/'.$c->photo_path : null,
             'photo_featured' => $c->photo_featured,
             'winner' => self::handle($c->user),
             'created_at' => $c->created_at->toIso8601String(),

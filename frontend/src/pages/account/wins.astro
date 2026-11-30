@@ -32,6 +32,7 @@ if (request.method === 'POST') {
 }
 const { claims } = await api<{ claims: Claim[] }>('/account/claims', { token: locals.token });
 const statusSteps = ['pending', 'approved', 'shipped', 'delivered'];
+const home = locals.user?.delivery_address ?? {};
 const statusLabel: Record<string, string> = { pending: 'VERIFYING', approved: 'APPROVED', shipped: 'DISPATCHED', delivered: 'DELIVERED' };
 ---
 <Account title="My wins & prize claims" active="wins">
@@ -52,10 +53,10 @@ const statusLabel: Record<string, string> = { pending: 'VERIFYING', approved: 'A
           <input type="hidden" name="claim_id" value={c.id} />
           <span class="lbl">DELIVERY DETAILS</span>
           <div class="g2">
-            <input class="inp" name="line1" placeholder="Address line 1" required value={c.delivery_address?.line1 ?? ''} />
-            <input class="inp" name="line2" placeholder="Address line 2" value={c.delivery_address?.line2 ?? ''} />
-            <input class="inp" name="city" placeholder="Town / city" required value={c.delivery_address?.city ?? ''} />
-            <input class="inp" name="postcode" placeholder="Postcode" required value={c.delivery_address?.postcode ?? ''} />
+            <input class="inp" name="line1" placeholder="Address line 1" required value={c.delivery_address?.line1 ?? home.line1 ?? ''} />
+            <input class="inp" name="line2" placeholder="Address line 2" value={c.delivery_address?.line2 ?? home.line2 ?? ''} />
+            <input class="inp" name="city" placeholder="Town / city" required value={c.delivery_address?.city ?? home.city ?? ''} />
+            <input class="inp" name="postcode" placeholder="Postcode" required value={c.delivery_address?.postcode ?? home.postcode ?? ''} />
           </div>
           <label class="fld"><span class="lbl">PHOTO ID (PASSPORT OR DRIVING LICENCE){c.has_id_document && ' · RECEIVED ✓'}</span><input type="file" name="id_document" accept="image/*,application/pdf" class="inp" /></label>
           <button class="btn bp" style="align-self:flex-start">SAVE CLAIM DETAILS</button>

@@ -15,7 +15,7 @@ export function readBasket(cookies: AstroCookies): BasketLine[] {
 }
 
 export function writeBasket(cookies: AstroCookies, lines: BasketLine[]) {
-  cookies.set(BASKET_COOKIE, JSON.stringify(lines), { path: '/', sameSite: 'lax', httpOnly: true, maxAge: 60 * 60 * 24 * 7 });
+  cookies.set(BASKET_COOKIE, JSON.stringify(lines), { path: '/', sameSite: 'lax', httpOnly: true, secure: import.meta.env.PROD, maxAge: 60 * 60 * 24 * 7 });
 }
 
 export function addToBasket(cookies: AstroCookies, id: number, qty: number) {
