@@ -37,7 +37,16 @@ if (lines.length) {
 }
 const user = locals.user;
 const limit = user?.monthly_limit_pence;
-const minCredit = locals.settings.min_basket_with_credit_pence ?? 299;
+const minCredit = locals.settings.min_basket_with_credit_pence ?? 250;
+// Holding credit but under the minimum basket: suggest the fewest extra tickets on the cheapest drop.
+let unlock: { id: number; title: string; add: number; qty: number } | null = null;
+if (quote?.lines?.length && user && user.wallet_pence > 0 && quote.subtotal_pence < minCredit) {
+  const cheapest = [...quote.lines].filter((l: any) => !l.block).sort((a: any, b: any) => a.competition.price_pence - b.competition.price_pence)[0];
+  if (cheapest && cheapest.competition.price_pence > 0) {
+    const add = Math.max(1, Math.ceil((minCredit - quote.subtotal_pence) / cheapest.competition.price_pence));
+    unlock = { id: cheapest.competition.id, title: cheapest.competition.title, add, qty: cheapest.quantity + add };
+  }
+}
 ---
 <Site title="Your basket">
   <div class="wrap">
@@ -74,6 +83,13 @@ const minCredit = locals.settings.min_basket_with_credit_pence ?? 299;
               <form method="post" class="rm"><input type="hidden" name="action" value="remove" /><input type="hidden" name="id" value={l.competition.id} /><button class="btn btn-sm bd" aria-label={`Remove ${l.competition.title}`}>✕</button></form>
             </div>
           ))}
+          {unlock && (
+            <form method="post" class="alert alert-info chs unlock">
+              <input type="hidden" name="action" value="update" /><input type="hidden" name="id" value={unlock.id} /><input type="hidden" name="qty" value={unlock.qty} />
+              <span>You have <b>{money(user!.wallet_pence)}</b> site credit. Add {unlock.add} more {unlock.add === 1 ? 'ticket' : 'tickets'} to reach the {money(minCredit)} minimum basket and use it.</span>
+              <button class="btn btn-sm bp">ADD {unlock.add} MORE</button>
+            </form>
+          )}
           {user && limit !== null && limit !== undefined && (
             <div class="alert alert-info chs">You've spent {money(user.spent_this_month_pence)} of your {money(limit)} monthly limit. <a href="/account/play-safe">Manage limits</a></div>
           )}
@@ -94,6 +110,7 @@ const minCredit = locals.settings.min_basket_with_credit_pence ?? 299;
   .layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
   .line{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:18px}
   .line img{width:96px;height:96px;object-fit:contain}
+  .unlock{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .sum{position:sticky;top:90px}
   @media (max-width:980px){.layout{grid-template-columns:1fr}.sum{position:static}}
   /* Phones: picture beside the title, then quantity / price / remove on one row. */

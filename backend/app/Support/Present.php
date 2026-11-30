@@ -152,6 +152,7 @@ class Present
             'date_of_birth' => $u->date_of_birth?->format('d/m/Y'),
             'is_admin' => $u->is_admin,
             'marketing_opt_in' => $u->marketing_opt_in,
+            'sms_opt_in' => (bool) $u->sms_opt_in,
             'wallet_pence' => $u->wallet_pence,
             'tier' => TierService::progress($u),
             'monthly_limit_pence' => $u->monthly_limit_pence,

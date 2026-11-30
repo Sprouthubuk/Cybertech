@@ -101,14 +101,13 @@ class CompetitionRulesTest extends TestCase
         $this->assertSame(hash('sha256', $draw->seed), $draw->seed_hash);
     }
 
-    public function test_minimum_basket_of_2_99_when_using_site_credit(): void
+    public function test_minimum_basket_of_2_50_when_using_site_credit(): void
     {
         $c = $this->comp(['type' => 'rapid', 'price_pence' => 149, 'bundles' => []]);
         $u = $this->player(['wallet_pence' => 1000]);
-        $this->buy($u, $c, 1, 0, true)->assertStatus(422)->assertJsonValidationErrors('use_wallet');
-        $this->buy($u, $c, 2, 0, true)->assertStatus(422); // £2.98 is under £2.99
-        $this->buy($u, $c, 3, 0, true)->assertOk()->assertJsonPath('order.status', 'paid'); // £4.47 fully covered by credit
-        $this->assertSame(1000 - 447, $u->fresh()->wallet_pence);
+        $this->buy($u, $c, 1, 0, true)->assertStatus(422)->assertJsonValidationErrors('use_wallet'); // £1.49 is under £2.50
+        $this->buy($u, $c, 2, 0, true)->assertOk()->assertJsonPath('order.status', 'paid'); // £2.98 fully covered by credit
+        $this->assertSame(1000 - 298, $u->fresh()->wallet_pence);
     }
 
     public function test_early_access_for_silver_and_gold_only(): void

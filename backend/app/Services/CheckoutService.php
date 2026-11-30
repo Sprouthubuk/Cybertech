@@ -165,6 +165,7 @@ class CheckoutService
             $this->fulfil($order);
             return [$order->fresh(), null];
         }
+        app(Omnisend::class)->event($user, Omnisend::CHECKOUT_STARTED, self::orderEventProps($order));
 
         try {
             $redirect = $this->gateway->start($order);
@@ -231,6 +232,7 @@ class CheckoutService
 
         if ($result->status === 'paid' && $result->wasChanged('status')) {
             \App\Support\Mail::safely(fn () => $result->user->notify(new \App\Notifications\OrderConfirmed($result)));
+            app(Omnisend::class)->event($result->user, Omnisend::ORDER_PAID, self::orderEventProps($result, true));
         }
         return $result;
     }
@@ -242,11 +244,38 @@ class CheckoutService
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
             if ($order->status !== 'pending') return $order;
             $order->forceFill(['status' => $status])->save();
+            // Timed out on the payment page: the abandoned-checkout flow picks this up.
+            if ($status === 'expired') app(Omnisend::class)->event($order->user, Omnisend::CHECKOUT_ABANDONED, self::orderEventProps($order));
             if ($order->wallet_pence > 0) {
                 $this->wallet->adjust($order->user, $order->wallet_pence, 'refund', 'Credit returned: order '.$order->reference.' '.$status, $order);
             }
             return $order;
         });
+    }
+
+    /** Order details for Omnisend flows (order confirmation, abandoned checkout). */
+    public static function orderEventProps(Order $order, bool $withCodes = false): array
+    {
+        $front = rtrim(config('services.frontend_url'), '/');
+        $order->loadMissing('items.competition');
+        $props = [
+            'order_reference' => $order->reference,
+            'order_url' => $front.'/orders/'.$order->reference,
+            'basket_url' => $front.'/competitions/'.($order->items->first()?->competition?->slug ?? ''),
+            'subtotal' => $order->subtotal_pence / 100,
+            'discount' => $order->discount_pence / 100,
+            'credit_used' => $order->wallet_pence / 100,
+            'total_paid' => $order->total_pence / 100,
+            'currency' => 'GBP',
+            'tickets' => (int) $order->items->sum('quantity'),
+            'items' => $order->items->map(fn ($i) => ['title' => $i->competition->title, 'type' => $i->competition->type, 'quantity' => $i->quantity, 'price' => $i->line_pence / 100, 'url' => $front.'/competitions/'.$i->competition->slug, 'image_url' => str_starts_with((string) $i->competition->image_url, 'http') ? $i->competition->image_url : $front.$i->competition->image_url])->values()->all(),
+        ];
+        if ($withCodes) {
+            $props['ticket_codes'] = \App\Models\Ticket::query()->where('order_id', $order->id)->orderBy('id')->limit(100)->pluck('code')->all();
+            $props['has_keycards'] = $order->items->contains(fn ($i) => $i->competition->type === 'safe');
+            $props['scratch_url'] = $front.'/breach';
+        }
+        return $props;
     }
 
     /** Tickets held by other players' unpaid orders (inside the basket hold window). */

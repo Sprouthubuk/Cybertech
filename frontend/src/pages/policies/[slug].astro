@@ -1,7 +1,7 @@
 ---
 import Site from '../../layouts/Site.astro';
 const s = Astro.locals.settings;
-const credit = '£' + ((s.min_basket_with_credit_pence ?? 299) / 100).toFixed(2);
+const credit = '£' + ((s.min_basket_with_credit_pence ?? 250) / 100).toFixed(2);
 type Section = [string, string];
 const pages: Record<string, { title: string; sections: Section[] }> = {
   terms: {

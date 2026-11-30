@@ -38,6 +38,14 @@ return [
 
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:4321'),
 
+    // Email + SMS marketing. Leave OMNISEND_API_KEY empty to switch the integration off.
+    'omnisend' => [
+        'key' => env('OMNISEND_API_KEY'),
+        'version' => env('OMNISEND_API_VERSION', '2026-03-15'),
+        'base_url' => env('OMNISEND_BASE_URL', 'https://api.omnisend.com/api'),
+        'batch' => (int) env('OMNISEND_BATCH', 300), // sends per minute
+    ],
+
     // Cashflows Gateway API (Hosted Payment Page). PAYMENT_GATEWAY=fake skips payment in local dev.
     'payment_gateway' => env('PAYMENT_GATEWAY', 'cashflows'),
     'cashflows' => [

@@ -26,8 +26,11 @@ class Setting extends Model
         'support_email' => 'support@cybertechvaults.co.uk',
         'gateway' => 'Cashflows',
         'points_per_pound' => 100,
-        'min_basket_with_credit_pence' => 299,
+        'min_basket_with_credit_pence' => 250,
         'winner_photo_credit_pence' => 150,
+        'winner_video_credit_pence' => 300,
+        'credit_expiry_days_promo' => 7,  // free-draw (Phase 0) instant-win credit
+        'credit_expiry_days_safe' => 28,  // The Safe instant-win credit
         'basket_hold_minutes' => 10,
         'tiers' => [
             ['key' => 'bronze', 'name' => 'Bronze', 'points' => 0, 'bonus_pence' => 0, 'perks' => ['Free Launch Special entry', 'Draw alerts', 'Discord access']],

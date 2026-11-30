@@ -275,6 +275,7 @@ class AdminController extends Controller
     public function suspend(Request $r, User $user)
     {
         $user->forceFill(['suspended_at' => $r->boolean('suspended') ? now() : null])->save();
+        app(\App\Services\Omnisend::class)->syncContact($user);
         return ['ok' => true];
     }
 
@@ -376,6 +377,9 @@ class AdminController extends Controller
             'settings.points_per_pound' => 'sometimes|integer|min:0|max:10000',
             'settings.min_basket_with_credit_pence' => 'sometimes|integer|min:0',
             'settings.winner_photo_credit_pence' => 'sometimes|integer|min:0',
+            'settings.winner_video_credit_pence' => 'sometimes|integer|min:0',
+            'settings.credit_expiry_days_promo' => 'sometimes|integer|min:0|max:365',
+            'settings.credit_expiry_days_safe' => 'sometimes|integer|min:0|max:365',
             'settings.basket_hold_minutes' => 'sometimes|integer|min:1|max:120',
             'settings.tiers' => 'sometimes|array|min:1|max:6',
             'settings.tiers.*.key' => 'required_with:settings.tiers|alpha_dash|max:20',

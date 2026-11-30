@@ -12,7 +12,7 @@ if (request.method === 'POST') {
       await api('/account/password', { method: 'PUT', token: locals.token, body: { current_password: f.current_password, password: f.password, password_confirmation: f.password_confirmation } });
       return redirect('/account/settings?ok=Password+updated');
     }
-    await api('/account/profile', { method: 'PUT', token: locals.token, body: { first_name: f.first_name, last_name: f.last_name, email: f.email, current_password: f.email_password || null, phone: f.phone || null, discord_handle: f.discord_handle || null, marketing_opt_in: f.marketing_opt_in === 'on', delivery_address: { line1: f.line1, line2: f.line2, city: f.city, postcode: f.postcode } } });
+    await api('/account/profile', { method: 'PUT', token: locals.token, body: { first_name: f.first_name, last_name: f.last_name, email: f.email, current_password: f.email_password || null, phone: f.phone || null, discord_handle: f.discord_handle || null, marketing_opt_in: f.marketing_opt_in === 'on', sms_opt_in: f.sms_opt_in === 'on', delivery_address: { line1: f.line1, line2: f.line2, city: f.city, postcode: f.postcode } } });
     return redirect('/account/settings?ok=Profile+saved');
   } catch (e) {
     error = e instanceof ApiError ? e.first : 'Could not save changes.';
@@ -31,7 +31,7 @@ const a = u.delivery_address ?? {};
       <label class="fld"><span class="lbl">Last name</span><input class="inp" name="last_name" value={u.last_name} required /></label>
       <label class="fld"><span class="lbl">Email</span><input class="inp" type="email" name="email" value={u.email} autocomplete="email" required /></label>
       <label class="fld"><span class="lbl">Current password (only to change email)</span><input class="inp" type="password" name="email_password" autocomplete="current-password" /></label>
-      <label class="fld"><span class="lbl">Phone</span><input class="inp" name="phone" value={u.phone} /></label>
+      <label class="fld"><span class="lbl">Mobile number</span><input class="inp" type="tel" name="phone" autocomplete="tel" inputmode="tel" value={u.phone} /></label>
       <label class="fld"><span class="lbl">Username</span><input class="inp" value={u.username} disabled /></label>
       <label class="fld"><span class="lbl">Date of birth</span><input class="inp" value={u.date_of_birth} disabled /></label>
       <label class="fld"><span class="lbl">Discord handle</span><input class="inp" name="discord_handle" value={u.discord_handle} /></label>
@@ -41,7 +41,8 @@ const a = u.delivery_address ?? {};
       <input class="inp" name="line1" placeholder="Address line 1" value={a.line1} /><input class="inp" name="line2" placeholder="Address line 2" value={a.line2} />
       <input class="inp" name="city" placeholder="Town / city" value={a.city} /><input class="inp" name="postcode" placeholder="Postcode" value={a.postcode} />
     </div>
-    <label class="check"><input type="checkbox" name="marketing_opt_in" checked={u.marketing_opt_in} /><span>Send me drop alerts and offers by email.</span></label>
+    <label class="check"><input type="checkbox" name="marketing_opt_in" checked={u.marketing_opt_in} /><span>Email me drop alerts, offers and credit reminders.</span></label>
+    <label class="check"><input type="checkbox" name="sms_opt_in" checked={u.sms_opt_in} /><span>Text me drop alerts and offers (needs a mobile number above).</span></label>
     <button class="btn bp" style="align-self:flex-start">SAVE PROFILE</button>
   </form>
   <form method="post" class="card ch stack">

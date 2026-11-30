@@ -42,7 +42,13 @@ const isAdmin = Astro.url.pathname.startsWith('/admin');
               <label class="fld"><span class="lbl">Date of birth</span><input class="inp" type="text" name="date_of_birth" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="\d{2}/\d{2}/\d{4}" autocomplete="bday" required value={values.date_of_birth} data-dob />{errors.date_of_birth && <span class="err">{errors.date_of_birth}</span>}</label>
               <label class="check"><input type="checkbox" name="agree" required checked={values.agree === 'on'} /><span>I confirm I am 18 or over and a UK resident, and I accept the <a href="/policies/terms">terms</a> and <a href="/policies/privacy">privacy policy</a>.</span></label>
               {errors.agree && <span class="err">{errors.agree}</span>}
-              <label class="check"><input type="checkbox" name="marketing_opt_in" checked={values.marketing_opt_in === 'on'} /><span>Send me drop alerts and offers (optional).</span></label>
+              <fieldset class="optin">
+                <legend class="lbl">DROP ALERTS (OPTIONAL)</legend>
+                <label class="check"><input type="checkbox" name="marketing_opt_in" checked={values.marketing_opt_in === 'on'} /><span>Email me drop alerts, offers and credit reminders.</span></label>
+                <label class="check"><input type="checkbox" name="sms_opt_in" checked={values.sms_opt_in === 'on'} data-sms /><span>Text me drop alerts and offers.</span></label>
+                <label class="fld" data-phone hidden={values.sms_opt_in !== 'on' && !errors.phone}><span class="lbl">Mobile number</span><input class="inp" type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="07700 900123" value={values.phone} />{errors.phone && <span class="err">{errors.phone}</span>}</label>
+                <span class="mut" style="font-size:13px">Unsubscribe any time from your account or the link in any message.</span>
+              </fieldset>
             </>
           )}
           <button class="btn btn-lg bp">{mode === 'login' ? 'LOG IN' : 'CREATE ACCOUNT & CLAIM FREE TICKET'}</button>
@@ -68,4 +74,14 @@ const isAdmin = Astro.url.pathname.startsWith('/admin');
   .tabs a{text-align:center;padding:12px;font-family:var(--f-label);font-weight:700;letter-spacing:.14em;color:var(--mut)}
   .tabs a.on{background:rgba(0,244,200,.12);color:var(--teal)}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .optin{border:1px solid var(--line-2);padding:12px 14px;margin:0;display:flex;flex-direction:column;gap:10px}
+  .optin legend{padding:0 6px}
 </style>
+<script>
+  // Ask for a mobile number only when SMS alerts are ticked.
+  document.querySelectorAll<HTMLInputElement>('[data-sms]').forEach((cb) => {
+    const box = cb.closest('form')?.querySelector<HTMLElement>('[data-phone]');
+    const sync = () => { if (box) { box.hidden = !cb.checked; box.querySelector('input')!.required = cb.checked; } };
+    cb.addEventListener('change', sync); sync();
+  });
+</script>

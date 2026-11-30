@@ -66,6 +66,11 @@ class TierService
                     $this->wallet->adjust($locked, (int) $t['bonus_pence'], 'tier_bonus', $t['name'].' clearance unlocked');
                 }
             }
+            app(Omnisend::class)->event($locked, Omnisend::TIER_UNLOCKED, [
+                'new_tier' => $after['name'], 'previous_tier' => $before['name'], 'points' => (int) $locked->points,
+                'bonus_credit' => collect(self::tiers())->filter(fn ($t) => $t['points'] > $before['points'] && $t['points'] <= $after['points'])->sum('bonus_pence') / 100,
+                'perks' => array_values($after['perks'] ?? []),
+            ]);
         });
     }
 }

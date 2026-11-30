@@ -3,15 +3,25 @@ import Account from '../../layouts/Account.astro';
 import { api } from '../../lib/api';
 import { money, dateTime } from '../../lib/format';
 const w = await api('/account/wallet', { token: Astro.locals.token });
-const label: Record<string, string> = { instant_win: 'Instant win', photo_reward: 'Winner photo', tier_bonus: 'Clearance bonus', purchase: 'Spent', refund: 'Refund', admin: 'Adjustment' };
+const label: Record<string, string> = { instant_win: 'Instant win', photo_reward: 'Winner photo', tier_bonus: 'Clearance bonus', purchase: 'Spent', refund: 'Refund', admin: 'Adjustment', expired: 'Expired' };
+const kind: Record<string, string> = { promo: 'Free draw credit', safe: 'Safe instant-win credit' };
 ---
 <Account title="Wallet" active="wallet">
-  <div class="between"><div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">Wallet</h1><p class="sub" style="margin:4px 0 0">Site credit from instant wins, clearance bonuses and winner photos. Apply it at checkout (minimum basket {money(Astro.locals.settings.min_basket_with_credit_pence ?? 299)}).</p></div><a href="/competitions" class="btn bp">SPEND CREDIT</a></div>
+  <div class="between"><div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">Wallet</h1><p class="sub" style="margin:4px 0 0">Site credit from instant wins, clearance bonuses and winner photos. Apply it at checkout (minimum basket {money(Astro.locals.settings.min_basket_with_credit_pence ?? 250)}).</p></div><a href="/competitions" class="btn bp">SPEND CREDIT</a></div>
   <div class="stats">
     <div class="card ch"><span class="lbl">BALANCE</span><b class="ac">{money(w.balance_pence)}</b></div>
     <div class="card ch"><span class="lbl">CREDIT EARNED</span><b class="ok">{money(w.won_pence)}</b></div>
     <div class="card ch"><span class="lbl">CREDIT SPENT</span><b>{money(w.spent_pence)}</b></div>
   </div>
+  {w.expiring?.length > 0 && (
+    <section class="card ch exp" style="border-color:var(--gold)">
+      <h2 style="font-size:18px;letter-spacing:.06em">CREDIT EXPIRING</h2>
+      <p class="sub" style="margin:0;font-size:14px">Credit is used soonest-expiring first. Free draw credit lasts {Astro.locals.settings.credit_expiry_days_promo ?? 7} days and Safe instant-win credit {Astro.locals.settings.credit_expiry_days_safe ?? 28} days.</p>
+      {w.expiring.map((l: any) => (
+        <div class="between row-x"><span><b class="gold">{money(l.remaining_pence)}</b> <span class="mut">{kind[l.credit_type] ?? 'Site credit'}</span></span><span class="lbl" style="font-size:12px">EXPIRES {dateTime(l.expires_at).toUpperCase()}</span></div>
+      ))}
+    </section>
+  )}
   <div class="card ch scroll-x" tabindex="0" role="region" aria-label="Scrollable table" style="padding:8px">
     <table class="t" style="min-width:600px"><thead><tr><th>DATE</th><th>TYPE</th><th>DETAILS</th><th style="text-align:right">AMOUNT</th><th style="text-align:right">BALANCE</th></tr></thead>
       <tbody>{w.transactions.length ? w.transactions.map((t: any) => (
@@ -24,4 +34,7 @@ const label: Record<string, string> = { instant_win: 'Instant win', photo_reward
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
   .stats .card{display:flex;flex-direction:column;gap:4px;padding:18px}
   .stats b{font-family:var(--f-display);font-size:28px}
+  .exp{display:flex;flex-direction:column;gap:10px}
+  .row-x{padding:8px 0;border-top:1px solid var(--line-3)}
+  @media (max-width:760px){.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stats .card{padding:12px 8px}.stats b{font-size:20px}.stats .lbl{font-size:11px}}
 </style>

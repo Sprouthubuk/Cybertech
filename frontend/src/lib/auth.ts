@@ -16,7 +16,7 @@ export async function handleAuth(Astro: AstroGlobal, mode: 'login' | 'join') {
     try {
       const body = mode === 'login'
         ? { email: values.email, password: values.password }
-        : { first_name: values.first_name, last_name: values.last_name, username: values.username, email: values.email, password: values.password, date_of_birth: values.date_of_birth, marketing_opt_in: values.marketing_opt_in === 'on', agree: values.agree === 'on' };
+        : { first_name: values.first_name, last_name: values.last_name, username: values.username, email: values.email, password: values.password, date_of_birth: values.date_of_birth, marketing_opt_in: values.marketing_opt_in === 'on', sms_opt_in: values.sms_opt_in === 'on', phone: values.phone || null, agree: values.agree === 'on' };
       const res = await api(mode === 'login' ? '/auth/login' : '/auth/register', { body });
       cookies.set(TOKEN_COOKIE, res.token, { path: '/', httpOnly: true, sameSite: 'lax', secure: import.meta.env.PROD, maxAge: 60 * 60 * 24 * 30 });
       if (mode === 'join') {

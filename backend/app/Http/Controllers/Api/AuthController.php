@@ -23,6 +23,8 @@ class AuthController extends Controller
             'password' => 'required|string|min:8',
             'date_of_birth' => ['required', 'date_format:d/m/Y'],
             'marketing_opt_in' => 'boolean',
+            'sms_opt_in' => 'boolean',
+            'phone' => ['nullable', 'string', 'max:30', 'required_if_accepted:sms_opt_in', function ($a, $v, $fail) { if ($v && ! \App\Services\Omnisend::phone($v)) $fail('Enter a valid mobile number, e.g. 07700 900123.'); }],
             'agree' => 'accepted',
         ], ['date_of_birth.date_format' => 'Enter your date of birth as DD/MM/YYYY.', 'agree.accepted' => 'Please confirm you are 18+ and accept the terms.']);
 
@@ -38,7 +40,19 @@ class AuthController extends Controller
             'password' => $data['password'],
             'date_of_birth' => $dob,
             'marketing_opt_in' => (bool) ($data['marketing_opt_in'] ?? false),
-        ])->refresh();
+            'sms_opt_in' => (bool) ($data['sms_opt_in'] ?? false),
+            'phone' => $data['phone'] ?? null,
+        ]);
+        // Record when marketing consent was given (needed for UK email/SMS rules and Omnisend).
+        $user->forceFill([
+            'email_consent_at' => $user->marketing_opt_in ? now() : null,
+            'sms_consent_at' => $user->sms_opt_in ? now() : null,
+        ])->save();
+        $user->refresh();
+        app(\App\Services\Omnisend::class)->event($user, \App\Services\Omnisend::SIGNED_UP, [
+            'username' => $user->username, 'clearance_tier' => 'Bronze',
+            'free_draw_url' => rtrim(config('services.frontend_url'), '/').'/competitions?type=free',
+        ]);
 
         return response()->json(['token' => $user->createToken('web')->plainTextToken, 'user' => Present::user($user)], 201);
     }
