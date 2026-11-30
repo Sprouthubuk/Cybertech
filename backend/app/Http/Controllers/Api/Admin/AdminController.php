@@ -193,6 +193,16 @@ class AdminController extends Controller
         return ['draw' => Present::draw($draws->prepare($competition))];
     }
 
+    /** Link to the stream/video of a completed draw (shown on results and community pages). */
+    public function setReplay(Request $r, Competition $competition)
+    {
+        $data = $r->validate(['replay_url' => 'nullable|url:https|max:255']);
+        $draw = $competition->draw;
+        if (! $draw?->drawn_at) throw ValidationException::withMessages(['replay_url' => 'Add the replay once the draw has run.']);
+        $draw->update(['replay_url' => $data['replay_url'] ?: null]);
+        return ['draw' => Present::draw($draw->fresh())];
+    }
+
     public function runDraw(Competition $competition, DrawService $draws)
     {
         try {
@@ -369,7 +379,7 @@ class AdminController extends Controller
             'settings.stream_schedule.*.time' => 'required|string|max:20',
             'settings.stream_schedule.*.title' => 'nullable|string|max:120',
             'settings.socials' => 'sometimes|array',
-            'settings.socials.*' => 'nullable|string|max:255',
+            'settings.socials.*' => 'nullable|url:https|max:255', // https links only (no javascript: hrefs)
         ]);
         foreach ($data['settings'] as $k => $v) {
             if (array_key_exists($k, Setting::DEFAULTS)) Setting::put($k, $v);

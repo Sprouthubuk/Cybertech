@@ -38,7 +38,7 @@ class Setting extends Model
             ['day' => 'Friday', 'time' => '20:00', 'title' => 'Vault Drop draw + Safe weekly draw'],
             ['day' => 'Sunday', 'time' => '19:00', 'title' => 'Rapid Extraction draws'],
         ],
-        'socials' => ['discord' => '#', 'twitch' => '#', 'tiktok' => '#', 'instagram' => '#'],
+        'socials' => ['discord' => '', 'twitch' => '', 'tiktok' => '', 'instagram' => ''], // empty = button hidden until set in admin
     ];
 
     public static function get(string $key, mixed $default = null): mixed

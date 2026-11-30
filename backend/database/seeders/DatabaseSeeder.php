@@ -149,6 +149,5 @@ class DatabaseSeeder extends Seeder
         $past->update(['status' => 'closed', 'closes_at' => now()->subDays(6)]);
         $draws->prepare($past);
         $draws->run($past);
-        $past->draw->update(['replay_url' => '#']);
     }
 }

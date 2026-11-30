@@ -66,6 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/draws', [AdminController::class, 'draws']);
         Route::post('/competitions/{competition}/draw/prepare', [AdminController::class, 'prepareDraw']);
         Route::post('/competitions/{competition}/draw/run', [AdminController::class, 'runDraw']);
+        Route::post('/competitions/{competition}/draw/replay', [AdminController::class, 'setReplay']);
         Route::get('/orders', [AdminController::class, 'orders']);
         Route::get('/players', [AdminController::class, 'players']);
         Route::get('/players/{user}', [AdminController::class, 'player']);

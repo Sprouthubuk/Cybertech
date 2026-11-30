@@ -81,6 +81,9 @@ Fill in `CASHFLOWS_CONFIGURATION_ID` / `CASHFLOWS_API_KEY` (Portal > Configurati
 
 ## Production checklist
 
+Step-by-step Laravel Forge setup (preview on on-forge.com domains, then the real domain): [`deploy/forge/README.md`](deploy/forge/README.md).
+
+
 **API (Laravel)**
 - `.env`: `APP_ENV=production`, `APP_DEBUG=false`, MySQL `DB_*`, `PAYMENT_GATEWAY=cashflows` + Cashflows keys, `FRONTEND_URL=https://cybertechvaults.co.uk`, real `MAIL_*` settings, `TRUSTED_PROXIES` = the Astro server's IP, `ADMIN_EMAIL` / strong `ADMIN_PASSWORD`.
 - Build the frontend with `SITE_URL` set to the live address (e.g. `SITE_URL=https://cybertechvaults.co.uk npm run build`). Astro only trusts Host/X-Forwarded-Host for that hostname (plus www); if it's left as localhost, every form on the live site is refused as cross-origin. Add other hostnames with `EXTRA_HOSTS=a.com,b.com`.

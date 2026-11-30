@@ -1,0 +1,102 @@
+# Putting CyberTech Vaults on Laravel Forge (preview)
+
+One server, two sites from the same repo:
+
+| Site | What it runs | Address |
+|---|---|---|
+| **API** | Laravel (`/backend`) via PHP-FPM | `https://<api-site>.on-forge.com` |
+| **Front end** | Astro Node server (`/frontend`) behind nginx | `https://<front-site>.on-forge.com` (the one you share) |
+
+The front end talks to the API server-side; players only ever see the front-end address. Every file you need to paste is in this folder.
+
+---
+
+## 1. Create the server
+
+Forge > **Create server**, as an App server (nginx + PHP + MySQL + Node):
+
+- Ubuntu 24.04, **PHP 8.4**, **MySQL 8**. The smallest plan (1 GB) works for a preview; 2 GB gives build headroom.
+- When it finishes provisioning, note the server's **public IP**.
+- Node: Astro needs **Node 22.23 or newer** (24 LTS is fine). SSH in and run `node -v`. If it's older, change the server's Node version in Forge, or run `sudo n 24`.
+- PHP > **Max file upload size: 24 MB** (winner photos from phones are 3-8 MB).
+
+## 2. API site
+
+1. **New site** with the generic PHP project type (or Laravel if that's the only PHP option), with Forge's free on-forge.com domain switched on.
+   - Repository: `Sprouthubuk/cybertech`, branch `main`.
+   - **Web directory: `/backend/public`**.
+   - Create database: yes. Note the database name and password.
+   - **Zero-downtime deployments: off.** The app lives in a subfolder, and uploads need to stay in `backend/storage`.
+2. **Environment**: paste `api.env` and fill in every `<...>` value. Use the database details from step 1, the server IP, both on-forge addresses and the Cashflows sandbox keys.
+3. **Deploy script**: replace it with `api-deploy.sh`, then **Deploy**.
+4. **Commands** (Forge's site command runner), run once in this order:
+   ```
+   cd backend && php artisan key:generate --force
+   cd backend && php artisan config:clear && php artisan db:seed --force
+   cd backend && php artisan config:cache
+   ```
+   Once real tickets exist, never change `APP_KEY`, because every ticket code is derived from it.
+   - The seeder refuses to run without `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`.
+   - Production seeding adds the demo competitions but no demo players.
+5. **Nginx**: add `client_max_body_size 24M;` inside the `server { }` block.
+6. **Scheduler** (Server > Scheduler), as user `forge`, every minute:
+   ```
+   php /home/forge/<api-site-folder>/backend/artisan schedule:run
+   ```
+   This closes drops when their timer ends or they sell out, and expires abandoned orders.
+7. Check it works: `https://<api-site>.on-forge.com/api/settings` should return JSON.
+
+## 3. Front-end site
+
+1. **New site**, project type **Static HTML / Other** (it's only used to get nginx and the domain), on-forge domain on.
+   - Same repo and branch. No database. **Zero-downtime deployments: off.**
+2. **Environment**: paste `frontend.env` and fill in both on-forge addresses.
+   - `SITE_URL` must be the exact front-end address, starting `https://`. The build bakes it in for the form origin check, so if it's wrong every form returns 403.
+3. **Deploy script**: replace it with `frontend-deploy.sh`, then **Deploy** (about a minute for `npm ci` + build).
+4. **Nginx**: replace the `location / { }` block with the contents of `frontend-nginx.conf`, and include its `client_max_body_size` line.
+5. **Daemon** (Server > Daemons > New):
+   - Command: `bash /home/forge/<front-site-folder>/frontend/start.sh`
+   - User: `forge`
+   - Directory: `/home/forge/<front-site-folder>/frontend`
+
+   Each deploy stops the old process and the daemon restarts it on the new build.
+6. Open the front-end address. You should see the home page with the demo drops.
+
+## 4. Cashflows sandbox
+
+In the Cashflows **integration (sandbox)** portal:
+
+- Copy the **Configuration ID** and **API key** into the API site's environment, with `CASHFLOWS_LIVE=false`. Then redeploy (or run `php artisan config:cache`).
+- Set the payment notification / webhook URL to:
+  `https://<api-site>.on-forge.com/api/payments/cashflows/webhook`
+- Customers return to `https://<front-site>.on-forge.com/checkout/return`. This is built automatically from `FRONTEND_URL`.
+- Use Cashflows' published test card numbers. Checking each path should show:
+  - A successful payment leads to a paid order with ticket codes.
+  - A cancelled payment releases the order and any reserved credit.
+  - Paying after the 10-minute hold leaves the order paid, or `refund_due` if the drop sold out in the meantime.
+
+## 5. Day-to-day
+
+- **Deploys**: push to `main`, then press Deploy on **both** sites. You can turn on Quick Deploy for each so pushes deploy automatically.
+- **Admin**: `https://<front-site>.on-forge.com/admin`, logging in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+- **Emails**: the preview uses `MAIL_MAILER=log`, which writes emails to `backend/storage/logs/laravel.log` instead of sending them. Add real SMTP or Postmark settings before launch.
+- **Search engines**: `NOINDEX=true` keeps the preview out of Google. Remove it on the real domain.
+- **Reset the demo data**: `cd backend && php artisan migrate:fresh --seed --force`. **This wipes everything**, so preview only.
+
+## 6. Moving to the real domain later
+
+1. Add `cybertechvaults.co.uk` (front end) and `api.cybertechvaults.co.uk` (API) as domains on the two sites, with SSL.
+2. Update the addresses in the environments:
+   - Front end: `SITE_URL`, `API_URL`, and remove `NOINDEX`.
+   - API: `APP_URL`, `FRONTEND_URL`.
+3. Switch Cashflows to live keys with `CASHFLOWS_LIVE=true`, and set the live webhook URL.
+4. Redeploy both sites. The front end must be rebuilt after `SITE_URL` changes.
+
+## Troubleshooting
+
+- **Every form returns 403**: `SITE_URL` doesn't match the address in the browser, or the nginx block is missing `X-Forwarded-Proto`/`Host`. Fix it, then redeploy the front end.
+- **"Something went wrong" on every page**: the front end can't reach the API.
+  - Check `API_URL`, and that `/api/settings` loads.
+  - Check the daemon log: Server > Daemons > View logs.
+- **Login rate limits hit everyone at once**: `TRUSTED_PROXIES` on the API is missing the server's public IP, so all players look like one IP.
+- **Uploads fail at "413"**: `client_max_body_size 24M` is missing on one of the two nginx configs, or the PHP upload size is still at its default.

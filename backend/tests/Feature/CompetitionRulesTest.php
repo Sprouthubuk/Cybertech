@@ -475,4 +475,19 @@ class CompetitionRulesTest extends TestCase
         foreach ($wins as $w) $this->assertSame($w->ticket_number, \App\Models\Ticket::find($w->ticket_id)->number);
         $this->assertSame(60, $c->tickets()->count());
     }
+
+    public function test_admin_can_add_an_https_replay_link_only_after_the_draw(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $c = $this->comp(['max_tickets' => 3]);
+        $u = $this->player();
+        $this->pay($u, $this->buy($u, $c, 3)->json('order.reference'));
+        $url = "/api/admin/competitions/{$c->id}/draw/replay";
+        $this->actingAs($admin)->postJson($url, ['replay_url' => 'https://youtu.be/x'])->assertStatus(422);
+        $c->forceFill(['status' => 'closed'])->save();
+        app(DrawService::class)->prepare($c); app(DrawService::class)->run($c->fresh());
+        $this->actingAs($admin)->postJson($url, ['replay_url' => 'javascript:alert(1)'])->assertStatus(422);
+        $this->actingAs($admin)->postJson($url, ['replay_url' => 'https://youtu.be/x'])->assertOk()->assertJsonPath('draw.replay_url', 'https://youtu.be/x');
+        $this->actingAs($u)->postJson($url, ['replay_url' => null])->assertForbidden();
+    }
 }

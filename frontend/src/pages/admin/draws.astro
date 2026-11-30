@@ -5,6 +5,7 @@ import { adminApi, adminAction } from '../../lib/admin';
 import { num, dateTime, typeLabel } from '../../lib/format';
 const A = adminApi(Astro);
 const r = await adminAction(Astro, async (f) => {
+  if (f.action === 'replay') { await A(`/competitions/${f.id}/draw/replay`, { method: 'POST', body: { replay_url: f.replay_url || null } }); return f.replay_url ? 'Replay link saved.' : 'Replay link removed.'; }
   if (f.action === 'prepare') { await A(`/competitions/${f.id}/draw/prepare`, { method: 'POST' }); return 'Seed committed. Publish the fingerprint before going live.'; }
   const res = await A(`/competitions/${f.id}/draw/run`, { method: 'POST' });
   return `Winner: ${res.draw.winner} · ticket #${res.draw.winning_number} · ${res.draw.winning_code}`;
@@ -23,6 +24,7 @@ const { draws } = await A('/draws');
         <td>{d.draw?.drawn_at ? <span class="ok">{d.draw.winner} · <span class="code">{d.draw.winning_code}</span></span> : <span class="mut">Pending</span>}</td>
         <td>
           {!d.draw && <form method="post"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="prepare">COMMIT SEED</button></form>}
+          {d.draw?.drawn_at && <form method="post" class="row" style="gap:6px;flex-wrap:nowrap"><input type="hidden" name="id" value={d.id} /><input class="inp" type="url" name="replay_url" placeholder="https://… replay link" value={d.draw.replay_url ?? ''} aria-label={`Replay link for ${d.title}`} style="min-width:220px;padding:6px 10px" /><button class="btn btn-sm bo" name="action" value="replay">SAVE</button></form>}
           {d.draw && !d.draw.drawn_at && <form method="post" onsubmit="return confirm('Run the live draw now? This cannot be undone.')"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bp" name="action" value="run" disabled={!d.valid_entries}>RUN DRAW</button></form>}
         </td>
       </tr>

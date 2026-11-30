@@ -58,6 +58,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
     const res = await next();
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!res.headers.has(k)) res.headers.set(k, v);
+    // Preview/staging servers (NOINDEX=true) must never appear in search results.
+    if (process.env.NOINDEX === 'true') res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     if (url.pathname.startsWith('/account') || url.pathname.startsWith('/admin') || url.pathname.startsWith('/checkout') || url.pathname.startsWith('/orders')) {
       res.headers.set('Cache-Control', 'no-store');
     }
