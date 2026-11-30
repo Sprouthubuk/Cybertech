@@ -117,13 +117,16 @@ class DatabaseSeeder extends Seeder
 
         DiscountCode::create(['code' => 'LAUNCH10', 'type' => 'percent', 'value' => 10, 'max_uses' => 500]);
 
-        // Demo players and activity (skipped in production).
-        if (app()->environment('production')) return;
+        // Demo players and activity: always locally; on a server only when DEMO_ACTIVITY=true (preview/staging).
+        $production = app()->environment('production');
+        if ($production && ! filter_var(env('DEMO_ACTIVITY', false), FILTER_VALIDATE_BOOL)) return;
+        // On a server the demo accounts get unguessable passwords, so nobody can sign in as them.
+        $demoPassword = $production ? \Illuminate\Support\Str::random(40) : 'password';
 
         $names = [['Ryan', 'K', 'vaultbreaker_ryan'], ['Sophie', 'M', 'sophieplays'], ['Jamie', 'T', 'jt_extracts'], ['Priya', 'S', 'priya_gg'], ['Callum', 'R', 'cal_r'], ['Megan', 'L', 'megz_loot']];
-        $players = collect($names)->map(fn ($n) => User::query()->create(['name' => "$n[0] $n[1]", 'first_name' => $n[0], 'last_name' => $n[1], 'username' => $n[2], 'email' => strtolower($n[0]).'@example.com', 'password' => 'password', 'date_of_birth' => '1995-05-05']));
+        $players = collect($names)->map(fn ($n) => User::query()->create(['name' => "$n[0] $n[1]", 'first_name' => $n[0], 'last_name' => $n[1], 'username' => $n[2], 'email' => strtolower($n[0]).'@example.com', 'password' => $demoPassword, 'date_of_birth' => '1995-05-05']));
 
-        $demo = User::query()->create(['name' => 'Demo Player', 'first_name' => 'Demo', 'last_name' => 'Player', 'username' => 'demo_player', 'email' => 'player@example.com', 'password' => 'password', 'date_of_birth' => '1994-03-14']);
+        $demo = User::query()->create(['name' => 'Demo Player', 'first_name' => 'Demo', 'last_name' => 'Player', 'username' => 'demo_player', 'email' => 'player@example.com', 'password' => $demoPassword, 'date_of_birth' => '1994-03-14']);
 
         // Seed orders skip the payment page and are fulfilled directly.
         $buy = function (User $u, Competition $c, int $qty) use ($checkout) {
@@ -143,11 +146,35 @@ class DatabaseSeeder extends Seeder
         $buy($demo, $safe, 10);
         $buy($demo, $rapidComps[0], 5);
 
+        // Extra demo drops so the preview feels busy: one nearly sold out, one ending within hours,
+        // and a Rapid drop drawn yesterday so the results page has more than one draw.
+        $mkRapid = fn (string $title, string $file, int $cap, $closes, int $sort) => Competition::create([
+            'type' => 'rapid', 'slug' => 'rapid-'.str($title)->slug(), 'title' => $title,
+            'subtitle' => 'Rapid Extraction', 'image_url' => $img($file),
+            'description' => 'Fast-turnaround drop. Drawn live on stream as soon as the timer ends.',
+            'price_pence' => 149, 'max_tickets' => $cap, 'max_per_user' => 50, 'bundles' => $rapidBundles,
+            'status' => 'live', 'opens_at' => now()->subDays(2), 'closes_at' => $closes, 'draw_at' => $closes,
+            'skill_question' => 'What does "PC" stand for?', 'skill_options' => ['Personal computer', 'Private console', 'Power cable'], 'skill_answer' => 0,
+            'sort' => $sort,
+        ]);
+        $almostGone = $mkRapid('HyperX SoloCast Mic', 'prize-hyperx-mic.webp', 150, now()->addDays(1)->addHours(4), 14);
+        $endingSoon = $mkRapid('Xbox Wireless Controller', 'prize-xbox-controller.webp', 200, now()->addHours(3)->addMinutes(20), 15);
+        $drawnRapid = $mkRapid('SteelSeries Arctis Nova 1', 'prize-arctis-nova1.webp', 120, now()->addDay(), 16);
+        foreach ($players as $i => $p) {
+            $buy($p, $almostGone, [30, 25, 20, 25, 18, 20][$i]);
+            $buy($p, $endingSoon, [20, 15, 10, 20, 12, 18][$i]);
+            $buy($p, $drawnRapid, [20, 20, 15, 20, 15, 20][$i]);
+        }
+
         // Reveal everyone's keycards except the demo player's, so the board shows breaches.
         \App\Models\Ticket::query()->where('user_id', '!=', $demo->id)->update(['revealed_at' => now()]);
 
         $past->update(['status' => 'closed', 'closes_at' => now()->subDays(6)]);
         $draws->prepare($past);
         $draws->run($past);
+
+        $drawnRapid->update(['status' => 'closed', 'closes_at' => now()->subDay(), 'draw_at' => now()->subDay()]);
+        $draws->prepare($drawnRapid);
+        $draws->run($drawnRapid->fresh());
     }
 }

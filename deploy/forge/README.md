@@ -46,7 +46,7 @@ Forge > **Create server**, as an App server (nginx + PHP + MySQL + Node):
    ```
    Once real tickets exist, never change `APP_KEY`, because every ticket code is derived from it.
    - The seeder refuses to run without `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`.
-   - Production seeding adds the demo competitions but no demo players.
+   - Production seeding adds the demo competitions but no demo players. For a preview with realistic activity (players, sold tickets, scratched keycards, winners, two completed draws) add `DEMO_ACTIVITY=true` to the environment before seeding. Demo accounts get random passwords, so nobody can sign in as them. Never set it on the live site.
 5. **Nginx**: add `client_max_body_size 24M;` inside the `server { }` block.
 6. **Scheduler** (Server > Scheduler), as user `forge`, every minute:
    ```
