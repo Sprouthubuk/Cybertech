@@ -28,7 +28,7 @@ if ('response' in r && r.response) return r.response;
 const { competition: c } = await A(`/competitions/${id}`);
 ---
 <Admin title={c.title} active="comps">
-  <div slot="actions" class="row"><a href={`/competitions/${c.slug}`} target="_blank" class="btn bo">VIEW LIVE PAGE</a></div>
+  <div slot="actions" class="row">{c.status === 'draft' ? <span class="mut">Draft: publish to view the live page</span> : <a href={`/competitions/${c.slug}`} target="_blank" rel="noopener" class="btn bo">VIEW LIVE PAGE</a>}</div>
   <Flash error={r.error} success={r.ok} />
   <div class="kpis">
     <div class="card"><span class="lbl">SOLD</span><b>{num(c.sold)}{c.max_tickets ? ` / ${num(c.max_tickets)}` : ''}</b></div>

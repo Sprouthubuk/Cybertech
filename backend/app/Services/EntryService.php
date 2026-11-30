@@ -123,7 +123,8 @@ class EntryService
         $range = $comp->max_tickets ?? $comp->instant_win_range ?? 1000;
         $taken = InstantWin::query()->where('competition_id', $comp->id)->pluck('ticket_number')->all();
         $pool = array_values(array_diff(range(1, $range), $taken));
-        shuffle($pool);
+        // Cryptographically secure shuffle: instant-win positions must not be predictable.
+        $pool = (new \Random\Randomizer())->shuffleArray($pool);
 
         foreach ($prizes as $p) {
             for ($i = 0; $i < ($p['count'] ?? 1); $i++) {

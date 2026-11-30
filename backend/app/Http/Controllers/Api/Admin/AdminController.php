@@ -287,9 +287,10 @@ class AdminController extends Controller
     public function reviewPhoto(Request $r, PrizeClaim $claim, WalletService $wallet)
     {
         $data = $r->validate(['decision' => 'required|in:approve,reject', 'featured' => 'boolean']);
-        if ($claim->photo_status !== 'pending') throw ValidationException::withMessages(['decision' => 'There is no photo waiting for review.']);
-
-        DB::transaction(function () use ($claim, $data, $wallet) {
+        // Lock and re-check inside the transaction so a double click (or two admins) can't pay the reward twice.
+        DB::transaction(function () use (&$claim, $data, $wallet) {
+            $claim = PrizeClaim::query()->lockForUpdate()->findOrFail($claim->id);
+            if ($claim->photo_status !== 'pending') throw ValidationException::withMessages(['decision' => 'There is no photo waiting for review.']);
             if ($data['decision'] === 'approve') {
                 $credit = (int) Setting::get('winner_photo_credit_pence');
                 $claim->forceFill(['photo_status' => 'approved', 'photo_featured' => (bool) ($data['featured'] ?? true)])->save();

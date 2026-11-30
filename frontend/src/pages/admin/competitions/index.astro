@@ -22,7 +22,7 @@ const { competitions } = await adminApi(Astro)('/competitions?' + new URLSearchP
         <td>{num(c.sold)}{c.max_tickets ? ` / ${num(c.max_tickets)}` : ' (no cap)'}</td>
         <td>{c.instant_wins_total ? `${c.instant_wins_left} / ${c.instant_wins_total} left` : '—'}</td>
         <td class="mut">{dateTime(c.opens_at)}</td><td class="mut">{dateTime(c.closes_at)}</td>
-        <td><a href={`/admin/competitions/${c.id}`}>Edit</a> · <a href={`/competitions/${c.slug}`} target="_blank">View</a></td>
+        <td><a href={`/admin/competitions/${c.id}`}>Edit</a>{c.status !== 'draft' && <> · <a href={`/competitions/${c.slug}`} target="_blank" rel="noopener">View</a></>}</td>
       </tr>
     ))}
   </tbody></table></div>

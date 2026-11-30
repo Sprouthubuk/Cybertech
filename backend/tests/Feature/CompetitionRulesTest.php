@@ -167,6 +167,9 @@ class CompetitionRulesTest extends TestCase
         $before = $u->fresh()->wallet_pence;
         $this->actingAs($admin)->postJson("/api/admin/claims/{$claim->id}/photo", ['decision' => 'approve'])->assertOk()->assertJsonPath('claim.photo_status', 'approved');
         $this->assertSame($before + 150, $u->fresh()->wallet_pence);
+        // A second click (or second admin) can't pay the reward again.
+        $this->actingAs($admin)->postJson("/api/admin/claims/{$claim->id}/photo", ['decision' => 'approve'])->assertStatus(422);
+        $this->assertSame($before + 150, $u->fresh()->wallet_pence);
     }
 
     public function test_free_draw_is_uncapped_and_one_per_account(): void
@@ -447,5 +450,29 @@ class CompetitionRulesTest extends TestCase
         $winner = $this->player();
         $this->pay($winner, $this->buy($winner, $other, 3)->json('order.reference'))->assertJsonPath('order.status', 'paid');
         $this->pay($late, $ref2)->assertOk()->assertJsonPath('order.status', 'refund_due');
+    }
+
+    public function test_instant_wins_are_unique_in_range_and_every_prize_is_reachable(): void
+    {
+        $c = $this->comp(['type' => 'safe', 'max_tickets' => 60, 'max_per_user' => null, 'bundles' => []]);
+        app(\App\Services\EntryService::class)->seedInstantWins($c, [
+            ['name' => '£5 credit', 'type' => 'credit', 'value_pence' => 500, 'count' => 20],
+            ['name' => 'Headset', 'type' => 'physical', 'count' => 10],
+        ]);
+        $nums = \App\Models\InstantWin::where('competition_id', $c->id)->pluck('ticket_number');
+        $this->assertCount(30, $nums);
+        $this->assertCount(30, $nums->unique());
+        $this->assertTrue($nums->every(fn ($n) => $n >= 1 && $n <= 60));
+
+        // Sell the whole drop across several players: each prize lands on exactly one ticket.
+        foreach (range(1, 6) as $_) {
+            $u = $this->player();
+            $this->pay($u, $this->buy($u, $c, 10)->json('order.reference'))->assertJsonPath('order.status', 'paid');
+        }
+        $wins = \App\Models\InstantWin::where('competition_id', $c->id)->get();
+        $this->assertTrue($wins->every(fn ($w) => $w->ticket_id !== null), 'every prize was reachable');
+        $this->assertCount(30, $wins->pluck('ticket_id')->unique());
+        foreach ($wins as $w) $this->assertSame($w->ticket_number, \App\Models\Ticket::find($w->ticket_id)->number);
+        $this->assertSame(60, $c->tickets()->count());
     }
 }
