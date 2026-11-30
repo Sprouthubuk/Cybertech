@@ -81,7 +81,7 @@ class PublicController extends Controller
 
     public function quote(Request $r, CheckoutService $checkout)
     {
-        $data = $r->validate(['items' => 'array', 'items.*.competition_id' => 'required|integer', 'items.*.quantity' => 'required|integer|min:1|max:500', 'discount_code' => 'nullable|string', 'use_wallet' => 'boolean']);
+        $data = $r->validate(['items' => 'array|max:50', 'items.*.competition_id' => 'required|integer', 'items.*.quantity' => 'required|integer|min:1|max:500', 'discount_code' => 'nullable|string', 'use_wallet' => 'boolean']);
         $user = $r->user('sanctum');
         $q = $checkout->quote($data['items'] ?? [], $user, $data['discount_code'] ?? null, (bool) ($data['use_wallet'] ?? false));
         return [
@@ -110,6 +110,20 @@ class PublicController extends Controller
         return ['completed' => $drawn, 'upcoming' => $upcoming];
     }
 
+    /** Valid entries of a drawn drop in draw order, so anyone can map the winning index to a ticket. */
+    public function entries(string $slug)
+    {
+        $c = Competition::query()->where('slug', $slug)->with('draw')->firstOrFail();
+        abort_unless($c->draw?->drawn_at, 404);
+        $rows = ["index,ticket_number"];
+        Ticket::query()->where('competition_id', $c->id)->where('is_valid', true)->orderBy('number')->pluck('number')
+            ->each(function ($n, $i) use (&$rows) { $rows[] = $i.','.$n; });
+        return response(implode("\n", $rows)."\n", 200, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="'.$c->slug.'-entries.csv"',
+        ]);
+    }
+
     public function verify(string $code)
     {
         $norm = TicketCodes::normalise($code);
@@ -129,6 +143,7 @@ class PublicController extends Controller
             'instant_win' => $t->revealed_at && $t->instantWin ? $t->instantWin->prize_name : null,
             'draw_status' => $draw?->drawn_at ? ($isWinner ? 'winner' : 'not_drawn_winner') : 'pending',
             'check' => $draw?->drawn_at ? [
+                'competition_id' => $t->competition_id,
                 'seed' => $draw->seed,
                 'seed_hash' => $draw->seed_hash,
                 'entries' => $draw->entries_count,

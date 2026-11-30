@@ -108,3 +108,7 @@ Fill in `CASHFLOWS_CONFIGURATION_ID` / `CASHFLOWS_API_KEY` (Portal > Configurati
 - Final Vault PC specification and prize renders (placeholders in the seed data).
 - Cashflows credentials and webhook setup.
 - Real skill questions per drop (seed questions are examples).
+
+## Checking a draw independently
+
+Each completed draw on `/results` shows the seed, its SHA-256 fingerprint (published before the draw), the competition ID and an ENTRY LIST download (valid tickets in number order). `tools/verify-draw.py <seed> <fingerprint> <competition_id> entries.csv` re-computes the winner. Draws can't run while any player is still inside the basket hold paying for that drop, and payments that land after a drop is drawn are flagged `refund_due` rather than issued.

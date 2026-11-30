@@ -44,7 +44,7 @@ class CheckoutService
         foreach ($items as $i => $item) {
             $comp = Competition::query()->withCount('tickets')->find($item['competition_id'] ?? 0);
             if (! $comp || ! $comp->isPaid()) throw ValidationException::withMessages(["items.$i" => 'That drop is not available.']);
-            $qty = max(1, (int) ($item['quantity'] ?? 1));
+            $qty = min(500, max(1, (int) ($item['quantity'] ?? 1)));
             $line = $comp->priceFor($qty);
             $full = $qty * $comp->price_pence;
             $lines[] = [
@@ -112,6 +112,14 @@ class CheckoutService
                     $owned = $c->tickets()->where('user_id', $user->id)->count() + $this->reserved($c, $user);
                     if ($owned + $l['quantity'] > $c->max_per_user) throw ValidationException::withMessages(["items.$i" => "Max {$c->max_per_user} entries per player on {$c->title}."]);
                 }
+            }
+
+            // Limited-use codes: count unpaid orders still holding the code so the limit can't be overshot.
+            if ($q['discount_code'] && $q['discount_code']->max_uses !== null) {
+                $dc = DiscountCode::query()->lockForUpdate()->find($q['discount_code']->id);
+                $holding = Order::query()->where('discount_code_id', $dc->id)->where('status', 'pending')
+                    ->where('created_at', '>=', now()->subMinutes((int) Setting::get('basket_hold_minutes')))->count();
+                if ($dc->used + $holding >= $dc->max_uses) throw ValidationException::withMessages(['discount_code' => 'That discount code has been fully used.']);
             }
 
             if ($q['wallet_pence'] > 0 && $q['subtotal_pence'] < $q['min_basket_with_credit_pence']) {
@@ -183,8 +191,11 @@ class CheckoutService
             $items = $order->items()->with('competition')->get();
             $late = $order->status !== 'pending'; // expired / cancelled / failed: reservations were released
 
-            $fits = $items->every(function ($item) {
+            $fits = $items->every(function ($item) use ($order) {
                 $c = Competition::query()->lockForUpdate()->find($item->competition_id);
+                // Never add entries to a drop that has been drawn or unpublished, or from an order placed after it closed.
+                if (in_array($c->status, ['drawn', 'draft'], true)) return false;
+                if ($c->closes_at && $order->created_at->gt($c->closes_at)) return false;
                 return $c->max_tickets === null || $c->tickets()->count() + $item->quantity <= $c->max_tickets;
             });
             $walletOk = ! $late || $order->wallet_pence === 0 || $user->fresh()->wallet_pence >= $order->wallet_pence;

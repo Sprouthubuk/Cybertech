@@ -144,7 +144,7 @@ class PlayerController extends Controller
     public function checkout(Request $r, CheckoutService $checkout)
     {
         $data = $r->validate([
-            'items' => 'required|array|min:1',
+            'items' => 'required|array|min:1|max:50',
             'items.*.competition_id' => 'required|integer',
             'items.*.quantity' => 'required|integer|min:1|max:500',
             'items.*.skill_answer' => 'nullable|integer|min:0|max:9',

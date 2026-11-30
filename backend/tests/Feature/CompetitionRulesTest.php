@@ -384,4 +384,46 @@ class CompetitionRulesTest extends TestCase
         $this->actingAs($u)->post("/api/account/claims/{$claim->id}/photo", ['photo' => UploadedFile::fake()->image('ok.jpg', 800, 600)], ['Accept' => 'application/json'])->assertOk();
         Storage::disk('local')->assertExists($claim->fresh()->photo_path);
     }
+
+    public function test_limited_discount_code_counts_unpaid_holds(): void
+    {
+        $c = $this->comp();
+        \App\Models\DiscountCode::create(['code' => 'ONCE', 'type' => 'percent', 'value' => 10, 'max_uses' => 1, 'used' => 0, 'active' => true, 'min_basket_pence' => 0]);
+        $send = fn ($u) => $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 3, 'skill_answer' => 0]], 'discount_code' => 'once', 'agree' => true]);
+        $first = $send($this->player())->assertOk();
+        $this->assertSame(99, $first->json('order.discount_pence')); // 10% of 999, rounded down
+        $send($this->player())->assertStatus(422)->assertJsonValidationErrors('discount_code');
+    }
+
+    public function test_basket_size_and_merged_quantity_are_capped(): void
+    {
+        $c = $this->comp(['max_tickets' => null]);
+        $u = $this->player();
+        $this->actingAs($u)->postJson('/api/checkout', ['items' => array_fill(0, 51, ['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => 0]), 'agree' => true])
+            ->assertStatus(422)->assertJsonValidationErrors('items');
+        $r = $this->actingAs($u)->postJson('/api/checkout', ['items' => array_fill(0, 3, ['competition_id' => $c->id, 'quantity' => 500, 'skill_answer' => 0]), 'agree' => true])->assertOk();
+        $this->assertSame(500 * 349, $r->json('order.subtotal_pence'));
+    }
+
+    public function test_draw_waits_for_players_still_paying_and_drawn_drops_take_no_late_entries(): void
+    {
+        $c = $this->comp();
+        $paid = $this->buy($this->player(), $c, 3)->json('order.reference');
+        $this->pay(Order::where('reference', $paid)->first()->user, $paid)->assertOk();
+        $late = $this->player();
+        $ref = $this->buy($late, $c, 1)->json('order.reference');
+
+        $c->forceFill(['status' => 'closed'])->save();
+        $draws = app(DrawService::class);
+        $draws->prepare($c);
+        try { $draws->run($c); $this->fail('Draw ran while a player was paying.'); }
+        catch (\RuntimeException $e) { $this->assertStringContainsString('still paying', $e->getMessage()); }
+
+        $this->travel((int) \App\Models\Setting::get('basket_hold_minutes') + 1)->minutes();
+        $draws->run($c->fresh());
+        $this->assertSame(3, $c->draw()->first()->entries_count);
+
+        $this->pay($late, $ref)->assertOk()->assertJsonPath('order.status', 'refund_due');
+        $this->assertSame(3, $c->tickets()->count());
+    }
 }

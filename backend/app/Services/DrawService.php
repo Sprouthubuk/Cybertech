@@ -41,6 +41,13 @@ class DrawService
             if ($comp->status === 'live' && ! $soldOut && $comp->closes_at && $comp->closes_at->isFuture()) {
                 throw new RuntimeException('This drop is still open. Close it (or wait for the timer / sell-out) before drawing.');
             }
+            $paying = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->where('order_items.competition_id', $comp->id)->where('orders.status', 'pending')
+                ->where('orders.created_at', '>=', now()->subMinutes((int) \App\Models\Setting::get('basket_hold_minutes')))
+                ->distinct()->count('orders.id');
+            if ($paying > 0) {
+                throw new RuntimeException("$paying ".($paying === 1 ? 'player is' : 'players are').' still paying for entries in this drop. Try again in a few minutes so their entries are included.');
+            }
             if ($draw->wasRecentlyCreated) {
                 throw new RuntimeException('Commit the seed and publish its fingerprint before running the draw.');
             }

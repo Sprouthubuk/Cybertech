@@ -24,7 +24,7 @@ if (q) {
           <div><span class="lbl">HOLDER</span><span>{check.holder}</span></div>
           <div><span class="lbl">ISSUED</span><span>{dateTime(check.issued_at)}</span></div>
           <div><span class="lbl">STATUS</span><span class={check.draw_status === 'winner' ? 'ok' : ''}>{!check.is_valid ? 'Invalid (skill answer)' : check.draw_status === 'winner' ? 'WINNING TICKET' : check.draw_status === 'pending' ? 'Sealed · awaiting draw' : 'Drawn · not the winner'}{check.instant_win && ` · instant win: ${check.instant_win}`}</span></div>
-          {check.check && <div style="grid-column:1/-1"><span class="lbl">RE-CHECK THE MATHS</span><span class="mut" style="font-size:14px">Winner index = HMAC-SHA256(seed, competition id) mod {num(check.check.entries)} valid entries = <b class="ac">{check.check.winning_index}</b> (counting valid tickets in number order from 0). Seed: <span class="code" style="word-break:break-all;font-size:12px">{check.check.seed}</span></span></div>}
+          {check.check && <div style="grid-column:1/-1"><span class="lbl">RE-CHECK THE MATHS</span><span class="mut" style="font-size:14px">Winner index = HMAC-SHA256(key = seed, message = competition id {check.check.competition_id}), first 12 hex digits as a number, mod {num(check.check.entries)} valid entries = <b class="ac">{check.check.winning_index}</b> (counting valid tickets in number order from 0). Seed: <span class="code" style="word-break:break-all;font-size:12px">{check.check.seed}</span></span></div>}
         </div>
       ) : <div class="alert alert-err chs">We couldn't find that code. Check it and try again.</div>)}
     </section>
@@ -43,10 +43,11 @@ if (q) {
             <span class="lbl">{typeLabel[r.competition.type]} · DRAWN {date(r.draw.drawn_at)} · {num(r.draw.entries)} VALID ENTRIES</span>
             <span class="d" style="font-size:20px">{r.competition.title}</span>
             <span>Winner <b>{r.draw.winner}</b> · ticket #{String(r.draw.winning_number).padStart(4, '0')} · <span class="code">{r.draw.winning_code}</span></span>
-            <span class="mut" style="font-size:13px;word-break:break-all">Fingerprint {r.draw.seed_hash}<br />Seed {r.draw.seed}</span>
+            <span class="mut" style="font-size:13px;word-break:break-all">Competition ID {r.draw.competition_id} · Fingerprint {r.draw.seed_hash}<br />Seed {r.draw.seed}</span>
           </div>
           <div class="stack" style="gap:8px">
             <a href={`/results?code=${r.draw.winning_code}#verify`} class="btn btn-sm bt">VERIFY</a>
+            <a href={`/results/${r.competition.slug}/entries.csv`} class="btn btn-sm bo" download>ENTRY LIST</a>
             {r.draw.replay_url && <a href={r.draw.replay_url} class="btn btn-sm bo">WATCH REPLAY</a>}
           </div>
         </div>

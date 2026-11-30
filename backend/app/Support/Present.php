@@ -90,6 +90,7 @@ class Present
     public static function draw($d): array
     {
         return [
+            'competition_id' => $d->competition_id,
             'seed_hash' => $d->seed_hash,
             'seed' => $d->drawn_at ? $d->seed : null,
             'entries' => $d->entries_count,

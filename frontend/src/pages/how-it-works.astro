@@ -6,7 +6,7 @@ const faqs = [
   ['How are ticket numbers allocated?', 'At random from the remaining pool when your payment is confirmed. Each ticket gets a unique encrypted code (CTV-XXXX-XXXX-XXXX) sealed to that number.'],
   ['What is the skill question?', 'UK law requires a skill element. Each competition has a multiple-choice question. Incorrect answers mean those entries are not valid for the draw or instant wins.'],
   ['How do Safe instant wins work?', 'Instant-win ticket numbers are locked in before the drop opens. Every Safe entry is a Security Keycard: scratch it to reveal whether your code holds a prize. Credit wins go straight to your wallet.'],
-  ['How are main draws run?', 'Live on stream. We publish a SHA-256 fingerprint of a secret seed before the draw, then reveal the seed afterwards so anyone can re-check the winner on the results page.'],
+  ['How are main draws run?', 'Live on stream. We publish a SHA-256 fingerprint of a secret seed before the draw, then reveal the seed afterwards. The results page lists the seed, the competition ID and a downloadable list of valid entries, so anyone can re-check the winner.'],
   ['What is site credit?', 'Credit from instant wins, clearance bonuses and winner photos. Use it at checkout (minimum basket £' + ((s.min_basket_with_credit_pence ?? 299) / 100).toFixed(2) + '). It has no cash value.'],
   ['What is Vault Clearance?', `Earn ${s.points_per_pound ?? 100} points per £1 on paid entries. Silver and Gold unlock bonus credit and 24-hour early access to The Vault and The Safe.`],
   ['Is there a free way to enter?', 'Yes. Every paid drop has a free postal entry route, and the Launch Special is free to enter online.'],

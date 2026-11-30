@@ -14,6 +14,7 @@ Route::get('/competitions', [PublicController::class, 'competitions']);
 Route::get('/competitions/{slug}', [PublicController::class, 'competition']);
 Route::post('/basket/quote', [PublicController::class, 'quote']);
 Route::get('/results', [PublicController::class, 'results']);
+Route::get('/results/{slug}/entries', [PublicController::class, 'entries']);
 Route::get('/verify/{code}', [PublicController::class, 'verify'])->middleware('throttle:verify');
 Route::get('/winners', [PublicController::class, 'winners']);
 Route::get('/breaches', [PublicController::class, 'breaches']);
