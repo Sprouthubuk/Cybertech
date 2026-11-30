@@ -53,6 +53,7 @@ const user = locals.user!;
         <section class="safe-col">
           <div class="burst" data-burst></div>
           <img src="/images/safe-front.webp" alt="The Safe" class="safe door-idle" data-safe />
+          <p class="visually-hidden" role="status" data-sr></p>
           <div class="result chs" data-result-panel hidden>
             <span class="lbl" data-result-kicker>BREACH RESULT</span>
             <img data-result-img alt="" hidden />
@@ -183,6 +184,9 @@ const user = locals.user!;
       }
       panel.hidden = false;
       panel.classList.add('reveal');
+      // Announce the outcome for screen-reader users (the visual reveal is silent).
+      const sr = stage!.querySelector<HTMLElement>('[data-sr]');
+      if (sr) sr.textContent = [kicker.textContent, title.textContent, sub.textContent].filter(Boolean).join('. ');
       after.hidden = false;
       btn.textContent = 'KEYCARD DECRYPTED';
       const next = after.querySelector<HTMLAnchorElement>('[data-next]');
