@@ -37,19 +37,27 @@ class Omnisend
         return (bool) config('services.omnisend.key');
     }
 
+    /** Demo and test accounts (example.com, .test …) never reach the real Omnisend account. */
+    public static function reachable(User $u): bool
+    {
+        $domain = strtolower(substr(strrchr((string) $u->email, '@') ?: '', 1));
+        return $domain !== '' && ! in_array($domain, ['example.com', 'example.org', 'example.net'], true)
+            && ! preg_match('/\.(test|invalid|local|localhost|example)$/', $domain);
+    }
+
     /** Queue a contact create/update (one pending update per player is enough). */
     public function syncContact(User $user): void
     {
-        if (! $this->enabled() || ! $user->exists) return;
+        if (! $this->enabled() || ! $user->exists || ! self::reachable($user)) return;
         $pending = OmnisendOutbox::query()->where('user_id', $user->id)->where('kind', 'contact')->whereNull('sent_at')->where('attempts', 0)->exists();
         if (! $pending) OmnisendOutbox::create(['user_id' => $user->id, 'kind' => 'contact', 'available_at' => now()]);
     }
 
     /** Queue an event for a player. Contact details are refreshed first so flows have current data. */
-    public function event(User $user, string $name, array $properties = []): void
+    public function event(User $user, string $name, array $properties = [], bool $force = false): void
     {
-        if (! $this->enabled() || ! $user->exists) return;
-        if (in_array($name, self::MARKETING, true) && ! self::canMarket($user)) return;
+        if (! $this->enabled() || ! $user->exists || ! self::reachable($user)) return;
+        if (! $force && in_array($name, self::MARKETING, true) && ! self::canMarket($user)) return;
         $this->syncContact($user);
         OmnisendOutbox::create([
             'user_id' => $user->id, 'kind' => 'event', 'event_name' => $name, 'available_at' => now(),

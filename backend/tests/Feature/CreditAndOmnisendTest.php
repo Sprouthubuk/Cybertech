@@ -25,7 +25,7 @@ class CreditAndOmnisendTest extends TestCase
 
     private function player(array $o = []): User
     {
-        $u = User::create(['name' => 'P', 'first_name' => 'Pat', 'last_name' => 'Lee', 'email' => uniqid().'@x.com', 'password' => 'password', 'date_of_birth' => '1990-01-01', 'marketing_opt_in' => true]);
+        $u = User::create(['name' => 'P', 'first_name' => 'Pat', 'last_name' => 'Lee', 'email' => uniqid().'@mail.co.uk', 'password' => 'password', 'date_of_birth' => '1990-01-01', 'marketing_opt_in' => true]);
         $u->forceFill($o + ['email_consent_at' => now()])->save();
         return $u->refresh();
     }
@@ -172,5 +172,21 @@ class CreditAndOmnisendTest extends TestCase
         $this->actingAs($u)->putJson('/api/account/profile', ['sms_opt_in' => true])->assertStatus(422)->assertJsonValidationErrors('phone');
         $this->actingAs($u)->putJson('/api/account/profile', ['sms_opt_in' => true, 'phone' => '07700 900123'])->assertOk();
         $this->assertNotNull($u->fresh()->sms_consent_at);
+    }
+
+    public function test_demo_accounts_never_reach_omnisend(): void
+    {
+        $demo = $this->player(['email' => 'player@example.com']);
+        app(Omnisend::class)->event($demo, Omnisend::ORDER_PAID, []);
+        app(Omnisend::class)->syncContact($demo);
+        $this->assertSame(0, OmnisendOutbox::query()->count());
+    }
+
+    public function test_test_command_sends_every_event(): void
+    {
+        Http::fake(['api.omnisend.com/*' => Http::response([])]);
+        $u = $this->player(['marketing_opt_in' => false]);
+        $this->artisan('omnisend:test', ['email' => $u->email])->assertSuccessful();
+        Http::assertSentCount(12); // 1 contact + 11 events
     }
 }
