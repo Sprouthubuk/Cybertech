@@ -3,6 +3,7 @@ import Base from './Base.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import Ticker from '../components/Ticker.astro';
+import MarketingConsent from '../components/MarketingConsent.astro';
 interface Props { title?: string; description?: string; ticker?: boolean; wide?: boolean }
 const { title, description, ticker = true } = Astro.props;
 ---
@@ -14,4 +15,5 @@ const { title, description, ticker = true } = Astro.props;
     <main id="main"><slot /></main>
     <SiteFooter />
   </div>
+  <MarketingConsent />
 </Base>

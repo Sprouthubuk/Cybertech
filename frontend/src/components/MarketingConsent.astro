@@ -1,0 +1,105 @@
+---
+/**
+ * Cookie choice + Omnisend.
+ *
+ * Omnisend's on-site snippet (web tracking, sign-up forms, browse/cart abandonment) sets marketing cookies, so under
+ * UK PECR it only runs after the visitor says yes. The snippet James supplied is kept below as type="text/plain";
+ * the loader turns it into a real script once marketing cookies are accepted, passes the choice to Omnisend's
+ * consent API, and identifies a logged-in player so their browsing joins their Omnisend profile.
+ *
+ * The choice lives in a first-party cookie (ctv_consent=marketing|essential) for 6 months. "Cookie settings" in the
+ * footer (any [data-cookie-settings] link) opens the banner again.
+ * Banner wording is a placeholder until Sprintlaw's cookie policy is in.
+ */
+const brandId = (import.meta.env.OMNISEND_BRAND_ID as string | undefined) || process.env.OMNISEND_BRAND_ID || '6b0de195585e5f77e52a0bf0';
+const user = Astro.locals.user as { email?: string } | null;
+---
+<div class="ck" data-cookie-banner hidden role="region" aria-label="Cookie choices">
+  <p><b>Cookies.</b> We use essential cookies to run the site. With your OK we'll also use marketing cookies (Omnisend) to see which drops you look at and send you more relevant emails and offers. <a href="/policies/cookies">Cookie policy</a></p>
+  <div class="ck-b">
+    <button type="button" class="btn btn-sm bo" data-consent="essential">ESSENTIAL ONLY</button>
+    <button type="button" class="btn btn-sm bp" data-consent="marketing">ACCEPT ALL</button>
+  </div>
+</div>
+
+<!-- Omnisend snippet (brand ID from Omnisend > Store settings). Runs only after consent: see the loader below. -->
+<script type="text/plain" data-omnisend-snippet data-email={user?.email ?? ''} set:html={`
+        window.omnisend = window.omnisend || [];
+        omnisend.push(["brandID", ${JSON.stringify(brandId)}]);
+        omnisend.push(["track", "$pageViewed"]);
+        !function(){var e=document.createElement("script");
+        e.type="text/javascript",e.async=!0,
+        e.src="https://omnisnippet1.com/inshop/launcher-v2.js";
+        var t=document.getElementsByTagName("script")[0];
+        t.parentNode.insertBefore(e,t)}();
+`}></script>
+
+<script is:inline>
+(function () {
+  var NAME = 'ctv_consent';
+  var banner = document.querySelector('[data-cookie-banner]');
+  var snippet = document.querySelector('[data-omnisend-snippet]');
+  function read() { var m = document.cookie.match(/(?:^|; )ctv_consent=([^;]*)/); return m ? decodeURIComponent(m[1]) : null; }
+  function save(v) { document.cookie = NAME + '=' + v + '; Max-Age=' + 60 * 60 * 24 * 182 + '; Path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); }
+  var started = false;
+  function startOmnisend() {
+    if (started || !snippet) return;
+    started = true;
+    var s = document.createElement('script');
+    s.text = snippet.textContent;
+    document.body.appendChild(s);
+    // Tell Omnisend what was agreed, and link this browser to a logged-in player.
+    var tries = 0;
+    (function tell() {
+      var c = window.__omnisendCookieConsent;
+      if (c && c.getConsentAPI) {
+        c.getConsentAPI({ wait: true }).then(function (api) {
+          api.consentManager.setConsent({ necessary: true, analytics: true, marketing: true, preferences: true });
+        }).catch(function () {});
+      } else if (tries++ < 40) { return setTimeout(tell, 250); }
+    })();
+    var email = snippet.dataset.email;
+    if (email) {
+      var n = 0;
+      (function identify() {
+        if (window.omnisend && typeof window.omnisend.identifyContact === 'function') { try { window.omnisend.identifyContact({ email: email }); } catch (e) {} }
+        else if (n++ < 40) setTimeout(identify, 250);
+      })();
+    }
+  }
+  function apply(v) {
+    if (v === 'marketing') {
+      // Pages pre-rendered on hover don't count as visits until they are shown.
+      if (document.prerendering) document.addEventListener('prerenderingchange', startOmnisend, { once: true });
+      else startOmnisend();
+    } else if (started) {
+      // Withdrawn on this page: stop Omnisend now; it won't load on the next page.
+      var c = window.__omnisendCookieConsent;
+      if (c && c.getConsentAPI) c.getConsentAPI({ wait: true }).then(function (api) { api.consentManager.setConsent({ necessary: true, analytics: false, marketing: false, preferences: false }); }).catch(function () {});
+    }
+  }
+  var current = read();
+  if (current) apply(current); else if (banner) banner.hidden = false;
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-consent],[data-cookie-settings]') : null;
+    if (!t) return;
+    if (t.hasAttribute('data-cookie-settings')) { e.preventDefault(); if (banner) banner.hidden = false; return; }
+    var v = t.getAttribute('data-consent');
+    save(v);
+    if (banner) banner.hidden = true;
+    apply(v);
+  });
+})();
+</script>
+
+<style>
+  .ck{position:fixed;left:16px;right:16px;bottom:16px;z-index:60;max-width:720px;margin:0 auto;background:var(--panel);border:1px solid var(--line);padding:16px 18px;display:flex;gap:16px;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+  .ck[hidden]{display:none}
+  .ck p{margin:0;font-size:14px;line-height:1.5;color:var(--mut)}
+  .ck p b{color:var(--ink)}
+  .ck-b{display:flex;gap:8px;flex-shrink:0}
+  @media (max-width:640px){
+    .ck{flex-direction:column;align-items:stretch;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom))}
+    .ck-b .btn{flex:1}
+  }
+</style>
