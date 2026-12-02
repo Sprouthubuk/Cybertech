@@ -24,6 +24,7 @@ export function competitionPayload(f: Record<string, string>) {
   const options = [0, 1, 2, 3].map((i) => (f[`option_${i}`] ?? '').trim()).filter(Boolean);
   return {
     type: f.type, status: f.status, slug: f.slug || null, title: f.title, subtitle: f.subtitle || null, description: f.description || null,
+    prize_name: f.prize_name || null,
     image_url: f.image_url || null,
     gallery: (f.gallery ?? '').split('\n').map((s) => s.trim()).filter(Boolean),
     specs: (f.specs ?? '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [k, ...v] = l.split(':'); return { k: k.trim().toUpperCase(), v: v.join(':').trim() }; }),

@@ -42,17 +42,15 @@ class DatabaseSeeder extends Seeder
             'cash_alternative_pence' => 250000, 'featured' => true, 'sort' => 1,
         ]);
 
-        $safe = Competition::create([
-            'type' => 'safe', 'slug' => 'the-safe-rog-ally-x', 'title' => 'The Safe: ROG Ally X + instant wins',
+        $safe = Competition::create(array_merge([
+            'type' => 'safe',
             'subtitle' => 'Scratch keycard instant wins · weekly draw',
-            'description' => 'Every entry is issued as an encrypted CyberTech Security Keycard. Scratch it to decrypt the code: instant prizes and credit unlock on the spot. Every ticket is also in the weekly draw for the ASUS ROG Ally X.',
-            'image_url' => $img('prize-rog-ally-x.webp'),
             'price_pence' => 199, 'max_tickets' => 1500, 'max_per_user' => 150, 'bundles' => $safeBundles,
             'status' => 'live', 'opens_at' => now()->subDays(2), 'early_access_hours' => 24,
             'closes_at' => now()->addDays(5)->addHours(4), 'draw_at' => now()->addDays(5)->addHours(4),
             'skill_question' => 'How many sides does a hexagon have?', 'skill_options' => ['Five', 'Six', 'Eight'], 'skill_answer' => 1,
             'featured' => true, 'sort' => 2,
-        ]);
+        ], array_map(fn ($v) => is_string($v) && str_starts_with($v, '[') ? json_decode($v, true) : $v, \App\Support\LaunchContent::safeDropOne())));
         $entries->seedInstantWins($safe, [
             ['name' => 'GravaStar Mercury M2 Mouse', 'image_url' => $img('prize-mercury-m2.webp')],
             ['name' => 'GravaStar Alpha65 Charger', 'image_url' => $img('prize-gravastar-charger.webp')],
@@ -64,7 +62,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $free = Competition::create([
-            'type' => 'free', 'slug' => 'launch-special-asus-rog-xbox-ally', 'title' => 'Launch Special: ASUS ROG Xbox Ally',
+            'type' => 'free', 'slug' => 'launch-special-asus-rog-xbox-ally', 'title' => 'Launch Special: ASUS ROG Xbox Ally', 'prize_name' => 'ASUS ROG Xbox Ally',
             'subtitle' => 'Handheld gaming console, plus 75 instant site-credit drops hidden in the draw. No entry cap.',
             'description' => 'Claim one free ticket per account. No entry cap: drawn live on stream when the countdown ends.',
             'image_url' => $img('prize-rog-ally.webp'),

@@ -61,10 +61,10 @@ const rapidBundles = rapid[0]?.bundles ?? [];
 
     {free && (
       <section id="launch" class="launch ch">
-        <img decoding="async" src={free.image_url ?? ''} alt="ASUS ROG Xbox Ally handheld console" class="launch-img" />
+        <img decoding="async" src={free.image_url ?? ''} alt={free.prize_name ?? free.title} class="launch-img" />
         <div class="stack" style="gap:10px">
           <span class="lbl ok" style="font-size:14px;letter-spacing:.18em">LAUNCH SPECIAL · FREE ENTRY</span>
-          <h2 style="font-size:clamp(26px,3vw,38px);line-height:1.05;text-transform:uppercase">Win an ASUS ROG Xbox Ally <span class="ac">free</span></h2>
+          <h2 style="font-size:clamp(26px,3vw,38px);line-height:1.05;text-transform:uppercase">Win {/^[aeiou]/i.test(free.prize_name ?? '') ? 'an' : 'a'} {free.prize_name ?? 'the launch prize'} <span class="ac">free</span></h2>
           <p class="sub" style="margin:0">{free.subtitle}</p>
         </div>
         <div class="stack" style="gap:14px">
@@ -87,8 +87,8 @@ const rapidBundles = rapid[0]?.bundles ?? [];
             <div style="text-align:right"><div class="d ac" style="font-size:26px">{money(safe.price_pence)}</div><div class="lbl" style="font-size:13px">PER ENTRY · {num(safe.max_tickets)} CAP</div></div>
           </div>
           <div class="row" style="gap:20px">
-            <img decoding="async" src={safe.image_url ?? ''} alt="ASUS ROG Xbox Ally X" style="width:220px;height:auto;filter:drop-shadow(0 14px 24px rgba(0,0,0,.7))" />
-            <div style="flex:1 1 180px"><div class="lbl">MAIN PRIZE</div><div class="d" style="font-size:22px;line-height:1.15">ASUS ROG Ally X</div><div class="sub" style="font-size:15px">Plus {safe.instant_wins_left} of {safe.instant_wins_total} instant wins still sealed</div></div>
+            <img decoding="async" src={safe.image_url ?? ''} alt={safe.prize_name ?? safe.title} class="safe-main" style="width:220px;height:auto;filter:drop-shadow(0 14px 24px rgba(0,0,0,.7))" />
+            <div style="flex:1 1 180px"><div class="lbl">MAIN PRIZE</div><div class="d" style="font-size:22px;line-height:1.15">{safe.prize_name ?? safe.title}</div><div class="sub" style="font-size:15px">Plus {safe.instant_wins_left} of {safe.instant_wins_total} instant wins still sealed</div></div>
           </div>
           <div>
             <div class="lbl" style="margin-bottom:10px">INSTANT-WIN POOL</div>
@@ -257,7 +257,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
     .launch-img{max-width:260px}
     .safe,.rapid{padding:20px 16px;gap:16px}
     .safe>.between>div:last-child,.rapid>.between>div:last-child{text-align:left!important}
-    .safe img[alt="ASUS ROG Xbox Ally X"]{width:150px!important}
+    .safe .safe-main{width:150px!important}
     .pool{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
     .pool img,.pool b{height:44px}
     .pool span{font-size:12px}

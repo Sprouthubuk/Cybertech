@@ -74,8 +74,12 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
           {c.type === 'vault' && <img decoding="async" src="/images/mascot-sitting.webp" alt="" class="mascot hide-sm" />}
         </div>
         {(c.gallery?.length ?? 0) > 0 && (
-          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
-            {c.gallery!.map((g) => <div class="thumb chs"><img decoding="async" src={g} alt="" /></div>)}
+          <div class="gal" data-gallery style={`grid-template-columns:repeat(${Math.min(c.gallery!.length, 6)},minmax(0,1fr))`}>
+            {c.gallery!.map((g, i) => (
+              <button type="button" class={`thumb chs ${g === c.image_url ? 'on' : ''}`} data-src={g} aria-label={`Show prize image ${i + 1} of ${c.gallery!.length}`} aria-pressed={g === c.image_url ? 'true' : 'false'}>
+                <img decoding="async" src={g} alt={c.specs?.[i]?.v ?? ''} />
+              </button>
+            ))}
           </div>
         )}
       </div>
@@ -84,7 +88,7 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
       <div class="stack" style="gap:20px">
         <div class="lbl ok row" style="gap:8px;font-size:14px;letter-spacing:.16em"><span class="dot pulse"></span>{c.draw?.drawn_at ? 'DRAWN' : c.block === 'locked' ? 'EARLY ACCESS' : c.block === 'sold_out' ? 'SOLD OUT' : c.block === 'closed' ? 'CLOSED' : 'BREACH ACTIVE'} · {kicker.toUpperCase()}</div>
         {isSafe && <img decoding="async" src="/images/banner-safe.webp" alt="The Safe" class="sbanner" />}
-        <h1 class="h1">{isFree ? <>Win an <span class="ok">ASUS ROG Xbox Ally</span> for free</> : <>{c.type === 'vault' ? 'The ' : ''}<span class="ac">{titleMain.replace(/^The /, '')}</span></>}</h1>
+        <h1 class="h1">{isFree ? <>Win {/^[aeiou]/i.test(c.prize_name ?? '') ? 'an' : 'a'} <span class="ok">{c.prize_name ?? 'the launch prize'}</span> for free</> : <>{c.type === 'vault' ? 'The ' : ''}<span class="ac">{titleMain.replace(/^The /, '')}</span></>}</h1>
         <p class="sub" style="margin:0;font-size:17px">{c.subtitle}</p>
 
         <div class="card ch" style="padding:18px 20px">
@@ -193,6 +197,16 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
   )}
 </Site>
 <script>
+  // Prize gallery: tap a thumbnail to show it in the main image.
+  document.querySelectorAll<HTMLElement>('[data-gallery]').forEach((gal) => {
+    const main = gal.parentElement?.querySelector<HTMLImageElement>('.art .main');
+    gal.querySelectorAll<HTMLButtonElement>('[data-src]').forEach((btn) => btn.addEventListener('click', () => {
+      if (!main) return;
+      main.src = btn.dataset.src!;
+      main.alt = btn.querySelector('img')?.alt || main.alt;
+      gal.querySelectorAll('[data-src]').forEach((b) => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
+    }));
+  });
   // Show the enter bar only while the entry panel is off screen (phones only; the bar is hidden by CSS on wider screens).
   const bar = document.querySelector<HTMLElement>('[data-sbar]');
   const target = document.getElementById('enter');
@@ -220,7 +234,11 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
   .art.safe{background:linear-gradient(90deg,rgba(5,7,8,.5),rgba(5,7,8,.2)),url(/images/safe-front.webp) center/cover no-repeat,#0A0F11}
   .art .main{width:82%;height:auto;max-height:100%;object-fit:contain;position:relative;z-index:1}
   .mascot{position:absolute;right:8px;bottom:0;height:46%;z-index:2;filter:drop-shadow(0 12px 20px rgba(0,0,0,.7))}
-  .thumb{aspect-ratio:1/1;border:1px solid var(--line);background:#0A0F11;display:flex;align-items:center;justify-content:center;padding:10px}
+  .gal{display:grid;gap:10px}
+  .thumb{aspect-ratio:1/1;border:1px solid var(--line);background:#0A0F11;display:flex;align-items:center;justify-content:center;padding:8px;cursor:pointer;min-width:0;transition:border-color .2s}
+  .thumb:hover,.thumb.on{border-color:var(--teal)}
+  .thumb img{max-width:100%;max-height:100%;object-fit:contain}
+  @media (max-width:760px){.gal{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}}
   .h1{font-size:clamp(34px,4vw,52px);line-height:1.02;text-transform:uppercase}
   .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
   /* Mobile "enter" bar: appears once the entry panel scrolls away. */

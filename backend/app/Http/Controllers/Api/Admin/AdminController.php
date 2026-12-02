@@ -111,6 +111,7 @@ class AdminController extends Controller
             'slug' => ['nullable', 'alpha_dash', Rule::unique('competitions', 'slug')->ignore($c?->id)],
             'subtitle' => 'nullable|string|max:200',
             'description' => 'nullable|string',
+            'prize_name' => 'nullable|string|max:120',
             'image_url' => 'nullable|string|max:500',
             'gallery' => 'nullable|array',
             'gallery.*' => 'string|max:500',

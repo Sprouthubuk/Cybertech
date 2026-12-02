@@ -70,7 +70,7 @@ class DrawService
                 'image_url' => $comp->image_url,
             ]);
             DB::afterCommit(fn () => \App\Support\Mail::safely(fn () => $winner->user->notify(new \App\Notifications\PrizeWon($claim))));
-            app(Omnisend::class)->event($winner->user, Omnisend::MAIN_DRAW_WIN, Omnisend::winProps($comp->title, 'physical', $comp->cash_alternative_pence, $winner->code, $comp) + [
+            app(Omnisend::class)->event($winner->user, Omnisend::MAIN_DRAW_WIN, Omnisend::winProps($comp->prize_name ?? $comp->title, 'physical', $comp->cash_alternative_pence, $winner->code, $comp) + [
                 'winning_ticket_number' => $winner->number, 'valid_entries' => $count, 'results_url' => rtrim(config('services.frontend_url'), '/').'/results',
             ]);
 

@@ -22,6 +22,7 @@ class Present
             'slug' => $c->slug,
             'title' => $c->title,
             'subtitle' => $c->subtitle,
+            'prize_name' => $c->prize_name,
             'image_url' => $c->image_url,
             'price_pence' => $c->price_pence,
             'max_tickets' => $c->max_tickets,

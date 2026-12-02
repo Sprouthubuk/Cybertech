@@ -27,6 +27,7 @@ const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
         {c.image_url && <img src={c.image_url} alt="Current main image" style="max-height:90px;max-width:160px;object-fit:contain;align-self:flex-start;background:#0A0F11;border:1px solid var(--line);padding:6px" />}
         <label class="fld"><span class="lbl">…or image address</span><input name="image_url" class="inp" value={c.image_url} placeholder="/images/prize.webp" /></label>
       </div>
+      <label class="fld"><span class="lbl">Main prize name (homepage &amp; headings)</span><input name="prize_name" class="inp" value={c.prize_name} maxlength="120" placeholder="Nintendo Switch 2 Setup" /></label>
       <label class="fld"><span class="lbl">Gallery image URLs (one per line)</span><textarea name="gallery" class="inp" rows="2" style="min-height:42px">{(c.gallery ?? []).join('\n')}</textarea></label>
     </div>
     <label class="fld"><span class="lbl">Specs (one per line, "LABEL: value")</span><textarea name="specs" class="inp" rows="4" placeholder="GRAPHICS: [GPU to be confirmed]">{specs}</textarea></label>
