@@ -7,11 +7,16 @@ use App\Models\Competition;
 use App\Models\Order;
 use App\Models\PrizeClaim;
 use App\Models\Ticket;
+use App\Models\User;
+use App\Models\WalletTransaction;
 use App\Services\CheckoutService;
 use App\Services\EntryService;
+use App\Services\Omnisend;
 use App\Services\Payments\PaymentGateway;
+use App\Services\TierService;
 use App\Support\Present;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -38,8 +43,13 @@ class PlayerController extends Controller
     public function tickets(Request $r)
     {
         $q = Ticket::query()->where('user_id', $r->user()->id)->with(['competition', 'instantWin'])->latest();
-        if ($s = $r->query('search')) $q->where('code', 'like', '%'.strtoupper($s).'%');
-        if ($c = $r->query('competition')) $q->whereHas('competition', fn ($x) => $x->where('slug', $c));
+        if ($s = $r->query('search')) {
+            $q->where('code', 'like', '%'.strtoupper($s).'%');
+        }
+        if ($c = $r->query('competition')) {
+            $q->whereHas('competition', fn ($x) => $x->where('slug', $c));
+        }
+
         return ['tickets' => $q->limit(500)->get()->map(fn ($t) => Present::ticket($t))];
     }
 
@@ -47,13 +57,14 @@ class PlayerController extends Controller
     {
         $u = $r->user();
         $tx = $u->walletTransactions()->latest()->limit(100)->get();
+
         return [
             'balance_pence' => $u->wallet_pence,
             'won_pence' => (int) $u->walletTransactions()->whereIn('type', ['instant_win', 'photo_reward', 'tier_bonus'])->sum('amount_pence'),
             'spent_pence' => (int) -$u->walletTransactions()->where('type', 'purchase')->sum('amount_pence'),
             'transactions' => $tx->map(fn ($t) => ['amount_pence' => $t->amount_pence, 'balance_after_pence' => $t->balance_after_pence, 'type' => $t->type, 'description' => $t->description, 'credit_type' => $t->credit_type, 'expires_at' => $t->expires_at?->toIso8601String(), 'created_at' => $t->created_at->toIso8601String()]),
             // Credit that will expire, soonest first.
-            'expiring' => \App\Models\WalletTransaction::query()->where('user_id', $u->id)->openLots()->whereNotNull('expires_at')->orderBy('expires_at')->get()
+            'expiring' => WalletTransaction::query()->where('user_id', $u->id)->openLots()->whereNotNull('expires_at')->orderBy('expires_at')->get()
                 ->map(fn ($l) => ['remaining_pence' => $l->remaining_pence, 'credit_type' => $l->credit_type, 'expires_at' => $l->expires_at->toIso8601String(), 'description' => $l->description]),
         ];
     }
@@ -66,7 +77,9 @@ class PlayerController extends Controller
     public function updateClaim(Request $r, PrizeClaim $claim)
     {
         abort_unless($claim->user_id === $r->user()->id, 404);
-        if ($claim->status !== 'pending') throw ValidationException::withMessages(['claim' => 'This prize has already been verified. Contact support to change delivery details.']);
+        if ($claim->status !== 'pending') {
+            throw ValidationException::withMessages(['claim' => 'This prize has already been verified. Contact support to change delivery details.']);
+        }
         $data = $r->validate([
             'delivery_address' => 'sometimes|array',
             'delivery_address.line1' => 'required_with:delivery_address|string|max:120',
@@ -75,20 +88,28 @@ class PlayerController extends Controller
             'delivery_address.postcode' => 'required_with:delivery_address|string|max:12',
             'id_document' => 'sometimes|file|mimes:jpg,jpeg,png,webp,pdf|max:10240',
         ]);
-        if (isset($data['delivery_address'])) $claim->delivery_address = $data['delivery_address'];
-        if ($r->hasFile('id_document')) $claim->id_document_path = $r->file('id_document')->store('id-documents', 'local');
+        if (isset($data['delivery_address'])) {
+            $claim->delivery_address = $data['delivery_address'];
+        }
+        if ($r->hasFile('id_document')) {
+            $claim->id_document_path = $r->file('id_document')->store('id-documents', 'local');
+        }
         $claim->save();
+
         return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
     }
 
     public function uploadPhoto(Request $r, PrizeClaim $claim)
     {
         abort_unless($claim->user_id === $r->user()->id, 404);
-        if ($claim->photo_status === 'approved') throw ValidationException::withMessages(['photo' => 'You have already earned credit for this prize.']);
+        if ($claim->photo_status === 'approved') {
+            throw ValidationException::withMessages(['photo' => 'You have already earned credit for this prize.']);
+        }
         // Must decode as a real image (dimensions are read from the pixels), and is stored on the
         // private disk: photos are only ever streamed through the app, never served from the web root.
         $r->validate(['photo' => 'required|file|mimes:jpg,jpeg,png,webp|dimensions:min_width=100,min_height=100|max:10240']);
         $claim->forceFill(['photo_path' => $r->file('photo')->store('winner-photos', 'local'), 'photo_status' => 'pending'])->save();
+
         return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
     }
 
@@ -113,33 +134,41 @@ class PlayerController extends Controller
         // Logins match lower-case emails, and changing the sign-in email needs the current password.
         if (isset($data['email'])) {
             $data['email'] = strtolower($data['email']);
-            if ($data['email'] !== $u->email && ! \Illuminate\Support\Facades\Hash::check((string) ($data['current_password'] ?? ''), $u->password)) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['current_password' => 'Enter your current password to change your email.']);
+            if ($data['email'] !== $u->email && ! Hash::check((string) ($data['current_password'] ?? ''), $u->password)) {
+                throw ValidationException::withMessages(['current_password' => 'Enter your current password to change your email.']);
             }
         }
         unset($data['current_password']);
-        if (($data['sms_opt_in'] ?? false) && ! \App\Services\Omnisend::phone($data['phone'] ?? $u->phone)) {
+        if (($data['sms_opt_in'] ?? false) && ! Omnisend::phone($data['phone'] ?? $u->phone)) {
             throw ValidationException::withMessages(['phone' => 'Add a valid mobile number to get SMS alerts.']);
         }
         // A consent change (on or off) is timestamped so Omnisend keeps the newest choice.
         foreach (['marketing_opt_in' => 'email_consent_at', 'sms_opt_in' => 'sms_consent_at'] as $flag => $at) {
-            if (array_key_exists($flag, $data) && (bool) $data[$flag] !== (bool) $u->{$flag}) $u->{$at} = now();
+            if (array_key_exists($flag, $data) && (bool) $data[$flag] !== (bool) $u->{$flag}) {
+                $u->{$at} = now();
+            }
         }
         $u->fill($data);
-        if (isset($data['first_name']) || isset($data['last_name'])) $u->name = trim(($u->first_name ?? '').' '.($u->last_name ?? ''));
+        if (isset($data['first_name']) || isset($data['last_name'])) {
+            $u->name = trim(($u->first_name ?? '').' '.($u->last_name ?? ''));
+        }
         $u->save();
-        app(\App\Services\Omnisend::class)->syncContact($u);
+        app(Omnisend::class)->syncContact($u);
+
         return ['user' => Present::user($u)];
     }
 
     public function updatePassword(Request $r)
     {
         $data = $r->validate(['current_password' => 'required', 'password' => 'required|string|min:8|confirmed']);
-        if (! Hash::check($data['current_password'], $r->user()->password)) throw ValidationException::withMessages(['current_password' => 'Current password is incorrect.']);
+        if (! Hash::check($data['current_password'], $r->user()->password)) {
+            throw ValidationException::withMessages(['current_password' => 'Current password is incorrect.']);
+        }
         $r->user()->update(['password' => $data['password']]);
         // Sign out every other device that was using the old password.
         $current = $r->user()->currentAccessToken()?->id;
         $r->user()->tokens()->when($current, fn ($q) => $q->where('id', '!=', $current))->delete();
+
         return ['ok' => true];
     }
 
@@ -159,10 +188,15 @@ class PlayerController extends Controller
             }
             $u->monthly_limit_pence = $new;
         }
-        if (! empty($data['cooling_off_hours'])) $u->cooling_off_until = now()->addHours($data['cooling_off_hours']);
-        if (! empty($data['self_exclude_months'])) $u->self_excluded_until = now()->addMonths($data['self_exclude_months']);
+        if (! empty($data['cooling_off_hours'])) {
+            $u->cooling_off_until = now()->addHours($data['cooling_off_hours']);
+        }
+        if (! empty($data['self_exclude_months'])) {
+            $u->self_excluded_until = now()->addMonths($data['self_exclude_months']);
+        }
         $u->save();
-        app(\App\Services\Omnisend::class)->syncContact($u); // marks the player as suppressed from marketing
+        app(Omnisend::class)->syncContact($u); // marks the player as suppressed from marketing
+
         return ['user' => Present::user($u)];
     }
 
@@ -178,6 +212,7 @@ class PlayerController extends Controller
             'agree' => 'boolean',
         ]);
         [$order, $redirect] = $checkout->checkout($r->user(), $data['items'], $data['discount_code'] ?? null, (bool) ($data['use_wallet'] ?? false), (bool) ($data['agree'] ?? false));
+
         return ['order' => $this->order($order), 'redirect_url' => $redirect];
     }
 
@@ -195,18 +230,21 @@ class PlayerController extends Controller
                 $order = $checkout->cancel($order, $r->input('status') === 'failed' ? 'failed' : 'cancelled');
             }
         }
+
         return ['order' => $this->order($order->fresh())];
     }
 
     public function showOrder(Request $r, string $reference)
     {
         $order = Order::query()->where('reference', $reference)->where('user_id', $r->user()->id)->firstOrFail();
+
         return ['order' => $this->order($order)];
     }
 
     private function order(Order $o): array
     {
         $o->loadMissing(['items.competition', 'tickets.competition', 'tickets.instantWin']);
+
         return [
             'reference' => $o->reference,
             'status' => $o->status,
@@ -228,13 +266,14 @@ class PlayerController extends Controller
             $t->forceFill(['revealed_at' => now()])->save();
             // Announce instant wins once the keycard is scratched (so emails never spoil the reveal).
             if ($w = $t->instantWin) {
-                $lot = $w->prize_type === 'credit' ? \App\Models\WalletTransaction::query()->where('source_type', Ticket::class)->where('source_id', $t->id)->where('amount_pence', '>', 0)->first() : null;
-                app(\App\Services\Omnisend::class)->event($r->user(), \App\Services\Omnisend::INSTANT_WIN, \App\Services\Omnisend::winProps($w->prize_name, $w->prize_type, $w->value_pence, $t->code, $t->competition) + [
+                $lot = $w->prize_type === 'credit' ? WalletTransaction::query()->where('source_type', Ticket::class)->where('source_id', $t->id)->where('amount_pence', '>', 0)->first() : null;
+                app(Omnisend::class)->event($r->user(), Omnisend::INSTANT_WIN, Omnisend::winProps($w->prize_name, $w->prize_type, $w->value_pence, $t->code, $t->competition) + [
                     'credit_type' => $lot?->credit_type, 'credit_expires_at' => $lot?->expires_at?->toIso8601String(),
                     'wallet_credit_balance' => $r->user()->fresh()->wallet_pence / 100,
                 ]);
             }
         }
+
         return ['ticket' => Present::ticket($t->fresh(['competition', 'instantWin'])), 'next' => Ticket::query()->where('user_id', $r->user()->id)->whereNull('revealed_at')->where('is_valid', true)->where('competition_id', $t->competition_id)->value('code')];
     }
 
@@ -242,20 +281,31 @@ class PlayerController extends Controller
     {
         $data = $r->validate(['competition_id' => 'required|integer', 'skill_answer' => 'required|integer', 'agree' => 'accepted'], ['agree.accepted' => 'Please confirm you are 18+ and accept the terms.', 'skill_answer.required' => 'Answer the skill question to claim your ticket.']);
         $u = $r->user();
-        if ($reason = $u->isBlockedFromPlay()) throw ValidationException::withMessages(['account' => $reason]);
+        if ($reason = $u->isBlockedFromPlay()) {
+            throw ValidationException::withMessages(['account' => $reason]);
+        }
         $c = Competition::query()->withCount('tickets')->where('type', 'free')->findOrFail($data['competition_id']);
-        if ($c->entryBlockReason($u)) throw ValidationException::withMessages(['competition_id' => 'This free draw is closed.']);
-        $ticket = \Illuminate\Support\Facades\DB::transaction(function () use ($u, $c, $entries, $data) {
-            \App\Models\User::query()->lockForUpdate()->find($u->id); // one claim at a time per player
-            if ($c->tickets()->where('user_id', $u->id)->exists()) throw ValidationException::withMessages(['competition_id' => 'You have already claimed your free ticket.']);
-            return $entries->issue($c, $u, 1, null, (int) $data['skill_answer'] === $c->skill_answer)->first();
+        if ($c->entryBlockReason($u)) {
+            throw ValidationException::withMessages(['competition_id' => 'This free draw is closed.']);
+        }
+        $ticket = DB::transaction(function () use ($u, $c, $entries, $data) {
+            User::query()->lockForUpdate()->find($u->id); // one claim at a time per player
+            if ($c->tickets()->where('user_id', $u->id)->exists()) {
+                throw ValidationException::withMessages(['competition_id' => 'You have already claimed your free ticket.']);
+            }
+            try {
+                return $entries->issue($c, $u, 1, null, (int) $data['skill_answer'] === $c->skill_answer)->first();
+            } catch (\RuntimeException $e) {
+                throw ValidationException::withMessages(['competition_id' => $e->getMessage()]);
+            }
         });
-        app(\App\Services\Omnisend::class)->event($u, \App\Services\Omnisend::FREE_TICKET, [
+        app(Omnisend::class)->event($u, Omnisend::FREE_TICKET, [
             'access_code' => $ticket->code, 'ticket_number' => $ticket->number, 'competition' => $c->title,
-            'valid_entry' => (bool) $ticket->is_valid, 'clearance_tier' => \App\Services\TierService::progress($u)['tier_name'],
+            'valid_entry' => (bool) $ticket->is_valid, 'clearance_tier' => TierService::progress($u)['tier_name'],
             'draw_at' => $c->draw_at?->toIso8601String() ?? $c->closes_at?->toIso8601String(),
             'scratch_url' => rtrim(config('services.frontend_url'), '/').'/breach?code='.$ticket->code,
         ]);
+
         return response()->json(['ticket' => Present::ticket($ticket->load(['competition', 'instantWin']))], 201);
     }
 }

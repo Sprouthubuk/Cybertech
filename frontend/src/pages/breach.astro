@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
 import { api } from '../lib/api';
-import { money } from '../lib/format';
+import { money, ticketNo } from '../lib/format';
 import type { TicketView } from '../lib/types';
 
 const { locals, url } = Astro;
@@ -48,7 +48,7 @@ const user = locals.user!;
             <div class="between lbl" style="font-size:11px"><span>ACCESS LEVEL: {ticket.competition.type === 'free' ? 'LAUNCH' : 'SAFE'}</span><span>CARD {index >= 0 ? index + 1 : '–'} / {unrevealed.length || 1}</span></div>
           </div>
           <button class="btn btn-lg bp glow" data-scratch-btn>SCRATCH KEYCARD</button>
-          <p class="mut" style="margin:0;font-size:14px;text-align:center">Drag across the foil or press the button. Ticket #{String(ticket.number).padStart(4, '0')}.</p>
+          <p class="mut" style="margin:0;font-size:14px;text-align:center">Drag across the foil or press the button. Ticket {ticketNo(ticket.number)}.</p>
         </section>
 
         <!-- SAFE -->

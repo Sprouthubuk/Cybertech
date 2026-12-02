@@ -6,7 +6,7 @@ import SkillQuestion from '../../components/SkillQuestion.astro';
 import Flash from '../../components/Flash.astro';
 import Prize from '../../components/PrizeTile.astro';
 import { api, ApiError } from '../../lib/api';
-import { money, moneyShort, num, typeLabel, typeColor, date, dateTime } from '../../lib/format';
+import { money, moneyShort, num, typeLabel, typeColor, date, dateTime, ticketNo } from '../../lib/format';
 import type { Competition, TicketView } from '../../lib/types';
 
 const { slug } = Astro.params;
@@ -146,7 +146,7 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
               <thead><tr><th>ENCRYPTED CODE</th><th>TICKET NO.</th><th>ISSUED</th><th>STATUS</th></tr></thead>
               <tbody>{myTickets.map((t) => (
                 <tr>
-                  <td class="code">{t.code}</td><td style="font-family:'Chakra Petch',monospace">#{String(t.number).padStart(4, '0')}</td><td class="mut">{dateTime(t.created_at)}</td>
+                  <td class="code">{t.code}</td><td style="font-family:'Chakra Petch',monospace">{ticketNo(t.number)}</td><td class="mut">{dateTime(t.created_at)}</td>
                   <td class="lbl" style="font-size:13px">{!t.is_valid ? <span class="bad">INVALID ANSWER</span> : t.instant_win ? <span class="ok">WON {t.instant_win.prize_name.toUpperCase()}</span> : isSafe && !t.revealed ? <a href={`/breach?code=${t.code}`}>SCRATCH →</a> : c.draw?.winning_code === t.code ? <span class="ok">WINNER</span> : 'SEALED · IN DRAW'}</td>
                 </tr>
               ))}</tbody>
@@ -182,7 +182,7 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
       {tab === 'draw' && (
         <div class="card ch info-grid" style="margin-top:20px">
           <div><div class="d ac" style="font-size:17px">{c.draw_method ?? 'Live draw'}</div><div class="sub" style="font-size:15px">{isFree ? 'No entry cap. Drawn live on stream when the countdown ends.' : `Drawn live on stream ${c.draw_at ? `on ${date(c.draw_at)}` : 'when the timer ends'}${c.max_tickets ? ` or when all ${num(c.max_tickets)} tickets sell, whichever comes first` : ''}.`}</div></div>
-          <div><div class="d ac" style="font-size:17px">Verifiable result</div><div class="sub" style="font-size:15px">Before the draw we publish a fingerprint (SHA-256) of a secret seed. After the draw the seed is revealed so anyone can re-check the winning ticket. {c.draw?.seed_hash && <>Fingerprint: <span class="code" style="word-break:break-all;font-size:13px">{c.draw.seed_hash}</span></>}</div></div>
+          <div><div class="d ac" style="font-size:17px">Verifiable result</div><div class="sub" style="font-size:15px">Drawn on RaffleLabs Verity. The seed behind this drop was locked in when it went live, and the winner comes from a public drand round nobody can know in advance. Anyone can re-check it afterwards. {c.draw?.verity_ref && <><a href={`/verify/${c.draw.verity_ref}`}>{c.draw.verity_ref}</a> · </>}{c.draw?.seed_hash && <>Fingerprint: <span class="code" style="word-break:break-all;font-size:13px">{c.draw.seed_hash}</span></>}</div></div>
           <div><div class="d ac" style="font-size:17px">Free postal entry</div><div class="sub" style="font-size:15px">Send your name, email, the drop name and your answer to the skill question on an unenclosed postcard to {s.postal_entry_address}. One entry per postcard. <a href="/policies/postal-entry">Full rules</a>.</div></div>
           <div><div class="d ac" style="font-size:17px">Skill question</div><div class="sub" style="font-size:15px">Every entry must answer a multiple-choice skill question correctly to be valid. Incorrect answers are not entered into the draw.</div></div>
         </div>

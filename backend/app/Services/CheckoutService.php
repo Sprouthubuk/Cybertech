@@ -6,11 +6,15 @@ use App\Models\Competition;
 use App\Models\DiscountCode;
 use App\Models\Order;
 use App\Models\Setting;
+use App\Models\Ticket;
 use App\Models\User;
+use App\Notifications\OrderConfirmed;
 use App\Services\Payments\PaymentGateway;
+use App\Support\Mail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RaffleLabs\Verity\Facades\Verity;
 
 class CheckoutService
 {
@@ -43,7 +47,9 @@ class CheckoutService
         $items = array_values($merged);
         foreach ($items as $i => $item) {
             $comp = Competition::query()->withCount('tickets')->find($item['competition_id'] ?? 0);
-            if (! $comp || ! $comp->isPaid()) throw ValidationException::withMessages(["items.$i" => 'That drop is not available.']);
+            if (! $comp || ! $comp->isPaid()) {
+                throw ValidationException::withMessages(["items.$i" => 'That drop is not available.']);
+            }
             $qty = min(500, max(1, (int) ($item['quantity'] ?? 1)));
             $line = $comp->priceFor($qty);
             $full = $qty * $comp->price_pence;
@@ -63,7 +69,9 @@ class CheckoutService
         $discountCode = null;
         if ($code) {
             $discountCode = DiscountCode::query()->where('code', strtoupper(trim($code)))->first();
-            if (! $discountCode || ! $discountCode->isUsable($subtotal)) throw ValidationException::withMessages(['discount_code' => 'That discount code is not valid.']);
+            if (! $discountCode || ! $discountCode->isUsable($subtotal)) {
+                throw ValidationException::withMessages(['discount_code' => 'That discount code is not valid.']);
+            }
             $discount = $discountCode->discountFor($subtotal);
         }
 
@@ -87,9 +95,15 @@ class CheckoutService
     /** Create the order and start payment. Returns [order, redirect_url|null]. */
     public function checkout(User $user, array $items, ?string $code, bool $useWallet, bool $agreed): array
     {
-        if (! $agreed) throw ValidationException::withMessages(['agree' => 'Please confirm you are 18+ and accept the terms.']);
-        if ($reason = $user->isBlockedFromPlay()) throw ValidationException::withMessages(['account' => $reason]);
-        if (empty($items)) throw ValidationException::withMessages(['items' => 'Your basket is empty.']);
+        if (! $agreed) {
+            throw ValidationException::withMessages(['agree' => 'Please confirm you are 18+ and accept the terms.']);
+        }
+        if ($reason = $user->isBlockedFromPlay()) {
+            throw ValidationException::withMessages(['account' => $reason]);
+        }
+        if (empty($items)) {
+            throw ValidationException::withMessages(['items' => 'Your basket is empty.']);
+        }
 
         // Everything from the availability check to the order insert runs under a row lock on each
         // competition, so parallel checkouts can't both claim the last tickets (holds count as sold).
@@ -103,14 +117,20 @@ class CheckoutService
 
             foreach ($q['lines'] as $i => $l) {
                 $c = $l['competition'];
-                if ($l['block']) throw ValidationException::withMessages(["items.$i" => $this->blockMessage($l['block'], $c, $user)]);
-                if ($l['skill_answer'] === null) throw ValidationException::withMessages(["items.$i.skill_answer" => "Answer the skill question for {$c->title}."]);
+                if ($l['block']) {
+                    throw ValidationException::withMessages(["items.$i" => $this->blockMessage($l['block'], $c, $user)]);
+                }
+                if ($l['skill_answer'] === null) {
+                    throw ValidationException::withMessages(["items.$i.skill_answer" => "Answer the skill question for {$c->title}."]);
+                }
                 if ($l['available'] !== null && $l['quantity'] > $l['available']) {
                     throw ValidationException::withMessages(["items.$i" => $l['available'] > 0 ? "Only {$l['available']} tickets left for {$c->title}." : "{$c->title} is sold out."]);
                 }
                 if ($c->max_per_user) {
                     $owned = $c->tickets()->where('user_id', $user->id)->count() + $this->reserved($c, $user);
-                    if ($owned + $l['quantity'] > $c->max_per_user) throw ValidationException::withMessages(["items.$i" => "Max {$c->max_per_user} entries per player on {$c->title}."]);
+                    if ($owned + $l['quantity'] > $c->max_per_user) {
+                        throw ValidationException::withMessages(["items.$i" => "Max {$c->max_per_user} entries per player on {$c->title}."]);
+                    }
                 }
             }
 
@@ -119,7 +139,9 @@ class CheckoutService
                 $dc = DiscountCode::query()->lockForUpdate()->find($q['discount_code']->id);
                 $holding = Order::query()->where('discount_code_id', $dc->id)->where('status', 'pending')
                     ->where('created_at', '>=', now()->subMinutes((int) Setting::get('basket_hold_minutes')))->count();
-                if ($dc->used + $holding >= $dc->max_uses) throw ValidationException::withMessages(['discount_code' => 'That discount code has been fully used.']);
+                if ($dc->used + $holding >= $dc->max_uses) {
+                    throw ValidationException::withMessages(['discount_code' => 'That discount code has been fully used.']);
+                }
             }
 
             if ($q['wallet_pence'] > 0 && $q['subtotal_pence'] < $q['min_basket_with_credit_pence']) {
@@ -158,11 +180,13 @@ class CheckoutService
                     'skill_correct' => $l['skill_answer'] === $l['competition']->skill_answer,
                 ]);
             }
+
             return $order;
         }, 3);
 
         if ($order->total_pence === 0) {
             $this->fulfil($order);
+
             return [$order->fresh(), null];
         }
         app(Omnisend::class)->event($user, Omnisend::CHECKOUT_STARTED, self::orderEventProps($order));
@@ -174,6 +198,7 @@ class CheckoutService
             $this->cancel($order, 'failed');
             throw ValidationException::withMessages(['payment' => 'We couldn\'t reach the payment provider. No money has been taken, please try again.']);
         }
+
         return [$order->fresh(), $redirect];
     }
 
@@ -186,7 +211,9 @@ class CheckoutService
     {
         $result = DB::transaction(function () use ($order, $paymentRef) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
-            if (in_array($order->status, ['paid', 'refund_due', 'refunded'], true)) return $order;
+            if (in_array($order->status, ['paid', 'refund_due', 'refunded'], true)) {
+                return $order;
+            }
 
             $user = $order->user;
             $items = $order->items()->with('competition')->get();
@@ -195,9 +222,22 @@ class CheckoutService
             $fits = $items->every(function ($item) use ($order) {
                 $c = Competition::query()->lockForUpdate()->find($item->competition_id);
                 // Never add entries to a drop that has been drawn or unpublished, or from an order placed after it closed.
-                if (in_array($c->status, ['drawn', 'draft'], true)) return false;
-                if ($c->closes_at && $order->created_at->gt($c->closes_at)) return false;
-                return $c->max_tickets === null || $c->tickets()->count() + $item->quantity <= $c->max_tickets;
+                if (in_array($c->status, ['drawn', 'draft'], true)) {
+                    return false;
+                }
+                if ($c->closes_at && $order->created_at->gt($c->closes_at)) {
+                    return false;
+                }
+                // Valid entries take engine ticket numbers (VerityBridge::capacity: the cap, or the instant-win range).
+                if (! $item->skill_correct) {
+                    return true;
+                }
+                // The engine has closed the drop (closing time passed, sold out or drawn live): no late entries.
+                if ($c->verity_ref && Verity::competition($c->verity_ref)->status !== 'live') {
+                    return false;
+                }
+
+                return $c->tickets()->where('is_valid', true)->count() + $item->quantity <= VerityBridge::capacity($c);
             });
             $walletOk = ! $late || $order->wallet_pence === 0 || $user->fresh()->wallet_pence >= $order->wallet_pence;
 
@@ -206,6 +246,7 @@ class CheckoutService
                 if (! $late && $order->wallet_pence > 0) {
                     $this->wallet->adjust($user, $order->wallet_pence, 'refund', 'Refund: order '.$order->reference, $order);
                 }
+
                 return $order;
             }
 
@@ -231,9 +272,10 @@ class CheckoutService
         }, 3);
 
         if ($result->status === 'paid' && $result->wasChanged('status')) {
-            \App\Support\Mail::safely(fn () => $result->user->notify(new \App\Notifications\OrderConfirmed($result)));
+            Mail::safely(fn () => $result->user->notify(new OrderConfirmed($result)));
             app(Omnisend::class)->event($result->user, Omnisend::ORDER_PAID, self::orderEventProps($result, true));
         }
+
         return $result;
     }
 
@@ -242,13 +284,18 @@ class CheckoutService
     {
         return DB::transaction(function () use ($order, $status) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
-            if ($order->status !== 'pending') return $order;
+            if ($order->status !== 'pending') {
+                return $order;
+            }
             $order->forceFill(['status' => $status])->save();
             // Timed out on the payment page: the abandoned-checkout flow picks this up.
-            if ($status === 'expired') app(Omnisend::class)->event($order->user, Omnisend::CHECKOUT_ABANDONED, self::orderEventProps($order));
+            if ($status === 'expired') {
+                app(Omnisend::class)->event($order->user, Omnisend::CHECKOUT_ABANDONED, self::orderEventProps($order));
+            }
             if ($order->wallet_pence > 0) {
                 $this->wallet->adjust($order->user, $order->wallet_pence, 'refund', 'Credit returned: order '.$order->reference.' '.$status, $order);
             }
+
             return $order;
         });
     }
@@ -271,10 +318,11 @@ class CheckoutService
             'items' => $order->items->map(fn ($i) => ['title' => $i->competition->title, 'type' => $i->competition->type, 'quantity' => $i->quantity, 'price' => $i->line_pence / 100, 'url' => $front.'/competitions/'.$i->competition->slug, 'image_url' => str_starts_with((string) $i->competition->image_url, 'http') ? $i->competition->image_url : $front.$i->competition->image_url])->values()->all(),
         ];
         if ($withCodes) {
-            $props['ticket_codes'] = \App\Models\Ticket::query()->where('order_id', $order->id)->orderBy('id')->limit(100)->pluck('code')->all();
+            $props['ticket_codes'] = Ticket::query()->where('order_id', $order->id)->orderBy('id')->limit(100)->pluck('code')->all();
             $props['has_keycards'] = $order->items->contains(fn ($i) => $i->competition->type === 'safe');
             $props['scratch_url'] = $front.'/breach';
         }
+
         return $props;
     }
 
@@ -284,7 +332,10 @@ class CheckoutService
         $q = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->where('order_items.competition_id', $c->id)->where('orders.status', 'pending')
             ->where('orders.created_at', '>=', now()->subMinutes((int) Setting::get('basket_hold_minutes')));
-        if ($only) $q->where('orders.user_id', $only->id);
+        if ($only) {
+            $q->where('orders.user_id', $only->id);
+        }
+
         return (int) $q->sum('order_items.quantity');
     }
 

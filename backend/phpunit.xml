@@ -31,6 +31,10 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="VERITY_BEACON" value="local"/>
+        <env name="VERITY_SEED_KEY" value="base64:dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHQ="/>
+        <env name="VERITY_OWNER_PEPPER" value="test-only-pepper"/>
+        <env name="VERITY_REF_PREFIX" value="VAULT-"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
     </php>
 </phpunit>

@@ -1,0 +1,24 @@
+---
+import Site from '../../layouts/Site.astro';
+import PageHead from '../../components/PageHead.astro';
+const ref = Astro.params.ref ?? '';
+if (!/^[A-Za-z0-9-]{1,60}$/.test(ref)) return Astro.redirect('/results');
+---
+<Site title={`Verify draw ${ref}`} description="Re-check a CyberTech Vaults draw in your own browser with RaffleLabs Verity.">
+  <div class="wrap">
+    <PageHead kicker="RAFFLELABS VERITY" title={`Verify ${ref}`} sub="Every check below runs in your browser, from the published record, with code you can read. Nothing is taken on trust from our server." />
+    <section class="card-g ch stack" style="gap:14px">
+      <div class="mut" style="font-size:15px;line-height:1.6">
+        <b>How this draw works.</b> When the drop went live, a secret seed was locked in and its SHA-256 fingerprint published, and the instant-win table was fixed from it.
+        At the close the valid entries were frozen and fingerprinted, and the draw was tied to a future round of <a href="https://drand.love" rel="noopener">drand</a>, a public random number nobody can know in advance.
+        Once that round was published, it was combined with the seed to pick the winner, and the seed was revealed. The panel below re-runs all of it.
+      </div>
+      <verity-verify src={`/verify/${ref}.json`} class="vv"></verity-verify>
+    </section>
+    <p class="mut" style="font-size:13px;margin-top:16px">You can also check the record offline with the independent Python or PHP verifiers. <a href={`/verify/${ref}.json`} download={`${ref}.json`}>Download the record</a> · <a href="/results">All results</a></p>
+  </div>
+</Site>
+<script type="module" src="/vendor/verity/verify-page/verity-verify.js" is:inline></script>
+<style>
+  .vv{display:block;--verity-ok:var(--ok,#3ddc97);--verity-bad:#ff5c7a;--verity-muted:var(--mut,#9aa4b2);--verity-font:inherit;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+</style>

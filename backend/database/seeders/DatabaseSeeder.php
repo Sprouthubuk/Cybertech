@@ -4,11 +4,16 @@ namespace Database\Seeders;
 
 use App\Models\Competition;
 use App\Models\DiscountCode;
+use App\Models\Order;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Services\CheckoutService;
-use App\Services\DrawService;
 use App\Services\EntryService;
+use App\Services\VerityBridge;
+use App\Support\LaunchContent;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
+use RaffleLabs\Verity\Facades\Verity;
 
 /**
  * Launch content from the V2 designs plus a little demo activity.
@@ -16,7 +21,7 @@ use Illuminate\Database\Seeder;
  */
 class DatabaseSeeder extends Seeder
 {
-    public function run(EntryService $entries, CheckoutService $checkout, DrawService $draws): void
+    public function run(EntryService $entries, CheckoutService $checkout): void
     {
         $img = fn (string $f) => '/images/'.$f;
         $vaultBundles = [['qty' => 3, 'price_pence' => 999], ['qty' => 5, 'price_pence' => 1649], ['qty' => 10, 'price_pence' => 3199]];
@@ -50,7 +55,7 @@ class DatabaseSeeder extends Seeder
             'closes_at' => now()->addDays(5)->addHours(4), 'draw_at' => now()->addDays(5)->addHours(4),
             'skill_question' => 'How many sides does a hexagon have?', 'skill_options' => ['Five', 'Six', 'Eight'], 'skill_answer' => 1,
             'featured' => true, 'sort' => 2,
-        ], array_map(fn ($v) => is_string($v) && str_starts_with($v, '[') ? json_decode($v, true) : $v, \App\Support\LaunchContent::safeDropOne())));
+        ], array_map(fn ($v) => is_string($v) && str_starts_with($v, '[') ? json_decode($v, true) : $v, LaunchContent::safeDropOne())));
         $entries->seedInstantWins($safe, [
             ['name' => 'GravaStar Mercury M2 Mouse', 'image_url' => $img('prize-mercury-m2.webp')],
             ['name' => 'GravaStar Alpha65 Charger', 'image_url' => $img('prize-gravastar-charger.webp')],
@@ -115,11 +120,16 @@ class DatabaseSeeder extends Seeder
 
         DiscountCode::create(['code' => 'LAUNCH10', 'type' => 'percent', 'value' => 10, 'max_uses' => 500]);
 
+        // Every live drop is published to RaffleLabs Verity: seed committed, instant-win table fixed.
+        Competition::query()->where('status', 'live')->orderBy('id')->each(fn (Competition $c) => app(VerityBridge::class)->ensurePublished($c));
+
         // Demo players and activity: always locally; on a server only when DEMO_ACTIVITY=true (preview/staging).
         $production = app()->environment('production');
-        if ($production && ! filter_var(env('DEMO_ACTIVITY', false), FILTER_VALIDATE_BOOL)) return;
+        if ($production && ! filter_var(env('DEMO_ACTIVITY', false), FILTER_VALIDATE_BOOL)) {
+            return;
+        }
         // On a server the demo accounts get unguessable passwords, so nobody can sign in as them.
-        $demoPassword = $production ? \Illuminate\Support\Str::random(40) : 'password';
+        $demoPassword = $production ? Str::random(40) : 'password';
 
         $names = [['Ryan', 'K', 'vaultbreaker_ryan'], ['Sophie', 'M', 'sophieplays'], ['Jamie', 'T', 'jt_extracts'], ['Priya', 'S', 'priya_gg'], ['Callum', 'R', 'cal_r'], ['Megan', 'L', 'megz_loot']];
         $players = collect($names)->map(fn ($n) => User::query()->create(['name' => "$n[0] $n[1]", 'first_name' => $n[0], 'last_name' => $n[1], 'username' => $n[2], 'email' => strtolower($n[0]).'@example.com', 'password' => $demoPassword, 'date_of_birth' => '1995-05-05']));
@@ -129,14 +139,16 @@ class DatabaseSeeder extends Seeder
         // Seed orders skip the payment page and are fulfilled directly.
         $buy = function (User $u, Competition $c, int $qty) use ($checkout) {
             $line = $c->priceFor($qty);
-            $o = \App\Models\Order::create(['user_id' => $u->id, 'reference' => 'CTV-'.strtoupper(\Illuminate\Support\Str::random(8)), 'subtotal_pence' => $line, 'total_pence' => $line, 'gateway' => 'seed', 'created_at' => now()->subHours(rand(1, 72))]);
+            $o = Order::create(['user_id' => $u->id, 'reference' => 'CTV-'.strtoupper(Str::random(8)), 'subtotal_pence' => $line, 'total_pence' => $line, 'gateway' => 'seed', 'created_at' => now()->subHours(rand(1, 72))]);
             $o->items()->create(['competition_id' => $c->id, 'quantity' => $qty, 'line_pence' => $line, 'skill_answer' => $c->skill_answer, 'skill_correct' => true]);
             $checkout->fulfil($o, 'SEED');
         };
         foreach ($players as $i => $p) {
             $buy($p, $vault, [10, 5, 10, 3, 10, 5][$i] * 12);
             $buy($p, $safe, [10, 10, 5, 10, 3, 10][$i] * 13);
-            foreach ($rapidComps as $j => $rc) $buy($p, $rc, [10, 5, 3, 10][($i + $j) % 4] + 10);
+            foreach ($rapidComps as $j => $rc) {
+                $buy($p, $rc, [10, 5, 3, 10][($i + $j) % 4] + 10);
+            }
             $entries->issue($free, $p, 1);
             $buy($p, $past, 120);
         }
@@ -165,14 +177,16 @@ class DatabaseSeeder extends Seeder
         }
 
         // Reveal everyone's keycards except the demo player's, so the board shows breaches.
-        \App\Models\Ticket::query()->where('user_id', '!=', $demo->id)->update(['revealed_at' => now()]);
+        Ticket::query()->where('user_id', '!=', $demo->id)->update(['revealed_at' => now()]);
 
-        $past->update(['status' => 'closed', 'closes_at' => now()->subDays(6)]);
-        $draws->prepare($past);
-        $draws->run($past);
-
-        $drawnRapid->update(['status' => 'closed', 'closes_at' => now()->subDay(), 'draw_at' => now()->subDay()]);
-        $draws->prepare($drawnRapid);
-        $draws->run($drawnRapid->fresh());
+        // Demo history: close two drops through Verity. With drand (servers) the scheduler draws them about a
+        // minute later, once the committed round is public; locally (VERITY_BEACON=local) they are drawn now.
+        foreach ([$past, $drawnRapid] as $c) {
+            Verity::close($c->fresh()->verity_ref, 'Preview: demo drop closed to show a completed draw');
+            if (config('verity.beacon') === 'local') {
+                Verity::draw($c->fresh()->verity_ref);
+            }
+            app(VerityBridge::class)->sync($c->fresh());
+        }
     }
 }

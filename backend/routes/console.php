@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Schedule;
+use RaffleLabs\Verity\Facades\Verity;
 
 // Server cron: * * * * * cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1
 Schedule::command('ctv:close-competitions')->everyMinute()->withoutOverlapping();
@@ -13,3 +14,7 @@ Schedule::command('ctv:credit-expiry')->everyFifteenMinutes()->withoutOverlappin
 Schedule::command('ctv:closing-alerts')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('omnisend:flush')->everyMinute()->withoutOverlapping();
 Schedule::command('omnisend:flush --prune --limit=0')->daily();
+
+// RaffleLabs Verity: publish scheduled drops, close at the closing time, draw once the committed drand round is
+// out, redraws, audit-chain checks and anchors. verity:process-due must run every minute.
+Verity::schedule(app(Illuminate\Console\Scheduling\Schedule::class));

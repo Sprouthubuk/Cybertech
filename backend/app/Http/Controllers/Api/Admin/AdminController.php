@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Competition;
 use App\Models\ContactMessage;
 use App\Models\DiscountCode;
-use App\Models\InstantWin;
 use App\Models\Order;
 use App\Models\PrizeClaim;
 use App\Models\Setting;
@@ -15,13 +14,19 @@ use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\DrawService;
 use App\Services\EntryService;
+use App\Services\Omnisend;
+use App\Services\VerityBridge;
 use App\Services\WalletService;
 use App\Support\Present;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use RaffleLabs\Verity\Engine\VerityException;
+use RaffleLabs\Verity\Facades\Verity;
 use RuntimeException;
 
 class AdminController extends Controller
@@ -33,8 +38,9 @@ class AdminController extends Controller
     {
         $r->validate(['image' => 'required|file|mimes:jpg,jpeg,png,webp|mimetypes:image/jpeg,image/png,image/webp|max:8192|dimensions:max_width=6000,max_height=6000']);
         $file = $r->file('image');
-        $name = \Illuminate\Support\Str::uuid()->toString().'.'.strtolower($file->extension() === 'jpeg' ? 'jpg' : $file->extension());
+        $name = Str::uuid()->toString().'.'.strtolower($file->extension() === 'jpeg' ? 'jpg' : $file->extension());
         $file->storeAs('prize-images', $name, 'local');
+
         return ['url' => '/media/prize-images/'.$name];
     }
 
@@ -69,10 +75,12 @@ class AdminController extends Controller
         $rows = Competition::query()->withCount('tickets')->get()->map(function ($c) use ($from) {
             $items = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
                 ->where('orders.status', 'paid')->where('orders.paid_at', '>=', $from)->where('order_items.competition_id', $c->id);
+
             return ['title' => $c->title, 'type' => $c->type, 'tickets' => $c->tickets_count, 'max_tickets' => $c->max_tickets, 'gross_pence' => (int) $items->sum('order_items.line_pence')];
         });
         $byDay = Order::query()->where('status', 'paid')->where('paid_at', '>=', $from)->get()
             ->groupBy(fn ($o) => $o->paid_at->format('Y-m-d'))->map(fn ($g, $d) => ['date' => $d, 'gross_pence' => $g->sum('subtotal_pence'), 'orders' => $g->count()])->values();
+
         return [
             'from' => $from->toDateString(),
             'gross_pence' => (int) Order::query()->where('status', 'paid')->where('paid_at', '>=', $from)->sum('subtotal_pence'),
@@ -90,14 +98,20 @@ class AdminController extends Controller
     public function competitions(Request $r)
     {
         $q = Competition::query()->withCount(['tickets', 'instantWins', 'instantWins as instant_wins_left_count' => fn ($x) => $x->whereNull('ticket_id')])->latest();
-        if ($s = $r->query('status')) $q->where('status', $s);
-        if ($t = $r->query('type')) $q->where('type', $t);
+        if ($s = $r->query('status')) {
+            $q->where('status', $s);
+        }
+        if ($t = $r->query('type')) {
+            $q->where('type', $t);
+        }
+
         return ['competitions' => $q->get()->map(fn ($c) => Present::competition($c))];
     }
 
     public function competition(Competition $competition)
     {
         $competition->loadCount('tickets');
+
         return [
             'competition' => Present::competition($competition, null, true) + ['skill_answer' => $competition->skill_answer, 'instant_win_range' => $competition->instant_win_range, 'sort' => $competition->sort],
         ];
@@ -148,7 +162,13 @@ class AdminController extends Controller
         $data = $r->validate($this->competitionRules());
         $data['slug'] = $data['slug'] ?? Str::slug($data['title']).'-'.Str::lower(Str::random(4));
         $data['early_access_hours'] = $data['early_access_hours'] ?? 0;
-        $c = Competition::create($data);
+        $c = DB::transaction(function () use ($data) {
+            $c = Competition::create($data);
+            $this->publishIfLive($c);
+
+            return $c;
+        });
+
         return response()->json(['competition' => Present::competition($c->loadCount('tickets'), null, true)], 201);
     }
 
@@ -158,14 +178,60 @@ class AdminController extends Controller
         if ($competition->tickets()->exists() && isset($data['max_tickets']) && $data['max_tickets'] < $competition->tickets()->max('number')) {
             throw ValidationException::withMessages(['max_tickets' => 'Max tickets cannot be lower than tickets already issued.']);
         }
-        $competition->update($data);
+        if ($competition->verity_ref) {
+            // Published to Verity: the terms the draw depends on are fixed. A later closing time is allowed
+            // (recorded publicly with a reason); anything else needs a new drop.
+            foreach (['max_tickets' => 'Ticket cap', 'price_pence' => 'Ticket price', 'max_per_user' => 'Max per player', 'instant_win_range' => 'Instant-win range'] as $k => $label) {
+                if (array_key_exists($k, $data) && (string) $data[$k] !== (string) $competition->{$k}) {
+                    throw ValidationException::withMessages([$k => "$label can't change once a drop is live: the draw is fixed to it. Close this drop and create a new one."]);
+                }
+            }
+            if (! empty($data['closes_at']) && $competition->closes_at && ! Carbon::parse($data['closes_at'])->eq($competition->closes_at)) {
+                $new = Carbon::parse($data['closes_at']);
+                if ($new->lt($competition->closes_at)) {
+                    throw ValidationException::withMessages(['closes_at' => 'A live drop can only be extended, not closed earlier. Use "Run draw" to close it now.']);
+                }
+                try {
+                    Verity::extend($competition->verity_ref, $new, $r->input('extend_reason') ?: 'Closing time extended by CyberTech Vaults');
+                } catch (VerityException $e) {
+                    throw ValidationException::withMessages(['closes_at' => $e->getMessage()]);
+                }
+            }
+            if (isset($data['status']) && $data['status'] === 'draft') {
+                throw ValidationException::withMessages(['status' => 'A published drop can\'t go back to draft.']);
+            }
+        }
+        DB::transaction(function () use ($competition, $data) {
+            $competition->update($data);
+            $this->publishIfLive($competition);
+        });
+
         return ['competition' => Present::competition($competition->loadCount('tickets'), null, true)];
+    }
+
+    /** A drop goes on sale through Verity: its seed commitment and instant-win table are fixed now. */
+    private function publishIfLive(Competition $c): void
+    {
+        if ($c->status !== 'live' || $c->verity_ref) {
+            return;
+        }
+        try {
+            app(VerityBridge::class)->ensurePublished($c);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['status' => $e->getMessage()]);
+        }
     }
 
     public function destroyCompetition(Competition $competition)
     {
-        if ($competition->tickets()->exists()) throw ValidationException::withMessages(['competition' => 'Drops with entries cannot be deleted. Close it instead.']);
+        if ($competition->tickets()->exists()) {
+            throw ValidationException::withMessages(['competition' => 'Drops with entries cannot be deleted. Close it instead.']);
+        }
+        if ($competition->verity_ref) {
+            throw ValidationException::withMessages(['competition' => 'This drop has been published to the draw engine, so it stays on record. Close it instead.']);
+        }
         $competition->delete();
+
         return ['ok' => true];
     }
 
@@ -173,10 +239,11 @@ class AdminController extends Controller
     {
         $data = $r->validate(['prizes' => 'required|array|min:1', 'prizes.*.name' => 'required|string', 'prizes.*.type' => 'required|in:physical,credit', 'prizes.*.value_pence' => 'nullable|integer|min:0', 'prizes.*.count' => 'required|integer|min:1|max:5000', 'prizes.*.image_url' => 'nullable|string']);
         try {
-            $entries->seedInstantWins($competition, $data['prizes']);
+            $entries->seedInstantWins($competition, $data['prizes'], 'admin:'.$r->user()->id);
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['prizes' => $e->getMessage()]);
         }
+
         return ['instant_wins' => $competition->instantWins()->count()];
     }
 
@@ -184,7 +251,12 @@ class AdminController extends Controller
     {
         $data = $r->validate(['email' => 'required|email|exists:users,email', 'skill_answer' => 'required|integer']);
         $user = User::query()->where('email', strtolower($data['email']))->firstOrFail();
-        $ticket = $entries->issue($competition, $user, 1, null, (int) $data['skill_answer'] === $competition->skill_answer, true)->first();
+        try {
+            $ticket = $entries->issue($competition, $user, 1, null, (int) $data['skill_answer'] === $competition->skill_answer, true)->first();
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['email' => $e->getMessage()]);
+        }
+
         return response()->json(['ticket' => Present::ticket($ticket->load(['competition', 'instantWin']))], 201);
     }
 
@@ -209,8 +281,11 @@ class AdminController extends Controller
     {
         $data = $r->validate(['replay_url' => 'nullable|url:https|max:255']);
         $draw = $competition->draw;
-        if (! $draw?->drawn_at) throw ValidationException::withMessages(['replay_url' => 'Add the replay once the draw has run.']);
+        if (! $draw?->drawn_at) {
+            throw ValidationException::withMessages(['replay_url' => 'Add the replay once the draw has run.']);
+        }
         $draw->update(['replay_url' => $data['replay_url'] ?: null]);
+
         return ['draw' => Present::draw($draw->fresh())];
     }
 
@@ -221,7 +296,16 @@ class AdminController extends Controller
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['draw' => $e->getMessage()]);
         }
-        return ['draw' => Present::draw($draw)];
+
+        return ['draw' => Present::draw($draw->fresh()), 'status' => $draws->status($competition->fresh())];
+    }
+
+    /** Countdown to the committed drand round, then the winner (polled by the admin draw screen). */
+    public function drawStatus(Competition $competition, DrawService $draws)
+    {
+        $status = $draws->status($competition);
+
+        return ['status' => $status, 'draw' => $competition->fresh()->draw ? Present::draw($competition->fresh()->draw) : null];
     }
 
     // ---------- Orders, players, wallet ----------
@@ -239,16 +323,26 @@ class AdminController extends Controller
     public function orders(Request $r)
     {
         $q = Order::query()->with(['user', 'items.competition'])->latest();
-        if ($s = $r->query('status')) $q->where('status', $s);
-        if ($t = $r->query('search')) $q->where(fn ($x) => $x->where('reference', 'like', "%$t%")->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%$t%")->orWhere('username', 'like', "%$t%")));
+        if ($s = $r->query('status')) {
+            $q->where('status', $s);
+        }
+        if ($t = $r->query('search')) {
+            $q->where(fn ($x) => $x->where('reference', 'like', "%$t%")->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%$t%")->orWhere('username', 'like', "%$t%")));
+        }
+
         return ['orders' => $q->limit(200)->get()->map(fn ($o) => $this->orderRow($o))];
     }
 
     public function players(Request $r)
     {
         $q = User::query()->withCount('tickets')->withSum(['orders as spent_pence' => fn ($x) => $x->where('status', 'paid')], 'subtotal_pence')->latest();
-        if ($t = $r->query('search')) $q->where(fn ($x) => $x->where('email', 'like', "%$t%")->orWhere('username', 'like', "%$t%")->orWhere('name', 'like', "%$t%"));
-        if ($tier = $r->query('tier')) $q->where('tier', $tier);
+        if ($t = $r->query('search')) {
+            $q->where(fn ($x) => $x->where('email', 'like', "%$t%")->orWhere('username', 'like', "%$t%")->orWhere('name', 'like', "%$t%"));
+        }
+        if ($tier = $r->query('tier')) {
+            $q->where('tier', $tier);
+        }
+
         return ['players' => $q->limit(200)->get()->map(fn ($u) => ['id' => $u->id, 'username' => $u->username, 'name' => $u->name, 'email' => $u->email, 'tier' => $u->tier, 'points' => $u->points, 'wallet_pence' => $u->wallet_pence, 'tickets' => $u->tickets_count, 'spent_pence' => (int) $u->spent_pence, 'suspended' => (bool) $u->suspended_at, 'joined' => $u->created_at->toIso8601String()])];
     }
 
@@ -270,13 +364,15 @@ class AdminController extends Controller
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['amount_pence' => $e->getMessage()]);
         }
+
         return ['player' => Present::user($user->fresh())];
     }
 
     public function suspend(Request $r, User $user)
     {
         $user->forceFill(['suspended_at' => $r->boolean('suspended') ? now() : null])->save();
-        app(\App\Services\Omnisend::class)->syncContact($user);
+        app(Omnisend::class)->syncContact($user);
+
         return ['ok' => true];
     }
 
@@ -294,8 +390,13 @@ class AdminController extends Controller
     public function claims(Request $r)
     {
         $q = PrizeClaim::query()->with(['ticket', 'competition', 'user'])->latest();
-        if ($s = $r->query('status')) $q->where('status', $s);
-        if ($r->boolean('photos')) $q->where('photo_status', 'pending');
+        if ($s = $r->query('status')) {
+            $q->where('status', $s);
+        }
+        if ($r->boolean('photos')) {
+            $q->where('photo_status', 'pending');
+        }
+
         return ['claims' => $q->limit(200)->get()->map(fn ($c) => Present::claim($c) + ['player_email' => $c->user->email])];
     }
 
@@ -303,6 +404,7 @@ class AdminController extends Controller
     {
         $data = $r->validate(['status' => 'required|in:pending,approved,shipped,delivered', 'tracking_ref' => 'nullable|string|max:80']);
         $claim->update($data);
+
         return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
     }
 
@@ -312,29 +414,38 @@ class AdminController extends Controller
         // Lock and re-check inside the transaction so a double click (or two admins) can't pay the reward twice.
         DB::transaction(function () use (&$claim, $data, $wallet) {
             $claim = PrizeClaim::query()->lockForUpdate()->findOrFail($claim->id);
-            if ($claim->photo_status !== 'pending') throw ValidationException::withMessages(['decision' => 'There is no photo waiting for review.']);
+            if ($claim->photo_status !== 'pending') {
+                throw ValidationException::withMessages(['decision' => 'There is no photo waiting for review.']);
+            }
             if ($data['decision'] === 'approve') {
                 $credit = (int) Setting::get('winner_photo_credit_pence');
                 $claim->forceFill(['photo_status' => 'approved', 'photo_featured' => (bool) ($data['featured'] ?? true)])->save();
-                if ($credit > 0) $wallet->adjust($claim->user, $credit, 'photo_reward', 'Winner photo approved: '.$claim->prize_name, $claim);
+                if ($credit > 0) {
+                    $wallet->adjust($claim->user, $credit, 'photo_reward', 'Winner photo approved: '.$claim->prize_name, $claim);
+                }
             } else {
                 $claim->forceFill(['photo_status' => 'rejected'])->save();
             }
         });
+
         return ['claim' => Present::claim($claim->fresh(['ticket', 'competition', 'user']))];
     }
 
     public function idDocument(PrizeClaim $claim)
     {
-        abort_unless($claim->id_document_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($claim->id_document_path), 404);
-        return \Illuminate\Support\Facades\Storage::disk('local')->response($claim->id_document_path, null, ['Cache-Control' => 'no-store']);
+        abort_unless($claim->id_document_path && Storage::disk('local')->exists($claim->id_document_path), 404);
+
+        return Storage::disk('local')->response($claim->id_document_path, null, ['Cache-Control' => 'no-store']);
     }
 
     public function markRefunded(string $reference)
     {
         $order = Order::query()->where('reference', $reference)->firstOrFail();
-        if ($order->status !== 'refund_due') throw ValidationException::withMessages(['order' => 'Only orders awaiting a refund can be marked refunded.']);
+        if ($order->status !== 'refund_due') {
+            throw ValidationException::withMessages(['order' => 'Only orders awaiting a refund can be marked refunded.']);
+        }
         $order->forceFill(['status' => 'refunded'])->save();
+
         return ['ok' => true];
     }
 
@@ -349,12 +460,14 @@ class AdminController extends Controller
     {
         $data = $r->validate(['code' => 'required|alpha_dash|max:30|unique:discount_codes,code', 'type' => 'required|in:percent,fixed', 'value' => 'required|integer|min:1', 'max_uses' => 'nullable|integer|min:1', 'min_basket_pence' => 'nullable|integer|min:0', 'expires_at' => 'nullable|date', 'active' => 'boolean']);
         $data['code'] = strtoupper($data['code']);
+
         return response()->json(['code' => DiscountCode::create($data)], 201);
     }
 
     public function updateDiscountCode(Request $r, DiscountCode $code)
     {
         $code->update($r->validate(['active' => 'boolean', 'max_uses' => 'nullable|integer|min:1', 'expires_at' => 'nullable|date']));
+
         return ['code' => $code];
     }
 
@@ -397,8 +510,11 @@ class AdminController extends Controller
             'settings.socials.*' => 'nullable|url:https|max:255', // https links only (no javascript: hrefs)
         ]);
         foreach ($data['settings'] as $k => $v) {
-            if (array_key_exists($k, Setting::DEFAULTS)) Setting::put($k, $v);
+            if (array_key_exists($k, Setting::DEFAULTS)) {
+                Setting::put($k, $v);
+            }
         }
+
         return ['settings' => Setting::allPublic()];
     }
 

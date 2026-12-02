@@ -9,7 +9,8 @@
         "php": "^8.3",
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4.0",
-        "laravel/tinker": "^3.0"
+        "laravel/tinker": "^3.0",
+        "rafflelabs/verity": "dev-main#8075144"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
@@ -83,5 +84,12 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "repositories": {
+        "verity": {
+            "type": "vcs",
+            "url": "https://github.com/RaffleLabs/Verity",
+            "no-api": true
+        }
+    }
 }

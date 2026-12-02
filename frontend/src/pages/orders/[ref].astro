@@ -1,7 +1,7 @@
 ---
 import Site from '../../layouts/Site.astro';
 import { api } from '../../lib/api';
-import { money } from '../../lib/format';
+import { money, ticketNo } from '../../lib/format';
 const { ref } = Astro.params;
 let order: any;
 try {
@@ -61,7 +61,7 @@ const groups = order.items.map((i: any) => ({ ...i, tickets: order.tickets.filte
         {groups.map((g: any) => (
           <section class="card ch">
             <div class="between" style="margin-bottom:12px"><h2 style="font-size:19px">{g.title}</h2><span class="lbl">{g.quantity} {g.quantity === 1 ? 'CODE' : 'CODES'} · {money(g.line_pence)}</span></div>
-            <div class="codes">{g.tickets.map((t: any) => <span class="code chs">{t.code}<small>#{String(t.number).padStart(4, '0')}</small></span>)}</div>
+            <div class="codes">{g.tickets.map((t: any) => <span class="code chs">{t.code}<small>{ticketNo(t.number)}</small></span>)}</div>
           </section>
         ))}
         <div class="card ch between"><span class="sub">Paid {money(order.total_pence)} by card{order.wallet_pence ? ` + ${money(order.wallet_pence)} wallet credit` : ''}{order.discount_pence ? ` (${money(order.discount_pence)} discount)` : ''}.</span><a href="/competitions">Keep breaching →</a></div>

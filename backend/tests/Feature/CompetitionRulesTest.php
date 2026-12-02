@@ -3,16 +3,24 @@
 namespace Tests\Feature;
 
 use App\Models\Competition;
+use App\Models\DiscountCode;
+use App\Models\InstantWin;
 use App\Models\Order;
 use App\Models\PrizeClaim;
+use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Notifications\OrderConfirmed;
+use App\Notifications\ResetPassword;
 use App\Services\CheckoutService;
 use App\Services\DrawService;
 use App\Services\EntryService;
+use App\Services\VerityBridge;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use RaffleLabs\Verity\Facades\Verity;
 use Tests\TestCase;
 
 class CompetitionRulesTest extends TestCase
@@ -39,6 +47,7 @@ class CompetitionRulesTest extends TestCase
     {
         $u = User::create(['name' => 'P', 'email' => uniqid().'@x.com', 'password' => 'password', 'date_of_birth' => '1990-01-01']);
         $u->forceFill($o)->save();
+
         return $u->refresh();
     }
 
@@ -245,28 +254,45 @@ class CompetitionRulesTest extends TestCase
         $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 4, 'skill_answer' => 0], ['competition_id' => $c->id, 'quantity' => 4, 'skill_answer' => 0]], 'agree' => true])->assertStatus(422);
     }
 
-    public function test_draw_needs_committed_seed_and_closed_drop(): void
+    public function test_draw_runs_on_verity_and_is_publicly_verifiable(): void
     {
         $c = $this->comp();
         $u = $this->player();
-        $this->pay($u, $this->buy($u, $c, 1)->json('order.reference'));
+        $this->pay($u, $this->buy($u, $c, 2)->json('order.reference'));
+        $c->refresh();
+        $this->assertNotNull($c->verity_ref, 'published to Verity at first sale');
+        $this->assertSame(64, strlen($c->draw->seed_hash), 'seed commitment published before the draw');
+        $this->assertNull($c->draw->seed);
+
         $admin = $this->player(['is_admin' => true]);
-        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertStatus(422); // still open
-        $c->update(['status' => 'closed']);
-        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertStatus(422); // no seed committed
-        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/prepare")->assertOk();
-        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertOk()->assertJsonPath('draw.entries', 1);
+        $draft = $this->comp(['status' => 'draft']);
+        $this->actingAs($admin)->postJson("/api/admin/competitions/{$draft->id}/draw/run")->assertStatus(422);
+
+        // "Run draw" closes the live drop now and draws on the committed round (local beacon in tests).
+        $r = $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertOk();
+        $r->assertJsonPath('draw.entries', 2)->assertJsonPath('draw.verity_ref', $c->verity_ref);
+        $c->refresh();
+        $this->assertSame('drawn', $c->status);
+        $this->assertSame(hash('sha256', hex2bin($c->draw->seed)) === $c->draw->seed_hash || hash('sha256', $c->draw->seed) === $c->draw->seed_hash, true, 'revealed seed matches the commitment');
+        $this->assertSame($u->id, $c->draw->winningTicket->user_id);
+        $this->assertSame(1, PrizeClaim::query()->where('competition_id', $c->id)->where('source', 'main')->count());
+        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertStatus(422); // only once
+
+        // The public verification record.
+        $this->getJson('/api/verity/'.$c->verity_ref)->assertOk()->assertJsonPath('data.competition.ref', $c->verity_ref)->assertJsonPath('data.competition.status', 'drawn');
+        $this->getJson('/api/verity/NOPE-123')->assertNotFound();
     }
 
-    public function test_instant_win_moves_when_an_invalid_entry_lands_on_it(): void
+    public function test_wrong_skill_answers_get_no_ticket_number_and_cannot_win(): void
     {
         $c = $this->comp(['type' => 'safe', 'max_tickets' => 10, 'bundles' => []]);
         app(EntryService::class)->seedInstantWins($c, [['name' => 'Mouse', 'count' => 1]]);
+        app(VerityBridge::class)->ensurePublished($c);
         $u = $this->player();
         $this->pay($u, $this->buy($u, $c, 9, 2)->json('order.reference')); // 9 invalid entries
-        $win = \App\Models\InstantWin::first();
-        $this->assertNull($win->ticket_id);
-        $this->assertFalse(Ticket::query()->where('number', $win->ticket_number)->exists()); // still winnable
+        $this->assertSame(9, Ticket::query()->where('competition_id', $c->id)->whereNull('number')->where('is_valid', false)->count());
+        $this->assertNull(InstantWin::first()->ticket_id);
+        $this->assertSame(0, Verity::competition($c->fresh()->verity_ref)->tickets_sold, 'never entered into the engine');
     }
 
     public function test_points_ignore_site_credit_spend(): void
@@ -279,7 +305,7 @@ class CompetitionRulesTest extends TestCase
 
     public function test_close_command_and_password_reset(): void
     {
-        \Illuminate\Support\Facades\Notification::fake();
+        Notification::fake();
         $c = $this->comp(['closes_at' => now()->subMinute()]);
         $this->artisan('ctv:close-competitions')->assertSuccessful();
         $this->assertSame('closed', $c->fresh()->status);
@@ -287,8 +313,9 @@ class CompetitionRulesTest extends TestCase
         $u = $this->player();
         $this->postJson('/api/auth/forgot-password', ['email' => $u->email])->assertOk();
         $this->postJson('/api/auth/forgot-password', ['email' => 'nobody@example.com'])->assertOk(); // no account probing
-        \Illuminate\Support\Facades\Notification::assertSentTo($u, \App\Notifications\ResetPassword::class, function ($n) use ($u) {
+        Notification::assertSentTo($u, ResetPassword::class, function ($n) use ($u) {
             $this->postJson('/api/auth/reset-password', ['email' => $u->email, 'token' => $n->token, 'password' => 'newpass123', 'password_confirmation' => 'newpass123'])->assertOk();
+
             return true;
         });
         $this->postJson('/api/auth/login', ['email' => $u->email, 'password' => 'newpass123'])->assertOk();
@@ -296,11 +323,11 @@ class CompetitionRulesTest extends TestCase
 
     public function test_order_confirmation_email_is_sent(): void
     {
-        \Illuminate\Support\Facades\Notification::fake();
+        Notification::fake();
         $c = $this->comp();
         $u = $this->player();
         $this->pay($u, $this->buy($u, $c, 1)->json('order.reference'));
-        \Illuminate\Support\Facades\Notification::assertSentTo($u, \App\Notifications\OrderConfirmed::class);
+        Notification::assertSentTo($u, OrderConfirmed::class);
     }
 
     public function test_admin_settings_round_trip_keeps_every_field(): void
@@ -389,7 +416,7 @@ class CompetitionRulesTest extends TestCase
     public function test_limited_discount_code_counts_unpaid_holds(): void
     {
         $c = $this->comp();
-        \App\Models\DiscountCode::create(['code' => 'ONCE', 'type' => 'percent', 'value' => 10, 'max_uses' => 1, 'used' => 0, 'active' => true, 'min_basket_pence' => 0]);
+        DiscountCode::create(['code' => 'ONCE', 'type' => 'percent', 'value' => 10, 'max_uses' => 1, 'used' => 0, 'active' => true, 'min_basket_pence' => 0]);
         $send = fn ($u) => $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 3, 'skill_answer' => 0]], 'discount_code' => 'once', 'agree' => true]);
         $first = $send($this->player())->assertOk();
         $this->assertSame(99, $first->json('order.discount_pence')); // 10% of 999, rounded down
@@ -417,10 +444,14 @@ class CompetitionRulesTest extends TestCase
         $c->forceFill(['status' => 'closed'])->save();
         $draws = app(DrawService::class);
         $draws->prepare($c);
-        try { $draws->run($c); $this->fail('Draw ran while a player was paying.'); }
-        catch (\RuntimeException $e) { $this->assertStringContainsString('still paying', $e->getMessage()); }
+        try {
+            $draws->run($c);
+            $this->fail('Draw ran while a player was paying.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('still paying', $e->getMessage());
+        }
 
-        $this->travel((int) \App\Models\Setting::get('basket_hold_minutes') + 1)->minutes();
+        $this->travel((int) Setting::get('basket_hold_minutes') + 1)->minutes();
         $draws->run($c->fresh());
         $this->assertSame(3, $c->draw()->first()->entries_count);
 
@@ -454,24 +485,24 @@ class CompetitionRulesTest extends TestCase
     public function test_instant_wins_are_unique_in_range_and_every_prize_is_reachable(): void
     {
         $c = $this->comp(['type' => 'safe', 'max_tickets' => 60, 'max_per_user' => null, 'bundles' => []]);
-        app(\App\Services\EntryService::class)->seedInstantWins($c, [
+        app(EntryService::class)->seedInstantWins($c, [
             ['name' => '£5 credit', 'type' => 'credit', 'value_pence' => 500, 'count' => 20],
             ['name' => 'Headset', 'type' => 'physical', 'count' => 10],
         ]);
-        $nums = \App\Models\InstantWin::where('competition_id', $c->id)->pluck('ticket_number');
-        $this->assertCount(30, $nums);
-        $this->assertCount(30, $nums->unique());
-        $this->assertTrue($nums->every(fn ($n) => $n >= 1 && $n <= 60));
+        $this->assertSame(30, InstantWin::where('competition_id', $c->id)->whereNull('ticket_number')->count(), 'winning numbers live only in the engine');
 
         // Sell the whole drop across several players: each prize lands on exactly one ticket.
         foreach (range(1, 6) as $_) {
             $u = $this->player();
             $this->pay($u, $this->buy($u, $c, 10)->json('order.reference'))->assertJsonPath('order.status', 'paid');
         }
-        $wins = \App\Models\InstantWin::where('competition_id', $c->id)->get();
+        $wins = InstantWin::where('competition_id', $c->id)->get();
         $this->assertTrue($wins->every(fn ($w) => $w->ticket_id !== null), 'every prize was reachable');
         $this->assertCount(30, $wins->pluck('ticket_id')->unique());
-        foreach ($wins as $w) $this->assertSame($w->ticket_number, \App\Models\Ticket::find($w->ticket_id)->number);
+        $this->assertTrue($wins->every(fn ($w) => $w->ticket_number >= 1 && $w->ticket_number <= 60));
+        foreach ($wins as $w) {
+            $this->assertSame($w->ticket_number, Ticket::find($w->ticket_id)->number);
+        }
         $this->assertSame(60, $c->tickets()->count());
     }
 
@@ -484,7 +515,8 @@ class CompetitionRulesTest extends TestCase
         $url = "/api/admin/competitions/{$c->id}/draw/replay";
         $this->actingAs($admin)->postJson($url, ['replay_url' => 'https://youtu.be/x'])->assertStatus(422);
         $c->forceFill(['status' => 'closed'])->save();
-        app(DrawService::class)->prepare($c); app(DrawService::class)->run($c->fresh());
+        app(DrawService::class)->prepare($c);
+        app(DrawService::class)->run($c->fresh());
         $this->actingAs($admin)->postJson($url, ['replay_url' => 'javascript:alert(1)'])->assertStatus(422);
         $this->actingAs($admin)->postJson($url, ['replay_url' => 'https://youtu.be/x'])->assertOk()->assertJsonPath('draw.replay_url', 'https://youtu.be/x');
         $this->actingAs($u)->postJson($url, ['replay_url' => null])->assertForbidden();

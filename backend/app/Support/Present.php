@@ -7,7 +7,7 @@ use App\Models\PrizeClaim;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\TierService;
-use Illuminate\Support\Facades\Storage;
+use App\Services\VerityBridge;
 
 /** Turns models into the JSON shapes the Astro front end expects. */
 class Present
@@ -65,15 +65,20 @@ class Present
                 'draw' => $c->draw ? self::draw($c->draw) : null,
             ];
         }
+
         return $out;
     }
 
     public static function bundles(Competition $c): array
     {
         $list = collect($c->bundles ?? [])->sortBy('qty')->values();
-        if (! $list->contains(fn ($b) => (int) $b['qty'] === 1)) $list->prepend(['qty' => 1, 'price_pence' => $c->price_pence]);
+        if (! $list->contains(fn ($b) => (int) $b['qty'] === 1)) {
+            $list->prepend(['qty' => 1, 'price_pence' => $c->price_pence]);
+        }
+
         return $list->map(function ($b) use ($c) {
             $full = $b['qty'] * $c->price_pence;
+
             return [
                 'qty' => (int) $b['qty'],
                 'price_pence' => (int) $b['price_pence'],
@@ -84,7 +89,10 @@ class Present
 
     public static function handle(?User $u): ?string
     {
-        if (! $u) return null;
+        if (! $u) {
+            return null;
+        }
+
         return $u->username ?: (explode(' ', $u->name)[0].' '.mb_substr(explode(' ', $u->name)[1] ?? '', 0, 1));
     }
 
@@ -100,12 +108,17 @@ class Present
             'winning_number' => $d->drawn_at ? $d->winningTicket?->number : null,
             'winner' => $d->drawn_at ? self::handle($d->winningTicket?->user) : null,
             'replay_url' => $d->replay_url,
+            // RaffleLabs Verity: the drop's reference, its drand round and the public verification page.
+            'verity_ref' => $d->competition?->verity_ref,
+            'beacon_round' => $d->beacon_round,
+            'verify_url' => VerityBridge::verifyUrl($d->competition?->verity_ref),
         ];
     }
 
     public static function ticket(Ticket $t): array
     {
         $w = $t->instantWin;
+
         return [
             'code' => $t->code,
             'number' => $t->number,

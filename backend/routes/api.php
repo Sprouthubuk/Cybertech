@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\CashflowsWebhookController;
 use App\Http\Controllers\Api\PlayerController;
 use App\Http\Controllers\Api\PublicController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // Public
 Route::get('/settings', [PublicController::class, 'settings']);
@@ -16,12 +17,14 @@ Route::post('/basket/quote', [PublicController::class, 'quote']);
 Route::get('/results', [PublicController::class, 'results']);
 Route::get('/results/{slug}/entries', [PublicController::class, 'entries']);
 Route::get('/verify/{code}', [PublicController::class, 'verify'])->middleware('throttle:verify');
+Route::get('/verity/{ref}', [PublicController::class, 'verification'])->middleware('throttle:verity-record');
 Route::get('/winners', [PublicController::class, 'winners']);
 Route::get('/breaches', [PublicController::class, 'breaches']);
 Route::get('/media/{folder}/{file}', function (string $folder, string $file) {
     $path = $folder.'/'.basename($file);
-    $disk = \Illuminate\Support\Facades\Storage::disk('local');
+    $disk = Storage::disk('local');
     abort_unless($disk->exists($path) && preg_match('/\.(jpe?g|png|webp)$/i', $path), 404);
+
     return $disk->response($path, null, ['Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'"]);
 })->where(['folder' => 'winner-photos|prize-images', 'file' => '[A-Za-z0-9._-]+']);
 Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:contact');
@@ -67,6 +70,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/draws', [AdminController::class, 'draws']);
         Route::post('/competitions/{competition}/draw/prepare', [AdminController::class, 'prepareDraw']);
         Route::post('/competitions/{competition}/draw/run', [AdminController::class, 'runDraw']);
+        Route::get('/competitions/{competition}/draw/status', [AdminController::class, 'drawStatus']);
         Route::post('/competitions/{competition}/draw/replay', [AdminController::class, 'setReplay']);
         Route::get('/orders', [AdminController::class, 'orders']);
         Route::get('/players', [AdminController::class, 'players']);

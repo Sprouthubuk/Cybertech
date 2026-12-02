@@ -109,3 +109,36 @@ In the Cashflows **integration (sandbox)** portal:
   - Check the daemon log: Server > Daemons > View logs.
 - **Login rate limits hit everyone at once**: `TRUSTED_PROXIES` on the API is missing the server's public IP, so all players look like one IP.
 - **Uploads fail at "413"**: `client_max_body_size 24M` is missing on one of the two nginx configs, or the PHP upload size is still at its default.
+
+## Verity (draw engine)
+
+Draws, ticket numbers and instant wins run on **RaffleLabs Verity** (`rafflelabs/verity`, a private Composer
+package from `github.com/RaffleLabs/Verity`). Full guide: `backend/vendor/rafflelabs/verity/INTEGRATION.md`.
+
+One-off setup on the server, **before** the first deploy that includes it:
+
+1. **Let Composer read the private repo.** Create a GitHub fine-grained token with *Contents: read* on
+   `RaffleLabs/Verity` only. Then either add it in Forge (Server > Packages > GitHub credentials), or run once in
+   the site's Commands: `composer config --global github-oauth.github.com <token>`. Never commit it.
+2. **PHP gmp.** `php -m | grep gmp` must print `gmp` (Forge's PHP 8.4 normally has it; otherwise
+   `sudo apt-get install php8.4-gmp` and restart PHP-FPM). Production refuses to draw without it.
+3. **Keys.** Generate once, paste into the API environment, keep an offline copy of both (password manager):
+   ```
+   cd backend && php artisan verity:seal-seeds --new-key        # prints VERITY_SEED_KEY=base64:...
+   php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"            # VERITY_OWNER_PEPPER
+   ```
+   Without the seed key no draw can be revealed. Never change either once a drop is live.
+4. **Environment.** Add the `VERITY_*` block from `api.env` (witness and alert emails included).
+5. **Database triggers.** Verity installs database guards. On MySQL 8.4 the migration checks the `forge` user can
+   create triggers and stops with both fixes if not (`SET PERSIST log_bin_trust_function_creators = 1;` as the
+   MySQL root user is the usual one).
+6. After deploying, **reset the preview data** (the old demo draws aren't Verity draws):
+   `cd backend && php artisan migrate:fresh --seed --force`, then `php artisan verity:check`.
+   Every row should be `ok`, apart from warnings you've chosen to accept.
+
+The scheduler entry you already have runs `verity:process-due` every minute: it closes drops at their closing time
+and draws them once the committed drand round is public (about a minute later). The two demo "completed" drops are
+drawn by it within a couple of minutes of seeding.
+
+For the live site: start with an empty database (no staging data), and run `php artisan verity:check --strict`
+before launch.

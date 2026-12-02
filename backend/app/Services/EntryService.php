@@ -8,43 +8,61 @@ use App\Models\Order;
 use App\Models\PrizeClaim;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Notifications\PrizeWon;
+use App\Support\Mail;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Issues tickets. Numbers are allocated at random from the unused pool (capped drops)
- * or sequentially (uncapped drops). Instant-win numbers are fixed when the drop is
- * created, so a ticket either is or isn't a winner the moment it's issued; the
- * keycard reveal only shows the result.
+ * Issues tickets through RaffleLabs Verity (see VerityBridge). The engine picks every ticket number and fixed
+ * every instant-win outcome when the drop was published; this class mirrors the result as site tickets and pays
+ * any instant win (credit to the wallet, or a prize claim). The keycard reveal on /breach only shows it.
+ *
+ * Entries with a wrong skill answer are recorded on the site but never entered into the engine, so they have
+ * no ticket number and can't win anything.
  */
 class EntryService
 {
-    public function __construct(private WalletService $wallet) {}
+    public function __construct(private WalletService $wallet, private VerityBridge $verity) {}
 
     /** @return Collection<int, Ticket> */
     public function issue(Competition $comp, User $user, int $qty, ?Order $order = null, bool $valid = true, bool $postal = false): Collection
     {
         return DB::transaction(function () use ($comp, $user, $qty, $order, $valid, $postal) {
             $comp = Competition::query()->lockForUpdate()->findOrFail($comp->id);
-            $numbers = $this->allocateNumbers($comp, $qty);
             $tickets = collect();
 
-            foreach ($numbers as $n) {
-                $ticket = Ticket::create([
-                    'competition_id' => $comp->id,
-                    'user_id' => $user->id,
-                    'order_id' => $order?->id,
-                    'number' => $n,
-                    'code' => TicketCodes::make($comp->id, $n),
-                    'is_valid' => $valid,
-                    'is_postal' => $postal,
-                ]);
+            if (! $valid) {
+                for ($i = 0; $i < $qty; $i++) {
+                    $tickets->push(Ticket::create([
+                        'competition_id' => $comp->id, 'user_id' => $user->id, 'order_id' => $order?->id,
+                        'number' => null, 'code' => TicketCodes::make($comp->id, 'void-'.Str::uuid()),
+                        'is_valid' => false, 'is_postal' => $postal,
+                    ]));
+                }
 
-                if ($valid) {
-                    $this->checkInstantWin($ticket, $user);
-                } else {
-                    $this->relocateInstantWin($comp, $n);
+                return $tickets;
+            }
+
+            $source = $postal ? 'postal' : ($comp->isPaid() ? 'paid' : 'free');
+            $hostRef = match (true) {
+                $order !== null => "order:{$order->id}:comp:{$comp->id}",
+                $postal => 'postal:'.Str::uuid(),
+                default => "{$source}:user:{$user->id}:comp:{$comp->id}:".Str::uuid(),
+            };
+            $entries = $this->verity->enter($comp, $user->id, $qty, $hostRef, $source, $order ? null : 0, $order?->created_at);
+
+            foreach ($entries as $e) {
+                $ticket = Ticket::create([
+                    'competition_id' => $comp->id, 'user_id' => $user->id, 'order_id' => $order?->id,
+                    'verity_entry_id' => $e['entry'], 'number' => $e['ticket'],
+                    'code' => TicketCodes::make($comp->id, $e['ticket']),
+                    'is_valid' => true, 'is_postal' => $postal,
+                ]);
+                if ($e['prize']) {
+                    $this->payInstantWin($comp, $ticket, $user, $e['prize']);
                 }
                 $tickets->push($ticket);
             }
@@ -53,94 +71,57 @@ class EntryService
         });
     }
 
-    private function allocateNumbers(Competition $comp, int $qty): array
+    /** Pay an instant win the engine revealed: claim one of the site's rows for that prize, then credit or claim. */
+    private function payInstantWin(Competition $comp, Ticket $ticket, User $user, array $prize): void
     {
-        $used = Ticket::query()->where('competition_id', $comp->id)->pluck('number')->all();
-
-        if ($comp->max_tickets === null) {
-            $start = (empty($used) ? 0 : max($used)) + 1;
-            return range($start, $start + $qty - 1);
+        $win = InstantWin::query()->where('competition_id', $comp->id)->where('verity_prize_key', $prize['key'])
+            ->whereNull('ticket_id')->orderBy('id')->lockForUpdate()->first();
+        if (! $win) {
+            // Should never happen (one site row per engine prize); record it rather than lose the win.
+            $win = InstantWin::create(['competition_id' => $comp->id, 'verity_prize_key' => $prize['key'], 'prize_name' => $prize['name'],
+                'prize_type' => 'physical', 'value_pence' => (int) $prize['value_pence']]);
+            report(new RuntimeException("No site row for instant prize {$prize['key']} in competition {$comp->id}."));
         }
-
-        $free = array_values(array_diff(range(1, $comp->max_tickets), $used));
-        if (count($free) < $qty) throw new RuntimeException("Only ".count($free)." tickets left for {$comp->title}.");
-        $picked = [];
-        for ($i = 0; $i < $qty; $i++) {
-            $j = random_int($i, count($free) - 1);
-            [$free[$i], $free[$j]] = [$free[$j], $free[$i]];
-            $picked[] = $free[$i];
-        }
-        return $picked;
-    }
-
-    /**
-     * An invalid entry (wrong skill answer) landed on an instant-win number. Move that prize
-     * to another unsold number so it stays winnable instead of being lost.
-     */
-    private function relocateInstantWin(Competition $comp, int $number): void
-    {
-        $win = InstantWin::query()->where('competition_id', $comp->id)->where('ticket_number', $number)->whereNull('ticket_id')->lockForUpdate()->first();
-        if (! $win) return;
-        $range = $comp->max_tickets ?? $comp->instant_win_range ?? 1000;
-        $taken = array_flip(array_merge(
-            Ticket::query()->where('competition_id', $comp->id)->pluck('number')->all(),
-            InstantWin::query()->where('competition_id', $comp->id)->pluck('ticket_number')->all(),
-        ));
-        $free = array_values(array_filter(range(1, $range), fn ($n) => ! isset($taken[$n])));
-        if ($free) $win->forceFill(['ticket_number' => $free[random_int(0, count($free) - 1)]])->save();
-    }
-
-    private function checkInstantWin(Ticket $ticket, User $user): void
-    {
-        $win = InstantWin::query()
-            ->where('competition_id', $ticket->competition_id)
-            ->where('ticket_number', $ticket->number)
-            ->whereNull('ticket_id')
-            ->lockForUpdate()->first();
-        if (! $win) return;
-
-        $win->forceFill(['ticket_id' => $ticket->id, 'won_at' => now()])->save();
+        $win->forceFill(['ticket_id' => $ticket->id, 'ticket_number' => $ticket->number, 'won_at' => now()])->save();
         $ticket->forceFill(['instant_win_id' => $win->id])->save();
 
         if ($win->prize_type === 'credit') {
             // Free-draw (promo) credit expires after 7 days, Safe instant-win credit after 28.
-            $type = $ticket->competition?->type ?? Competition::query()->whereKey($ticket->competition_id)->value('type');
-            $this->wallet->adjust($user, $win->value_pence, 'instant_win', 'Instant win: '.$win->prize_name, $ticket, $type === 'free' ? WalletService::PROMO : WalletService::SAFE);
+            $this->wallet->adjust($user, (int) $prize['value_pence'], 'instant_win', 'Instant win: '.$win->prize_name, $ticket, $comp->type === 'free' ? WalletService::PROMO : WalletService::SAFE);
         } else {
             $claim = PrizeClaim::create([
-                'user_id' => $user->id,
-                'competition_id' => $ticket->competition_id,
-                'ticket_id' => $ticket->id,
-                'source' => 'instant',
-                'prize_name' => $win->prize_name,
-                'image_url' => $win->image_url,
+                'user_id' => $user->id, 'competition_id' => $comp->id, 'ticket_id' => $ticket->id,
+                'source' => 'instant', 'prize_name' => $win->prize_name, 'image_url' => $win->image_url,
             ]);
-            DB::afterCommit(fn () => \App\Support\Mail::safely(fn () => $user->notify(new \App\Notifications\PrizeWon($claim))));
+            DB::afterCommit(fn () => Mail::safely(fn () => $user->notify(new PrizeWon($claim))));
         }
     }
 
-    /** Spread instant-win prizes over random ticket numbers when a drop is set up. */
-    public function seedInstantWins(Competition $comp, array $prizes): void
+    /**
+     * Add instant-win prizes to a drop. Before it is published they are part of the table fixed at publish;
+     * after, they are added to the engine's table (existing numbers never change).
+     */
+    public function seedInstantWins(Competition $comp, array $prizes, string $by = 'admin'): void
     {
-        $range = $comp->max_tickets ?? $comp->instant_win_range ?? 1000;
-        $taken = InstantWin::query()->where('competition_id', $comp->id)->pluck('ticket_number')->all();
-        $pool = array_values(array_diff(range(1, $range), $taken));
-        // Cryptographically secure shuffle: instant-win positions must not be predictable.
-        $pool = (new \Random\Randomizer())->shuffleArray($pool);
-
-        foreach ($prizes as $p) {
-            for ($i = 0; $i < ($p['count'] ?? 1); $i++) {
-                $n = array_pop($pool);
-                if ($n === null) throw new RuntimeException('Not enough ticket numbers for instant wins.');
-                InstantWin::create([
-                    'competition_id' => $comp->id,
-                    'prize_name' => $p['name'],
-                    'prize_type' => $p['type'] ?? 'physical',
-                    'value_pence' => $p['value_pence'] ?? 0,
-                    'image_url' => $p['image_url'] ?? null,
-                    'ticket_number' => $n,
-                ]);
-            }
+        $total = array_sum(array_map(fn ($p) => (int) ($p['count'] ?? 1), $prizes))
+            + InstantWin::query()->where('competition_id', $comp->id)->count();
+        if ($total > VerityBridge::capacity($comp)) {
+            throw new RuntimeException('Not enough ticket numbers for instant wins.');
         }
+
+        DB::transaction(function () use ($comp, $prizes, $by) {
+            foreach ($prizes as $p) {
+                for ($i = 0; $i < ($p['count'] ?? 1); $i++) {
+                    InstantWin::create([
+                        'competition_id' => $comp->id,
+                        'prize_name' => $p['name'],
+                        'prize_type' => $p['type'] ?? 'physical',
+                        'value_pence' => $p['value_pence'] ?? 0,
+                        'image_url' => $p['image_url'] ?? null,
+                    ]);
+                }
+            }
+            $this->verity->addInstantPrizes($comp->fresh(), $by);
+        });
     }
 }

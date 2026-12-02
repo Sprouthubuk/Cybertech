@@ -4,77 +4,60 @@ namespace App\Services;
 
 use App\Models\Competition;
 use App\Models\Draw;
-use App\Models\PrizeClaim;
-use App\Models\Ticket;
+use App\Models\Setting;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Verifiable draws (commit-reveal).
- * 1. prepare(): a random seed is generated and only its SHA-256 hash is published.
- * 2. run(): the seed is revealed and the winner is valid ticket #(HMAC(seed, competition) mod entries),
- *    counting valid tickets in ticket-number order. Anyone can re-run the maths.
+ * Main draws, run by RaffleLabs Verity (see VerityBridge and vendor/rafflelabs/verity/INTEGRATION.md).
+ *
+ * 1. Publish: the drop's secret seed is committed (its SHA-256 published) and the instant-win table fixed.
+ * 2. Close: the valid entries are frozen and hashed, and the draw is tied to a future drand round
+ *    (public randomness nobody knows in advance). At the closing time this happens on its own
+ *    (verity:process-due, every minute); "Run draw" in admin does it now for the live stream.
+ * 3. Draw: once that round is public it is BLS-checked, combined with the seed, and the winner picked
+ *    with an unbiased sampler. The seed is revealed and anyone can re-check it on /verify/{ref}.
  */
 class DrawService
 {
+    public function __construct(private VerityBridge $verity) {}
+
+    /** Make sure the drop is published to the engine (its commitment is the published fingerprint). */
     public function prepare(Competition $comp): Draw
     {
-        return Draw::query()->firstOrCreate(['competition_id' => $comp->id], function () {
-            $seed = bin2hex(random_bytes(32));
-            return ['seed' => $seed, 'seed_hash' => hash('sha256', $seed)];
-        });
+        $this->verity->ensurePublished($comp);
+
+        return Draw::query()->where('competition_id', $comp->id)->firstOrFail();
     }
 
-    public static function pickIndex(string $seed, int $competitionId, int $entries): int
+    /**
+     * Close now and draw on the next drand round (about a minute). Returns the draw as it stands: if the round
+     * isn't out yet the winner arrives shortly (scheduler, or the admin page polling status()).
+     */
+    public function run(Competition $comp, string $reason = 'Closed for the live draw on the CyberTech Vaults stream'): Draw
     {
-        $h = hash_hmac('sha256', (string) $competitionId, $seed);
-        return (int) (hexdec(substr($h, 0, 12)) % $entries);
+        if ($comp->status === 'draft') {
+            throw new RuntimeException('Publish this drop before drawing it.');
+        }
+        if ($comp->draw?->drawn_at) {
+            throw new RuntimeException('This competition has already been drawn.');
+        }
+        // Don't close on someone who is on the payment page right now: their entries would be refused.
+        $paying = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('order_items.competition_id', $comp->id)->where('orders.status', 'pending')
+            ->where('orders.created_at', '>=', now()->subMinutes((int) Setting::get('basket_hold_minutes')))
+            ->distinct()->count('orders.id');
+        if ($paying > 0 && ! $comp->draw?->beacon_round) {
+            throw new RuntimeException("$paying ".($paying === 1 ? 'player is' : 'players are').' still paying for entries in this drop. Try again in a few minutes so their entries are included.');
+        }
+        $this->verity->liveDraw($comp, $reason);
+
+        return Draw::query()->where('competition_id', $comp->id)->firstOrFail();
     }
 
-    public function run(Competition $comp): Draw
+    /** Where the draw is (countdown to the drand round, then the winner). */
+    public function status(Competition $comp): ?array
     {
-        return DB::transaction(function () use ($comp) {
-            $comp = Competition::query()->lockForUpdate()->findOrFail($comp->id);
-            $draw = $this->prepare($comp);
-            if ($draw->drawn_at) throw new RuntimeException('This competition has already been drawn.');
-            $soldOut = $comp->max_tickets !== null && $comp->tickets()->count() >= $comp->max_tickets;
-            if ($comp->status === 'live' && ! $soldOut && $comp->closes_at && $comp->closes_at->isFuture()) {
-                throw new RuntimeException('This drop is still open. Close it (or wait for the timer / sell-out) before drawing.');
-            }
-            $paying = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
-                ->where('order_items.competition_id', $comp->id)->where('orders.status', 'pending')
-                ->where('orders.created_at', '>=', now()->subMinutes((int) \App\Models\Setting::get('basket_hold_minutes')))
-                ->distinct()->count('orders.id');
-            if ($paying > 0) {
-                throw new RuntimeException("$paying ".($paying === 1 ? 'player is' : 'players are').' still paying for entries in this drop. Try again in a few minutes so their entries are included.');
-            }
-            if ($draw->wasRecentlyCreated) {
-                throw new RuntimeException('Commit the seed and publish its fingerprint before running the draw.');
-            }
-
-            $valid = Ticket::query()->where('competition_id', $comp->id)->where('is_valid', true)->orderBy('number');
-            $count = (clone $valid)->count();
-            if ($count === 0) throw new RuntimeException('No valid entries to draw.');
-
-            $winner = (clone $valid)->skip(self::pickIndex($draw->seed, $comp->id, $count))->first();
-
-            $draw->forceFill(['winning_ticket_id' => $winner->id, 'entries_count' => $count, 'drawn_at' => now()])->save();
-            $comp->forceFill(['status' => 'drawn'])->save();
-
-            $claim = PrizeClaim::create([
-                'user_id' => $winner->user_id,
-                'competition_id' => $comp->id,
-                'ticket_id' => $winner->id,
-                'source' => 'main',
-                'prize_name' => $comp->title,
-                'image_url' => $comp->image_url,
-            ]);
-            DB::afterCommit(fn () => \App\Support\Mail::safely(fn () => $winner->user->notify(new \App\Notifications\PrizeWon($claim))));
-            app(Omnisend::class)->event($winner->user, Omnisend::MAIN_DRAW_WIN, Omnisend::winProps($comp->prize_name ?? $comp->title, 'physical', $comp->cash_alternative_pence, $winner->code, $comp) + [
-                'winning_ticket_number' => $winner->number, 'valid_entries' => $count, 'results_url' => rtrim(config('services.frontend_url'), '/').'/results',
-            ]);
-
-            return $draw->fresh(['winningTicket.user']);
-        });
+        return $this->verity->status($comp);
     }
 }

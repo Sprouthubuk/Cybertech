@@ -1,7 +1,7 @@
 ---
 import Account from '../../layouts/Account.astro';
 import { api } from '../../lib/api';
-import { dateTime, typeLabel, typeColor } from '../../lib/format';
+import { dateTime, typeLabel, typeColor, ticketNo } from '../../lib/format';
 import type { TicketView } from '../../lib/types';
 const search = Astro.url.searchParams.get('search') ?? '';
 const { tickets } = await api<{ tickets: TicketView[] }>('/account/tickets' + (search ? `?search=${encodeURIComponent(search)}` : ''), { token: Astro.locals.token });
@@ -17,7 +17,7 @@ const { tickets } = await api<{ tickets: TicketView[] }>('/account/tickets' + (s
           <tr>
             <td class="code">{t.code}</td>
             <td><a href={`/competitions/${t.competition.slug}`} style="color:var(--ink)">{t.competition.title}</a><br /><span class="chip" style={`color:${typeColor[t.competition.type]};font-size:10px`}>{typeLabel[t.competition.type]}</span></td>
-            <td style="font-family:'Chakra Petch',monospace">#{String(t.number).padStart(4, '0')}</td>
+            <td style="font-family:'Chakra Petch',monospace">{ticketNo(t.number)}</td>
             <td class="mut">{dateTime(t.created_at)}</td>
             <td class="lbl" style="font-size:13px">{!t.is_valid ? <span class="bad">INVALID ANSWER</span> : t.instant_win ? <span class="ok">WON · {t.instant_win.prize_name}</span> : ['safe', 'free'].includes(t.competition.type) && !t.revealed ? <a href={`/breach?code=${t.code}`}>SCRATCH →</a> : t.competition.status === 'drawn' ? 'DRAWN' : 'IN DRAW'}</td>
           </tr>

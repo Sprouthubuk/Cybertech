@@ -6,26 +6,32 @@ import { num, dateTime, typeLabel } from '../../lib/format';
 const A = adminApi(Astro);
 const r = await adminAction(Astro, async (f) => {
   if (f.action === 'replay') { await A(`/competitions/${f.id}/draw/replay`, { method: 'POST', body: { replay_url: f.replay_url || null } }); return f.replay_url ? 'Replay link saved.' : 'Replay link removed.'; }
-  if (f.action === 'prepare') { await A(`/competitions/${f.id}/draw/prepare`, { method: 'POST' }); return 'Seed committed. Publish the fingerprint before going live.'; }
+  if (f.action === 'prepare') { await A(`/competitions/${f.id}/draw/prepare`, { method: 'POST' }); return 'Published to Verity: the seed fingerprint is now public.'; }
+  if (f.action === 'status') { const st = await A(`/competitions/${f.id}/draw/status`); return st.draw?.drawn_at ? `Winner: ${st.draw.winner} · ticket #${st.draw.winning_number} · ${st.draw.winning_code}` : `Waiting for drand round ${st.status?.beacon_round ?? ''} (about ${st.status?.seconds_to_round ?? 0}s).`; }
   const res = await A(`/competitions/${f.id}/draw/run`, { method: 'POST' });
-  return `Winner: ${res.draw.winner} · ticket #${res.draw.winning_number} · ${res.draw.winning_code}`;
+  if (res.draw?.drawn_at) return `Winner: ${res.draw.winner} · ticket #${res.draw.winning_number} · ${res.draw.winning_code}`;
+  return `Entries closed. The winner is drawn from drand round ${res.status?.beacon_round ?? ''} in about ${res.status?.seconds_to_round ?? 60} seconds. This page refreshes until it is in.`;
 });
 const { draws } = await A('/draws');
+// A draw is waiting on its drand round: refresh until the winner is in.
+const waiting = draws.some((d: any) => d.draw?.beacon_round && !d.draw?.drawn_at);
 ---
 <Admin title="Draw room" active="draws">
+  {waiting && <meta http-equiv="refresh" content="10" />}
   <Flash error={r.error} success={r.ok} />
-  <div class="card mut" style="font-size:14px">1) <b>Commit seed</b> before the stream: a secret seed is generated and only its SHA-256 fingerprint is shown publicly. 2) On stream, press <b>Run draw</b>: the seed is revealed and the winner is picked from valid entries only. Anyone can re-check it on the results page.</div>
-  <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:1000px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>ENTRIES (VALID)</th><th>FINGERPRINT</th><th>RESULT</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+  <div class="card mut" style="font-size:14px">Draws run on <b>RaffleLabs Verity</b>. A drop's seed is committed (fingerprint public) the moment it goes live. At its closing time Verity closes it and draws it automatically on a public drand round about a minute later. To draw earlier on stream, press <b>Run draw</b>: entries close now and the winner arrives about a minute later, from the next drand round. Nobody, including admins, can see or change the result before then. Every result has a public verify page.</div>
+  <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:1000px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>ENTRIES (VALID)</th><th>VERITY</th><th>RESULT</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
     {draws.map((d: any) => (
       <tr>
         <td>{d.title}</td><td class="lbl" style="font-size:12px">{typeLabel[d.type]}</td><td class="mut">{dateTime(d.draw_at)}</td>
         <td>{num(d.entries)} ({num(d.valid_entries)})</td>
-        <td class="code" style="font-size:12px">{d.draw?.seed_hash ? d.draw.seed_hash.slice(0, 20) + '…' : '—'}</td>
+        <td class="code" style="font-size:12px">{d.draw?.verity_ref ? <a href={`/verify/${d.draw.verity_ref}`} target="_blank" rel="noopener">{d.draw.verity_ref}</a> : '—'}{d.draw?.seed_hash && <span class="mut" style="display:block">{d.draw.seed_hash.slice(0, 16)}…</span>}{d.draw?.beacon_round && <span class="mut" style="display:block">drand #{d.draw.beacon_round}</span>}</td>
         <td>{d.draw?.drawn_at ? <span class="ok">{d.draw.winner} · <span class="code">{d.draw.winning_code}</span></span> : <span class="mut">Pending</span>}</td>
         <td>
-          {!d.draw && <form method="post"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="prepare">COMMIT SEED</button></form>}
+          {!d.draw && <form method="post"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="prepare">PUBLISH TO VERITY</button></form>}
           {d.draw?.drawn_at && <form method="post" class="row" style="gap:6px"><input type="hidden" name="id" value={d.id} /><input class="inp" type="url" name="replay_url" placeholder="https://… replay link" value={d.draw.replay_url ?? ''} aria-label={`Replay link for ${d.title}`} style="min-width:min(220px,100%);padding:6px 10px;flex:1 1 140px" /><button class="btn btn-sm bo" name="action" value="replay">SAVE</button></form>}
-          {d.draw && !d.draw.drawn_at && <form method="post" onsubmit="return confirm('Run the live draw now? This cannot be undone.')"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bp" name="action" value="run" disabled={!d.valid_entries}>RUN DRAW</button></form>}
+          {d.draw && !d.draw.drawn_at && !d.draw.beacon_round && <form method="post" onsubmit="return confirm('Close entries and draw now? The winner comes from the next drand round, about a minute away. This cannot be undone.')"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bp" name="action" value="run" disabled={!d.valid_entries}>RUN DRAW</button></form>}
+          {d.draw && !d.draw.drawn_at && d.draw.beacon_round && <form method="post"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="status">CHECK RESULT</button></form>}
         </td>
       </tr>
     ))}

@@ -45,3 +45,6 @@ export const typeColor: Record<string, string> = { vault: '#00F4C8', safe: '#1E8
 export function competitionHref(c: { slug: string }) {
   return `/competitions/${c.slug}`;
 }
+
+/** A ticket number for display. Entries with a wrong skill answer are never entered into the draw, so have none. */
+export const ticketNo = (n: number | null | undefined) => (n == null ? 'Not entered' : '#' + String(n).padStart(4, '0'));

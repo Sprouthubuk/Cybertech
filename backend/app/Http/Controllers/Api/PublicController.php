@@ -5,16 +5,22 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Competition;
 use App\Models\ContactMessage;
+use App\Models\Draw;
 use App\Models\InstantWin;
 use App\Models\PrizeClaim;
 use App\Models\Setting;
 use App\Models\Ticket;
+use App\Notifications\StaffAlert;
 use App\Services\CheckoutService;
-use App\Services\DrawService;
 use App\Services\TicketCodes;
 use App\Services\TierService;
+use App\Services\VerityBridge;
+use App\Support\Mail;
 use App\Support\Present;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
+use RaffleLabs\Verity\Engine\VerityException;
+use RaffleLabs\Verity\Facades\Verity;
 
 class PublicController extends Controller
 {
@@ -62,7 +68,9 @@ class PublicController extends Controller
     {
         $user = $r->user('sanctum');
         $q = $this->counted()->whereIn('status', ['live', 'closed']);
-        if ($t = $r->query('type')) $q->where('type', $t);
+        if ($t = $r->query('type')) {
+            $q->where('type', $t);
+        }
         $sort = $r->query('sort', 'ending');
         $q->orderByRaw("case when status = 'live' then 0 else 1 end");
         match ($sort) {
@@ -70,12 +78,14 @@ class PublicController extends Controller
             'newest' => $q->latest(),
             default => $q->orderByRaw('closes_at is null')->orderBy('closes_at'),
         };
+
         return ['competitions' => $q->get()->map(fn ($c) => Present::competition($c, $user))];
     }
 
     public function competition(Request $r, string $slug)
     {
         $c = $this->counted()->where('slug', $slug)->where('status', '!=', 'draft')->firstOrFail();
+
         return ['competition' => Present::competition($c, $r->user('sanctum'), true)];
     }
 
@@ -84,6 +94,7 @@ class PublicController extends Controller
         $data = $r->validate(['items' => 'array|max:50', 'items.*.competition_id' => 'required|integer', 'items.*.quantity' => 'required|integer|min:1|max:500', 'discount_code' => 'nullable|string', 'use_wallet' => 'boolean']);
         $user = $r->user('sanctum');
         $q = $checkout->quote($data['items'] ?? [], $user, $data['discount_code'] ?? null, (bool) ($data['use_wallet'] ?? false));
+
         return [
             'lines' => collect($q['lines'])->map(fn ($l) => [
                 'competition' => Present::competition($l['competition'], $user, true),
@@ -102,11 +113,12 @@ class PublicController extends Controller
 
     public function results()
     {
-        $drawn = Competition::query()->with('draw.winningTicket.user')->whereHas('draw', fn ($q) => $q->whereNotNull('drawn_at'))->get()
+        $drawn = Competition::query()->with(['draw.winningTicket.user', 'draw.competition'])->whereHas('draw', fn ($q) => $q->whereNotNull('drawn_at'))->get()
             ->sortByDesc(fn ($c) => $c->draw->drawn_at)->values()
             ->map(fn ($c) => ['competition' => ['title' => $c->title, 'slug' => $c->slug, 'type' => $c->type, 'image_url' => $c->image_url, 'max_tickets' => $c->max_tickets], 'draw' => Present::draw($c->draw)]);
         $upcoming = Competition::query()->where('status', 'live')->whereNotNull('draw_at')->orderBy('draw_at')->with('draw')->get()
-            ->map(fn ($c) => ['title' => $c->title, 'slug' => $c->slug, 'type' => $c->type, 'draw_at' => $c->draw_at->toIso8601String(), 'method' => $c->draw_method, 'seed_hash' => $c->draw?->seed_hash]);
+            ->map(fn ($c) => ['title' => $c->title, 'slug' => $c->slug, 'type' => $c->type, 'draw_at' => $c->draw_at->toIso8601String(), 'method' => $c->draw_method, 'seed_hash' => $c->draw?->seed_hash, 'verity_ref' => $c->verity_ref, 'verify_url' => VerityBridge::verifyUrl($c->verity_ref)]);
+
         return ['completed' => $drawn, 'upcoming' => $upcoming];
     }
 
@@ -115,9 +127,12 @@ class PublicController extends Controller
     {
         $c = Competition::query()->where('slug', $slug)->with('draw')->firstOrFail();
         abort_unless($c->draw?->drawn_at, 404);
-        $rows = ["index,ticket_number"];
+        $rows = ['index,ticket_number'];
         Ticket::query()->where('competition_id', $c->id)->where('is_valid', true)->orderBy('number')->pluck('number')
-            ->each(function ($n, $i) use (&$rows) { $rows[] = $i.','.$n; });
+            ->each(function ($n, $i) use (&$rows) {
+                $rows[] = $i.','.$n;
+            });
+
         return response(implode("\n", $rows)."\n", 200, [
             'Content-Type' => 'text/csv; charset=utf-8',
             'Content-Disposition' => 'attachment; filename="'.$c->slug.'-entries.csv"',
@@ -128,10 +143,13 @@ class PublicController extends Controller
     {
         $norm = TicketCodes::normalise($code);
         $t = $norm ? Ticket::query()->where('code', $norm)->with(['competition.draw', 'instantWin', 'user'])->first() : null;
-        if (! $t) return response()->json(['found' => false], 404);
+        if (! $t) {
+            return response()->json(['found' => false], 404);
+        }
 
         $draw = $t->competition->draw;
         $isWinner = $draw && $draw->drawn_at && $draw->winning_ticket_id === $t->id;
+
         return [
             'found' => true,
             'code' => $t->code,
@@ -142,26 +160,44 @@ class PublicController extends Controller
             'issued_at' => $t->created_at->toIso8601String(),
             'instant_win' => $t->revealed_at && $t->instantWin ? $t->instantWin->prize_name : null,
             'draw_status' => $draw?->drawn_at ? ($isWinner ? 'winner' : 'not_drawn_winner') : 'pending',
+            // Re-check the whole draw (seed, drand round, entries, winner) on the Verity verify page.
+            'verity_ref' => $t->competition->verity_ref,
+            'verify_url' => VerityBridge::verifyUrl($t->competition->verity_ref),
             'check' => $draw?->drawn_at ? [
-                'competition_id' => $t->competition_id,
                 'seed' => $draw->seed,
                 'seed_hash' => $draw->seed_hash,
                 'entries' => $draw->entries_count,
-                'winning_index' => DrawService::pickIndex($draw->seed, $t->competition_id, $draw->entries_count),
+                'beacon_round' => $draw->beacon_round,
+                'winning_number' => $draw->winningTicket?->number,
             ] : null,
         ];
+    }
+
+    /** The public Verity verification record for a drop (re-checked in the visitor's browser on /verify/{ref}). */
+    public function verification(string $ref)
+    {
+        abort_unless(preg_match('/^[A-Za-z0-9-]{1,60}$/', $ref) === 1, 404);
+        abort_unless(Competition::query()->where('verity_ref', $ref)->exists(), 404);
+        try {
+            $record = Verity::verification($ref);
+        } catch (VerityException) {
+            abort(404);
+        }
+
+        return response()->json(['data' => $record])->header('Cache-Control', 'public, max-age=30');
     }
 
     public function winners()
     {
         $claims = PrizeClaim::query()->with(['user', 'ticket', 'competition'])->latest()->limit(60)->get();
+
         return [
             'featured' => $claims->where('photo_status', 'approved')->where('photo_featured', true)->values()->map(fn ($c) => Present::claim($c)),
             'winners' => $claims->map(fn ($c) => Present::claim($c)),
             'stats' => [
                 'prizes_won' => PrizeClaim::query()->count() + InstantWin::query()->whereNotNull('ticket_id')->where('prize_type', 'credit')->count(),
                 'credit_paid_pence' => (int) InstantWin::query()->whereNotNull('ticket_id')->where('prize_type', 'credit')->sum('value_pence'),
-                'draws_completed' => \App\Models\Draw::query()->whereNotNull('drawn_at')->count(),
+                'draws_completed' => Draw::query()->whereNotNull('drawn_at')->count(),
             ],
         ];
     }
@@ -170,8 +206,9 @@ class PublicController extends Controller
     {
         $data = $r->validate(['name' => 'required|string|max:120', 'email' => 'required|email', 'topic' => 'nullable|string|max:60', 'order_reference' => 'nullable|string|max:40', 'message' => 'required|string|max:5000']);
         $msg = ContactMessage::create($data);
-        \App\Support\Mail::safely(fn () => \Illuminate\Support\Facades\Notification::route('mail', Setting::get('support_email'))
-            ->notify(new \App\Notifications\StaffAlert('Website enquiry: '.($msg->topic ?: 'General'), ['From: '.$msg->name.' <'.$msg->email.'>', 'Order: '.($msg->order_reference ?: 'n/a'), $msg->message], $msg->email)));
+        Mail::safely(fn () => Notification::route('mail', Setting::get('support_email'))
+            ->notify(new StaffAlert('Website enquiry: '.($msg->topic ?: 'General'), ['From: '.$msg->name.' <'.$msg->email.'>', 'Order: '.($msg->order_reference ?: 'n/a'), $msg->message], $msg->email)));
+
         return response()->json(['ok' => true], 201);
     }
 }
