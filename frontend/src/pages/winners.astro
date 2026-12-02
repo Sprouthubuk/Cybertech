@@ -14,12 +14,11 @@ const data = await api('/winners');
       <div class="card ch"><b class="ok">{money(data.stats.credit_paid_pence)}</b><span class="lbl">CREDIT PAID OUT</span></div>
       <div class="card ch"><b>{num(data.stats.draws_completed)}</b><span class="lbl">LIVE DRAWS COMPLETED</span></div>
     </div>
-    {data.featured.length > 0 && (
-      <>
-        <h2 style="font-size:22px;letter-spacing:.08em;margin:36px 0 16px">WINNER PHOTOS</h2>
-        <div class="photos">{data.featured.map((w: any) => <figure class="card ch ph"><img decoding="async" src={w.photo_url} alt={`${w.winner} with ${w.prize_name}`} loading="lazy" /><figcaption><b>{w.winner}</b> · {w.prize_name}</figcaption></figure>)}</div>
-      </>
-    )}
+    <h2 style="font-size:22px;letter-spacing:.08em;margin:36px 0 16px">WINNER PHOTOS</h2>
+    <div class="photos">
+      {data.featured.map((w: any) => <figure class="card ch ph"><img decoding="async" src={w.photo_url} alt={`${w.winner} with ${w.prize_name}`} loading="lazy" /><figcaption><b>{w.winner}</b> · {w.prize_name}</figcaption></figure>)}
+      {data.featured.length < 4 && <figure class="card ch ph"><img decoding="async" src="/images/winner-placeholder-square.webp" alt="Your unboxing photo could be here" loading="lazy" /><figcaption><b>Your photo here</b> · win, unbox, send us a picture and earn site credit</figcaption></figure>}
+    </div>
     <h2 style="font-size:22px;letter-spacing:.08em;margin:36px 0 16px">RECENT WINNERS</h2>
     <div class="grid-auto" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))">
       {data.winners.map((w: any) => (
