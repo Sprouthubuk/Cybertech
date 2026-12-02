@@ -33,9 +33,49 @@ class AdminController extends Controller
     {
         $r->validate(['image' => 'required|file|mimes:jpg,jpeg,png,webp|mimetypes:image/jpeg,image/png,image/webp|max:8192|dimensions:max_width=6000,max_height=6000']);
         $file = $r->file('image');
-        $name = \Illuminate\Support\Str::uuid()->toString().'.'.strtolower($file->extension() === 'jpeg' ? 'jpg' : $file->extension());
+        $id = \Illuminate\Support\Str::uuid()->toString();
+        // Phone and camera photos are often 4000px and several MB: shrink to 1600px WebP so drop pages stay fast.
+        // Transparent PNG/WebP cut-outs keep their transparency. Falls back to the original if GD can't read it.
+        $webp = $this->optimisedWebp($file->getRealPath());
+        if ($webp !== null) {
+            \Illuminate\Support\Facades\Storage::disk('local')->put("prize-images/$id.webp", $webp);
+            return ['url' => "/media/prize-images/$id.webp"];
+        }
+        $name = $id.'.'.strtolower($file->extension() === 'jpeg' ? 'jpg' : $file->extension());
         $file->storeAs('prize-images', $name, 'local');
         return ['url' => '/media/prize-images/'.$name];
+    }
+
+    private function optimisedWebp(string $path, int $max = 1600): ?string
+    {
+        if (! function_exists('imagewebp') || ! ($info = @getimagesize($path))) return null;
+        [$w, $h, $type] = $info;
+        $src = match ($type) {
+            IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
+            IMAGETYPE_PNG => @imagecreatefrompng($path),
+            IMAGETYPE_WEBP => @imagecreatefromwebp($path),
+            default => false,
+        };
+        if (! $src) return null;
+        if ($type === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            // Phone photos are stored sideways with an orientation flag: turn them the right way up.
+            $o = (int) (@exif_read_data($path)['Orientation'] ?? 1);
+            $rot = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
+            if ($rot && ($r = imagerotate($src, $rot, 0))) { imagedestroy($src); $src = $r; [$w, $h] = [imagesx($src), imagesy($src)]; }
+        }
+        $scale = min(1, $max / max($w, $h));
+        $nw = max(1, (int) round($w * $scale)); $nh = max(1, (int) round($h * $scale));
+        $dst = imagecreatetruecolor($nw, $nh);
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127));
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        ob_start();
+        $ok = imagewebp($dst, null, 84);
+        $data = ob_get_clean();
+        imagedestroy($src); imagedestroy($dst);
+
+        return $ok && $data ? $data : null;
     }
 
     public function dashboard()
@@ -113,7 +153,7 @@ class AdminController extends Controller
             'description' => 'nullable|string',
             'prize_name' => 'nullable|string|max:120',
             'image_url' => 'nullable|string|max:500',
-            'gallery' => 'nullable|array',
+            'gallery' => 'nullable|array|max:12',
             'gallery.*' => 'string|max:500',
             'specs' => 'nullable|array',
             'specs.*.k' => 'required|string|max:40',

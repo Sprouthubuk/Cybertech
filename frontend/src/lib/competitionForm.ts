@@ -10,8 +10,30 @@ export async function uploadImageIfAny(raw: FormData, token: string | null, f: R
     const res = await api<{ url: string }>('/admin/uploads', { token, form });
     f.image_url = res.url;
   }
+  // Prize gallery: keep the existing photos (reordered, minus any marked Remove), then add new uploads and addresses.
+  const kept: { url: string; pos: number; i: number }[] = [];
+  for (const [k, v] of raw.entries()) {
+    const m = /^gallery_url_(\d+)$/.exec(k);
+    if (!m || typeof v !== 'string' || raw.get(`gallery_remove_${m[1]}`)) continue;
+    const pos = Number(raw.get(`gallery_pos_${m[1]}`));
+    kept.push({ url: v, pos: Number.isFinite(pos) && pos > 0 ? pos : 999, i: Number(m[1]) });
+  }
+  // A photo given a new number goes in front of the one already there (e.g. set the 5th to 1 to make it first).
+  const moved = (g: { pos: number; i: number }) => (g.pos !== g.i + 1 ? 0 : 1);
+  const urls = kept.sort((a, b) => a.pos - b.pos || moved(a) - moved(b) || a.i - b.i).map((g) => g.url);
+  for (const file of raw.getAll('gallery_files')) {
+    if (!(file instanceof File) || file.size === 0) continue;
+    if (urls.length >= MAX_GALLERY) throw new Error(`A drop can have up to ${MAX_GALLERY} gallery photos. Remove some first.`);
+    const form = new FormData();
+    form.append('image', file, file.name);
+    urls.push((await api<{ url: string }>('/admin/uploads', { token, form })).url);
+  }
+  for (const line of String(raw.get('gallery_add') ?? '').split('\n')) if (line.trim() && urls.length < MAX_GALLERY) urls.push(line.trim());
+  f.gallery = [...new Set(urls)].join('\n');
   return f;
 }
+
+export const MAX_GALLERY = 12;
 // Turns the admin competition form into the API payload.
 const toPence = (v: string | undefined) => (v === undefined || v === '' ? null : Math.round(Number(v) * 100));
 const toInt = (v: string | undefined) => (v === undefined || v === '' ? null : Number(v));

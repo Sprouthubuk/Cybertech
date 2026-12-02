@@ -48,7 +48,11 @@ class AccountSecurityTest extends TestCase
         $this->actingAs($admin)->postJson('/api/admin/uploads', ['image' => UploadedFile::fake()->create('evil.php', 10, 'application/x-php')])->assertStatus(422);
         $this->actingAs($admin)->postJson('/api/admin/uploads', ['image' => UploadedFile::fake()->create('fake.png', 10, 'text/html')])->assertStatus(422);
         $url = $this->actingAs($admin)->postJson('/api/admin/uploads', ['image' => UploadedFile::fake()->image('prize.png', 800, 600)])->assertOk()->json('url');
-        $this->assertMatchesRegularExpression('#^/media/prize-images/[0-9a-f-]{36}\.png$#', $url);
+        // Uploads are shrunk to at most 1600px and saved as WebP.
+        $this->assertMatchesRegularExpression('#^/media/prize-images/[0-9a-f-]{36}\.webp$#', $url);
+        $big = $this->actingAs($admin)->postJson('/api/admin/uploads', ['image' => UploadedFile::fake()->image('photo.jpg', 4032, 3024)])->assertOk()->json('url');
+        [$w, $h] = getimagesizefromstring(Storage::disk('local')->get(substr($big, strlen('/media/'))));
+        $this->assertSame([1600, 1200], [$w, $h]);
         $this->get('/api'.$url)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->get('/api/media/other-folder/x.png')->assertNotFound();
     }

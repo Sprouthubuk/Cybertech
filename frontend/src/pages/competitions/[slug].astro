@@ -57,6 +57,9 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
 const BOARD_FIRST = 12;
 const canEnter = !c.block && !(isFree && alreadyClaimed);
 const fromPrice = isFree ? 'FREE' : money(c.price_pence);
+// Prize photos: the main image first, then the gallery (duplicates dropped).
+const photos: string[] = [...new Set([c.image_url ?? '/images/vault-door-square.webp', ...(c.gallery ?? [])].filter(Boolean))];
+const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}, photo ${i + 1} of ${photos.length}` : c.title);
 ---
 <Site title={c.title} description={c.subtitle ?? undefined}>
   {isSafe && <link slot="head" rel="preload" as="image" href="/images/safe-front.webp" fetchpriority="high" />}
@@ -68,16 +71,23 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
     <div class="top">
       <!-- GALLERY / HERO ART -->
       <div class="stack" style="gap:14px">
-        <div class={`art ch ${isSafe ? 'safe' : ''}`}>
-          <img decoding="async" class="cv-glow main" src={c.image_url ?? '/images/vault-door-square.webp'} alt={c.title} />
+        <div class={`art ch ${isSafe ? 'safe' : ''}`} data-art>
+          <img decoding="async" class="cv-glow main" src={c.image_url ?? '/images/vault-door-square.webp'} alt={photoAlt(0)} />
           <span class="tag chs" style={`position:absolute;top:16px;left:16px;color:${typeColor[c.type]};border-color:${typeColor[c.type]}`}>{typeLabel[c.type]}</span>
-          {c.type === 'vault' && <img decoding="async" src="/images/mascot-sitting.webp" alt="" class="mascot hide-sm" />}
+          {c.type === 'vault' && <img decoding="async" src="/images/mascot-sitting.webp" alt="" class="mascot hide-sm" data-mascot />}
+          {photos.length > 1 && (
+            <>
+              <button type="button" class="gnav prev" data-gnav="-1" aria-label="Previous photo">&#8249;</button>
+              <button type="button" class="gnav next" data-gnav="1" aria-label="Next photo">&#8250;</button>
+              <span class="gcount lbl" aria-live="polite"><span data-gcur>1</span> / {photos.length}</span>
+            </>
+          )}
         </div>
-        {(c.gallery?.length ?? 0) > 0 && (
-          <div class="gal" data-gallery style={`grid-template-columns:repeat(${Math.min(c.gallery!.length, 6)},minmax(0,1fr))`}>
-            {c.gallery!.map((g, i) => (
-              <button type="button" class={`thumb chs ${g === c.image_url ? 'on' : ''}`} data-src={g} aria-label={`Show prize image ${i + 1} of ${c.gallery!.length}`} aria-pressed={g === c.image_url ? 'true' : 'false'}>
-                <img decoding="async" src={g} alt={c.specs?.[i]?.v ?? ''} />
+        {photos.length > 1 && (
+          <div class="gal" data-gallery>
+            {photos.map((g, i) => (
+              <button type="button" class={`thumb chs ${i === 0 ? 'on' : ''}`} data-src={g} data-alt={photoAlt(i)} aria-label={`Show photo ${i + 1} of ${photos.length}`} aria-pressed={i === 0 ? 'true' : 'false'}>
+                <img decoding="async" loading={i < 6 ? 'eager' : 'lazy'} src={g} alt="" />
               </button>
             ))}
           </div>
@@ -197,15 +207,36 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
   )}
 </Site>
 <script>
-  // Prize gallery: tap a thumbnail to show it in the main image.
-  document.querySelectorAll<HTMLElement>('[data-gallery]').forEach((gal) => {
-    const main = gal.parentElement?.querySelector<HTMLImageElement>('.art .main');
-    gal.querySelectorAll<HTMLButtonElement>('[data-src]').forEach((btn) => btn.addEventListener('click', () => {
-      if (!main) return;
-      main.src = btn.dataset.src!;
-      main.alt = btn.querySelector('img')?.alt || main.alt;
-      gal.querySelectorAll('[data-src]').forEach((b) => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
-    }));
+  // Prize gallery: thumbnails, arrows, swipe and arrow keys all move through the photos.
+  document.querySelectorAll<HTMLElement>('[data-art]').forEach((art) => {
+    const main = art.querySelector<HTMLImageElement>('.main');
+    const gal = art.parentElement?.querySelector<HTMLElement>('[data-gallery]');
+    const btns = gal ? [...gal.querySelectorAll<HTMLButtonElement>('[data-src]')] : [];
+    if (!main || btns.length < 2) return;
+    const cur = art.querySelector('[data-gcur]');
+    const mascot = art.querySelector<HTMLElement>('[data-mascot]');
+    let at = 0;
+    const show = (i: number) => {
+      at = (i + btns.length) % btns.length;
+      const b = btns[at];
+      main.src = b.dataset.src!;
+      main.alt = b.dataset.alt || main.alt;
+      btns.forEach((x, j) => { x.classList.toggle('on', j === at); x.setAttribute('aria-pressed', String(j === at)); });
+      if (cur) cur.textContent = String(at + 1);
+      if (mascot) mascot.hidden = at !== 0; // the mascot sits with the main render only
+    };
+    btns.forEach((b, i) => b.addEventListener('click', () => show(i)));
+    art.querySelectorAll<HTMLElement>('[data-gnav]').forEach((n) => n.addEventListener('click', () => show(at + Number(n.dataset.gnav))));
+    art.tabIndex = 0;
+    art.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
+    let x0: number | null = null, y0 = 0;
+    art.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    art.addEventListener('touchend', (e) => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(at + (dx < 0 ? 1 : -1));
+      x0 = null;
+    }, { passive: true });
   });
   // Show the enter bar only while the entry panel is off screen (phones only; the bar is hidden by CSS on wider screens).
   const bar = document.querySelector<HTMLElement>('[data-sbar]');
@@ -234,11 +265,16 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
   .art.safe{background:linear-gradient(90deg,rgba(5,7,8,.5),rgba(5,7,8,.2)),url(/images/safe-front.webp) center/cover no-repeat,#0A0F11}
   .art .main{width:82%;height:auto;max-height:100%;object-fit:contain;position:relative;z-index:1}
   .mascot{position:absolute;right:8px;bottom:0;height:46%;z-index:2;filter:drop-shadow(0 12px 20px rgba(0,0,0,.7))}
-  .gal{display:grid;gap:10px}
+  .gal{display:grid;gap:10px;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .gnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border:1px solid var(--line);background:rgba(5,7,8,.72);color:var(--ink);font-size:30px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3;transition:border-color .2s,color .2s}
+  .gnav:hover{border-color:var(--teal);color:var(--teal)}
+  .gnav.prev{left:10px}.gnav.next{right:10px}
+  .gcount{position:absolute;bottom:12px;right:14px;z-index:3;background:rgba(5,7,8,.72);border:1px solid var(--line);padding:3px 10px;font-size:13px;color:var(--ink)}
+  [data-art]:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
   .thumb{aspect-ratio:1/1;border:1px solid var(--line);background:#0A0F11;display:flex;align-items:center;justify-content:center;padding:8px;cursor:pointer;min-width:0;transition:border-color .2s}
   .thumb:hover,.thumb.on{border-color:var(--teal)}
   .thumb img{max-width:100%;max-height:100%;object-fit:contain}
-  @media (max-width:760px){.gal{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}}
+  @media (max-width:760px){.gal{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}}
   .h1{font-size:clamp(34px,4vw,52px);line-height:1.02;text-transform:uppercase}
   .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
   /* Mobile "enter" bar: appears once the entry panel scrolls away. */

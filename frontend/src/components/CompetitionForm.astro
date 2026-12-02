@@ -7,6 +7,7 @@ const bundles = (c.bundles ?? []).filter((b: any) => b.qty !== 1);
 while (bundles.length < 3) bundles.push({ qty: '', price_pence: '' });
 const opts = [...(c.skill_options ?? []), '', '', '', ''].slice(0, 4);
 const pounds = (p: number | string | null | undefined) => (p === null || p === undefined || p === '' ? '' : (Number(p) / 100).toFixed(2));
+const MAX_GALLERY = 12;
 const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
 
 ---
@@ -28,7 +29,24 @@ const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
         <label class="fld"><span class="lbl">…or image address</span><input name="image_url" class="inp" value={c.image_url} placeholder="/images/prize.webp" /></label>
       </div>
       <label class="fld"><span class="lbl">Main prize name (homepage &amp; headings)</span><input name="prize_name" class="inp" value={c.prize_name} maxlength="120" placeholder="Nintendo Switch 2 Setup" /></label>
-      <label class="fld"><span class="lbl">Gallery image URLs (one per line)</span><textarea name="gallery" class="inp" rows="2" style="min-height:42px">{(c.gallery ?? []).join('\n')}</textarea></label>
+    </div>
+    <div class="fld">
+      <span class="lbl">Prize gallery ({(c.gallery ?? []).length} of {MAX_GALLERY} photos)</span>
+      <span class="mut" style="font-size:13px">Shown under the main image on the drop page; players tap or swipe through them. The main image is always shown first. Use the numbers to change the order.</span>
+      {(c.gallery ?? []).length > 0 && (
+        <div class="gm">
+          {(c.gallery ?? []).map((g: string, i: number) => (
+            <div class="gm-i">
+              <img src={g} alt={`Gallery photo ${i + 1}`} loading="lazy" />
+              <input type="hidden" name={`gallery_url_${i}`} value={g} />
+              <label class="gm-r"><span class="lbl" style="font-size:11px">ORDER</span><input name={`gallery_pos_${i}`} type="number" min="1" max={MAX_GALLERY} class="inp" value={i + 1} style="min-height:34px;width:64px;padding:4px 8px" /></label>
+              <label class="gm-r" style="gap:6px"><input type="checkbox" name={`gallery_remove_${i}`} /> <span style="font-size:13px">Remove</span></label>
+            </div>
+          ))}
+        </div>
+      )}
+      <label class="fld" style="margin-top:6px"><span class="lbl">Add photos</span><input type="file" name="gallery_files" class="inp" accept="image/jpeg,image/png,image/webp" multiple style="padding:8px" /><span class="mut" style="font-size:13px">Pick several at once (JPG, PNG or WebP, up to 8 MB each). They're added to the end when you save.</span></label>
+      <details><summary class="mut" style="font-size:13px;cursor:pointer">Add by image address instead</summary><textarea name="gallery_add" class="inp" rows="2" style="min-height:42px;margin-top:6px" placeholder="One address per line"></textarea></details>
     </div>
     <label class="fld"><span class="lbl">Specs (one per line, "LABEL: value")</span><textarea name="specs" class="inp" rows="4" placeholder="GRAPHICS: [GPU to be confirmed]">{specs}</textarea></label>
   </section>
@@ -79,3 +97,10 @@ const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
     <span class="mut" style="font-size:13px">Select the radio button next to the correct answer.</span>
   </section>
 </div>
+
+<style>
+  .gm{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:8px}
+  .gm-i{border:1px solid var(--line);background:#0A0F11;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .gm-i img{width:100%;aspect-ratio:1/1;object-fit:contain}
+  .gm-r{display:flex;align-items:center;justify-content:space-between;gap:6px}
+</style>
