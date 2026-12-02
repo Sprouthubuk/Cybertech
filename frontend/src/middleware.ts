@@ -15,11 +15,12 @@ const SECURITY_HEADERS: Record<string, string> = {
   // Forms may only post here or hand over to an https page (the Cashflows payment page).
   'Content-Security-Policy': [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline'",
+    // Omnisend (email/SMS): its on-site script, forms and tracking. Only loads after marketing-cookie consent.
+    "script-src 'self' 'unsafe-inline' https://omnisnippet1.com https://*.omnisnippet1.com https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com",
+    "style-src 'self' 'unsafe-inline' https://omnisnippet1.com https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com https://fonts.googleapis.com",
     "img-src 'self' data: https:",
-    "font-src 'self' data:",
-    "connect-src 'self'",
+    "font-src 'self' data: https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com https://fonts.gstatic.com",
+    "connect-src 'self' https://omnisnippet1.com https://*.omnisnippet1.com https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com",
     "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",
