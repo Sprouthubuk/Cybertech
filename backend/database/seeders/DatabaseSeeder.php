@@ -179,11 +179,12 @@ class DatabaseSeeder extends Seeder
         // Reveal everyone's keycards except the demo player's, so the board shows breaches.
         Ticket::query()->where('user_id', '!=', $demo->id)->update(['revealed_at' => now()]);
 
-        // Demo history: close two drops through Verity. With drand (servers) the scheduler draws them about a
-        // minute later, once the committed round is public; locally (VERITY_BEACON=local) they are drawn now.
+        // Demo history: two drops drawn through Verity's live draw (the admin "Run draw" route). An early close
+        // keeps the draw tied to the advertised closing time; a live draw commits the next drand round instead,
+        // so on servers (drand) the scheduler draws them about a minute after seeding. Locally they're drawn now.
         foreach ([$past, $drawnRapid] as $c) {
-            Verity::close($c->fresh()->verity_ref, 'Preview: demo drop closed to show a completed draw');
-            if (config('verity.beacon') === 'local') {
+            Verity::liveDraw($c->fresh()->verity_ref, 'Preview: demo drop drawn to show a completed draw');
+            if (config('verity.beacon') === 'local' && Verity::competition($c->fresh()->verity_ref)->status !== 'drawn') {
                 Verity::draw($c->fresh()->verity_ref);
             }
             app(VerityBridge::class)->sync($c->fresh());
