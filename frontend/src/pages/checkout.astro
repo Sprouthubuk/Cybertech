@@ -101,7 +101,7 @@ const holdMins = s.basket_hold_minutes ?? 10;
           {errors.discount_code && <span class="err">{errors.discount_code}</span>}
         </div>
         {user.wallet_pence > 0 && (
-          <label class="check"><input type="checkbox" name="use_wallet" checked={useWallet} onchange="this.form.requestSubmit(this.form.querySelector('[value=apply]'))" /><span>Use wallet balance ({money(user.wallet_pence)})<br /><span class="mut" style="font-size:13px">Minimum basket {money(quote.min_basket_with_credit_pence)} when using site credit.</span></span></label>
+          <label class="check"><input type="checkbox" name="use_wallet" checked={useWallet} onchange="this.form.requestSubmit(this.form.querySelector('[value=apply]'))" /><span>Use wallet balance ({money(user.wallet_pence)})<br /><span class="mut" style="font-size:13px">{quote.subtotal_pence <= quote.min_cash_with_credit_pence ? 'Add another ticket to use credit: it is used alongside a paid ticket.' : `Credit covers everything except one ticket (${money(quote.min_cash_with_credit_pence)}), paid by card.`}</span></span></label>
         )}
         {errors.use_wallet && <span class="err">{errors.use_wallet}</span>}
         {errors.limit && <span class="err">{errors.limit}</span>}

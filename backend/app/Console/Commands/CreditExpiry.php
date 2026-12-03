@@ -29,7 +29,7 @@ class CreditExpiry extends Command
                     'expires_at' => $lot->expires_at->toIso8601String(),
                     'credit_type' => $lot->credit_type,
                     'wallet_credit_balance' => $lot->user->wallet_pence / 100,
-                    'min_basket' => (int) Setting::get('min_basket_with_credit_pence') / 100,
+                    'credit_needs_paid_ticket' => true,
                     'spend_url' => rtrim(config('services.frontend_url'), '/').'/competitions',
                 ]);
                 $reminded++;

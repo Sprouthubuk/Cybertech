@@ -39,21 +39,23 @@ class CreditAndOmnisendTest extends TestCase
         ]);
     }
 
-    public function test_promo_and_safe_credit_get_their_own_expiry_and_spend_soonest_first(): void
+    public function test_all_prize_credit_expires_after_28_days_and_spends_soonest_first(): void
     {
         $u = $this->player();
         $w = app(WalletService::class);
         $safe = $w->adjust($u, 500, 'instant_win', 'Safe win', null, WalletService::SAFE);
+        $this->travel(1)->hours();
         $promo = $w->adjust($u, 200, 'instant_win', 'Free draw win', null, WalletService::PROMO);
+        $this->travel(-1)->hours();
         $bonus = $w->adjust($u, 200, 'tier_bonus', 'Silver');
-        $this->assertTrue($promo->expires_at->between(now()->addDays(7)->subMinute(), now()->addDays(7)->addMinute()));
+        $this->assertTrue($promo->expires_at->between(now()->addDays(28)->addHour()->subMinute(), now()->addDays(28)->addHour()->addMinute()));
         $this->assertTrue($safe->expires_at->between(now()->addDays(28)->subMinute(), now()->addDays(28)->addMinute()));
         $this->assertNull($bonus->expires_at);
 
-        // £3 spend: £2 promo (expires first) then £1 of the Safe credit; the bonus is untouched.
+        // £3 spend: the Safe credit expires first (issued an hour earlier), so £3 of it; the rest untouched.
         $w->adjust($u, -300, 'purchase', 'Order');
-        $this->assertSame(0, $promo->fresh()->remaining_pence);
-        $this->assertSame(400, $safe->fresh()->remaining_pence);
+        $this->assertSame(200, $promo->fresh()->remaining_pence);
+        $this->assertSame(200, $safe->fresh()->remaining_pence);
         $this->assertSame(200, $bonus->fresh()->remaining_pence);
     }
 
@@ -64,7 +66,7 @@ class CreditAndOmnisendTest extends TestCase
         $promo = $w->adjust($u, 200, 'instant_win', 'Free draw win', null, WalletService::PROMO);
         $w->adjust($u, 300, 'tier_bonus', 'Silver');
 
-        $this->travel(6)->days(); // 24h left: reminder due
+        $this->travel(27)->days(); // 24h left: reminder due
         $this->artisan('ctv:credit-expiry')->assertSuccessful();
         $this->assertNotNull($promo->fresh()->expiry_reminded_at);
         $this->assertSame(1, OmnisendOutbox::query()->where('event_name', Omnisend::CREDIT_EXPIRING)->count());
@@ -85,7 +87,7 @@ class CreditAndOmnisendTest extends TestCase
         $order = \App\Models\Order::create(['user_id' => $u->id, 'reference' => 'CTV-TEST1', 'subtotal_pence' => 300, 'discount_pence' => 0, 'wallet_pence' => 300, 'total_pence' => 0, 'status' => 'pending', 'gateway' => 'wallet']);
         $w->adjust($u, -300, 'purchase', 'Order', $order);
         $w->adjust($u, 300, 'refund', 'Credit returned', $order);
-        $this->assertSame(300, $promo->fresh()->remaining_pence); // keeps its 7-day expiry
+        $this->assertSame(300, $promo->fresh()->remaining_pence); // keeps its 28-day expiry
         $this->assertSame(0, WalletTransaction::query()->where('type', 'refund')->value('remaining_pence'));
         $this->assertSame(300, $u->fresh()->wallet_pence);
     }

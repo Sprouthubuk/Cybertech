@@ -68,9 +68,13 @@ class CheckoutService
         }
 
         $afterDiscount = $subtotal - $discount;
+        // Site credit must be paired with a paid (card) purchase: it can cover everything except the price of
+        // one ticket (the cheapest single entry in the basket), so there are no credit-only orders.
+        $minCash = $lines ? min(array_map(fn ($l) => (int) $l['competition']->price_pence, $lines)) : 0;
+        $minCash = max(1, min($minCash, $afterDiscount));
         $walletUse = 0;
         if ($useWallet && $user && $user->wallet_pence > 0) {
-            $walletUse = min($user->wallet_pence, $afterDiscount);
+            $walletUse = max(0, min($user->wallet_pence, $afterDiscount - $minCash));
         }
 
         return [
@@ -80,7 +84,9 @@ class CheckoutService
             'discount_code' => $discountCode,
             'wallet_pence' => $walletUse,
             'total_pence' => $afterDiscount - $walletUse,
-            'min_basket_with_credit_pence' => (int) Setting::get('min_basket_with_credit_pence'),
+            // The least that must be paid by card when site credit is used (one ticket).
+            'min_cash_with_credit_pence' => $minCash,
+            'wallet_capped' => $useWallet && $user && $user->wallet_pence > $walletUse,
         ];
     }
 
@@ -122,8 +128,9 @@ class CheckoutService
                 if ($dc->used + $holding >= $dc->max_uses) throw ValidationException::withMessages(['discount_code' => 'That discount code has been fully used.']);
             }
 
-            if ($q['wallet_pence'] > 0 && $q['subtotal_pence'] < $q['min_basket_with_credit_pence']) {
-                throw ValidationException::withMessages(['use_wallet' => 'A minimum basket of £'.number_format($q['min_basket_with_credit_pence'] / 100, 2).' applies when paying with site credit.']);
+            if ($q['wallet_pence'] > 0 && $q['total_pence'] < 1) {
+                // Belt and braces: quote() never lets credit cover the whole order.
+                throw ValidationException::withMessages(['use_wallet' => 'Site credit has to be used with a card payment for at least one ticket.']);
             }
 
             if ($user->monthly_limit_pence !== null && $user->spentThisMonthPence() + $q['subtotal_pence'] > $user->monthly_limit_pence) {

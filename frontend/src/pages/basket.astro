@@ -37,15 +37,13 @@ if (lines.length) {
 }
 const user = locals.user;
 const limit = user?.monthly_limit_pence;
-const minCredit = locals.settings.min_basket_with_credit_pence ?? 250;
-// Holding credit but under the minimum basket: suggest the fewest extra tickets on the cheapest drop.
+// Site credit pays for everything except one ticket, which is paid by card. With just one ticket in the basket
+// credit can't be used, so suggest adding one more on the cheapest drop.
+const minCash: number = quote?.min_cash_with_credit_pence ?? 0;
 let unlock: { id: number; title: string; add: number; qty: number } | null = null;
-if (quote?.lines?.length && user && user.wallet_pence > 0 && quote.subtotal_pence < minCredit) {
+if (quote?.lines?.length && user && user.wallet_pence > 0 && quote.subtotal_pence <= minCash) {
   const cheapest = [...quote.lines].filter((l: any) => !l.block).sort((a: any, b: any) => a.competition.price_pence - b.competition.price_pence)[0];
-  if (cheapest && cheapest.competition.price_pence > 0) {
-    const add = Math.max(1, Math.ceil((minCredit - quote.subtotal_pence) / cheapest.competition.price_pence));
-    unlock = { id: cheapest.competition.id, title: cheapest.competition.title, add, qty: cheapest.quantity + add };
-  }
+  if (cheapest && cheapest.competition.price_pence > 0) unlock = { id: cheapest.competition.id, title: cheapest.competition.title, add: 1, qty: cheapest.quantity + 1 };
 }
 ---
 <Site title="Your basket">
@@ -86,7 +84,7 @@ if (quote?.lines?.length && user && user.wallet_pence > 0 && quote.subtotal_penc
           {unlock && (
             <form method="post" class="alert alert-info chs unlock">
               <input type="hidden" name="action" value="update" /><input type="hidden" name="id" value={unlock.id} /><input type="hidden" name="qty" value={unlock.qty} />
-              <span>You have <b>{money(user!.wallet_pence)}</b> site credit. Add {unlock.add} more {unlock.add === 1 ? 'ticket' : 'tickets'} to reach the {money(minCredit)} minimum basket and use it.</span>
+              <span>You have <b>{money(user!.wallet_pence)}</b> site credit. Credit is used alongside a paid ticket, so add 1 more ticket and your credit pays for it.</span>
               <button class="btn btn-sm bp">ADD {unlock.add} MORE</button>
             </form>
           )}
@@ -98,7 +96,7 @@ if (quote?.lines?.length && user && user.wallet_pence > 0 && quote.subtotal_penc
           <h2 style="font-size:20px;letter-spacing:.06em">ORDER SUMMARY</h2>
           <div class="between sub"><span>Subtotal</span><span>{money(quote.subtotal_pence)}</span></div>
           {user && user.wallet_pence > 0 && <div class="between ok"><span>Wallet available</span><span>{money(user.wallet_pence)}</span></div>}
-          <span class="mut" style="font-size:13px">Minimum basket of {money(minCredit)} when paying with site credit. Discount codes and credit are applied at checkout.</span>
+          <span class="mut" style="font-size:13px">Site credit covers your basket except one ticket, which is paid by card. Discount codes and credit are applied at checkout.</span>
           <a href="/checkout" class="btn btn-lg bp">SECURE CHECKOUT</a>
           <a href="/competitions" class="btn bo">KEEP BROWSING</a>
         </aside>

@@ -96,7 +96,8 @@ class PublicController extends Controller
             'discount_pence' => $q['discount_pence'],
             'wallet_pence' => $q['wallet_pence'],
             'total_pence' => $q['total_pence'],
-            'min_basket_with_credit_pence' => $q['min_basket_with_credit_pence'],
+            'min_cash_with_credit_pence' => $q['min_cash_with_credit_pence'],
+            'wallet_capped' => $q['wallet_capped'],
         ];
     }
 

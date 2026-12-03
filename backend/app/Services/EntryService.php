@@ -103,7 +103,7 @@ class EntryService
         $ticket->forceFill(['instant_win_id' => $win->id])->save();
 
         if ($win->prize_type === 'credit') {
-            // Free-draw (promo) credit expires after 7 days, Safe instant-win credit after 28.
+            // All prize credit (free draw = promo, Safe = safe) expires after credit_expiry_days (28).
             $type = $ticket->competition?->type ?? Competition::query()->whereKey($ticket->competition_id)->value('type');
             $this->wallet->adjust($user, $win->value_pence, 'instant_win', 'Instant win: '.$win->prize_name, $ticket, $type === 'free' ? WalletService::PROMO : WalletService::SAFE);
         } else {

@@ -7,7 +7,7 @@ const label: Record<string, string> = { instant_win: 'Instant win', photo_reward
 const kind: Record<string, string> = { promo: 'Free draw credit', safe: 'Safe instant-win credit' };
 ---
 <Account title="Wallet" active="wallet">
-  <div class="between"><div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">Wallet</h1><p class="sub" style="margin:4px 0 0">Site credit from instant wins, clearance bonuses and winner photos. Apply it at checkout (minimum basket {money(Astro.locals.settings.min_basket_with_credit_pence ?? 250)}).</p></div><a href="/competitions" class="btn bp">SPEND CREDIT</a></div>
+  <div class="between"><div><span class="lbl ac">MY VAULT</span><h1 style="font-size:32px">Wallet</h1><p class="sub" style="margin:4px 0 0">Site credit from instant wins, clearance bonuses and winner photos. Apply it at checkout alongside at least one ticket paid by card.</p></div><a href="/competitions" class="btn bp">SPEND CREDIT</a></div>
   <div class="stats">
     <div class="card ch"><span class="lbl">BALANCE</span><b class="ac">{money(w.balance_pence)}</b></div>
     <div class="card ch"><span class="lbl">CREDIT EARNED</span><b class="ok">{money(w.won_pence)}</b></div>
@@ -16,7 +16,7 @@ const kind: Record<string, string> = { promo: 'Free draw credit', safe: 'Safe in
   {w.expiring?.length > 0 && (
     <section class="card ch exp" style="border-color:var(--gold)">
       <h2 style="font-size:18px;letter-spacing:.06em">CREDIT EXPIRING</h2>
-      <p class="sub" style="margin:0;font-size:14px">Credit is used soonest-expiring first. Free draw credit lasts {Astro.locals.settings.credit_expiry_days_promo ?? 7} days and Safe instant-win credit {Astro.locals.settings.credit_expiry_days_safe ?? 28} days.</p>
+      <p class="sub" style="margin:0;font-size:14px">Credit is used soonest-expiring first. Instant-win credit lasts {Astro.locals.settings.credit_expiry_days ?? 28} days from when you win it.</p>
       {w.expiring.map((l: any) => (
         <div class="between row-x"><span><b class="gold">{money(l.remaining_pence)}</b> <span class="mut">{kind[l.credit_type] ?? 'Site credit'}</span></span><span class="lbl" style="font-size:12px">EXPIRES {dateTime(l.expires_at).toUpperCase()}</span></div>
       ))}
