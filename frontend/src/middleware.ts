@@ -16,11 +16,11 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': [
     "default-src 'self'",
     // Omnisend (email/SMS): its on-site script, forms and tracking. Only loads after marketing-cookie consent.
-    "script-src 'self' 'unsafe-inline' https://omnisnippet1.com https://*.omnisnippet1.com https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com",
+    "script-src 'self' 'unsafe-inline' https://omnisnippet1.com https://*.omnisnippet1.com https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com https://*.omnisendlink.com https://*.soundestlink.com",
     "style-src 'self' 'unsafe-inline' https://omnisnippet1.com https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com https://fonts.googleapis.com",
     "img-src 'self' data: https:",
     "font-src 'self' data: https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com https://fonts.gstatic.com",
-    "connect-src 'self' https://omnisnippet1.com https://*.omnisnippet1.com https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com",
+    "connect-src 'self' https://omnisnippet1.com https://*.omnisnippet1.com https://*.omnisend.com https://omnisrc.com https://*.omnisrc.com https://*.omnisendlink.com https://*.soundestlink.com",
     "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",
