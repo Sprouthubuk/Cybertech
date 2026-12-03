@@ -291,6 +291,14 @@ class AdminController extends Controller
     {
         $data = $r->validate(['email' => 'required|email|exists:users,email', 'skill_answer' => 'required|integer']);
         $user = User::query()->where('email', strtolower($data['email']))->firstOrFail();
+        // Postal entries follow the same rules as paid ones: only into a drop on sale, never for a player who is
+        // self-excluded, cooling off or suspended.
+        if ($competition->status !== 'live' || ($competition->closes_at && $competition->closes_at->isPast())) {
+            throw ValidationException::withMessages(['email' => 'This drop is not open for entries.']);
+        }
+        if ($reason = $user->isBlockedFromPlay()) {
+            throw ValidationException::withMessages(['email' => 'This player can\'t be entered: '.$reason]);
+        }
         try {
             $ticket = $entries->issue($competition, $user, 1, null, (int) $data['skill_answer'] === $competition->skill_answer, true)->first();
         } catch (RuntimeException $e) {

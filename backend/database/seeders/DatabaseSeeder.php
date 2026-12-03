@@ -68,8 +68,8 @@ class DatabaseSeeder extends Seeder
 
         $free = Competition::create([
             'type' => 'free', 'slug' => 'launch-special-asus-rog-xbox-ally', 'title' => 'Launch Special: ASUS ROG Xbox Ally', 'prize_name' => 'ASUS ROG Xbox Ally',
-            'subtitle' => 'Handheld gaming console, plus 75 instant site-credit drops hidden in the draw. No entry cap.',
-            'description' => 'Claim one free ticket per account. No entry cap: drawn live on stream when the countdown ends.',
+            'subtitle' => 'Handheld gaming console, plus 75 instant site-credit drops hidden in the draw. Up to 3,000 free entries.',
+            'description' => 'Claim one free ticket per account, up to 3,000 entries in total. Drawn live on stream when the countdown ends, or earlier if every entry is claimed.',
             'image_url' => $img('prize-rog-ally.webp'),
             'price_pence' => 0, 'max_tickets' => null, 'instant_win_range' => 3000, 'max_per_user' => 1,
             'status' => 'live', 'opens_at' => now()->subDay(), 'closes_at' => now()->addDays(6)->addHours(18), 'draw_at' => now()->addDays(6)->addHours(18),

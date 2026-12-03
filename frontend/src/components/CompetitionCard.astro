@@ -5,7 +5,7 @@ interface Props { c: Competition }
 const { c } = Astro.props;
 const href = `/competitions/${c.slug}`;
 const locked = c.block === 'locked';
-const extra = c.type === 'safe' && c.instant_wins_total ? `${c.instant_wins_left} / ${c.instant_wins_total} INSTANT WINS LEFT` : c.type === 'free' ? 'NO ENTRY CAP' : c.type === 'vault' ? 'LIVE DRAW' : 'RAPID DROP';
+const extra = c.type === 'safe' && c.instant_wins_total ? `${c.instant_wins_left} / ${c.instant_wins_total} INSTANT WINS LEFT` : c.type === 'free' ? `UP TO ${Number(c.entry_limit ?? 0).toLocaleString('en-GB')} ENTRIES` : c.type === 'vault' ? 'LIVE DRAW' : 'RAPID DROP';
 const cta = locked ? 'UNLOCKS SOON' : c.block === 'sold_out' ? 'SOLD OUT' : c.block === 'closed' ? 'CLOSED' : c.block === 'gold_only' ? 'GOLD ONLY' : c.type === 'free' ? 'CLAIM FREE TICKET' : c.type === 'safe' ? 'BREACH THE SAFE' : c.type === 'vault' ? 'BREACH THE VAULT' : 'OVERRIDE DROP';
 ---
 <a href={href} class="cc ch" style={locked ? 'border-color:#5A4A1E' : ''}>
@@ -21,7 +21,7 @@ const cta = locked ? 'UNLOCKS SOON' : c.block === 'sold_out' ? 'SOLD OUT' : c.bl
   {c.max_tickets ? (
     <div><div class="bar" style="height:6px"><i style={`width:${c.percent ?? 0}%`}></i></div><div class="lbl" style="font-size:12px;margin-top:4px">{c.percent ?? 0}% breached</div></div>
   ) : (
-    <div class="lbl" style="font-size:12px">No entry cap · timer only</div>
+    <div class="lbl" style="font-size:12px">{c.entry_limit ? `Up to ${Number(c.entry_limit).toLocaleString('en-GB')} entries · ` : ''}one per account</div>
   )}
   <div class="between lbl" style="font-size:13px">
     {locked ? <span class="gold">UNLOCKS IN <span data-until={c.opens_for_you_at} data-short>{short(c.opens_for_you_at)}</span></span> : <span>ENDS <span data-until={c.closes_at} data-short>{short(c.closes_at)}</span></span>}

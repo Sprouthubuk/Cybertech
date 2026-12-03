@@ -64,7 +64,7 @@ const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
     ))}</div>
     <div class="g3">
       <label class="fld"><span class="lbl">Cash alternative (£)</span><input name="cash_alternative" type="number" step="0.01" min="0" class="inp" value={pounds(c.cash_alternative_pence)} /></label>
-      <label class="fld"><span class="lbl">Instant-win number range (uncapped drops)</span><input name="instant_win_range" type="number" min="1" class="inp" value={c.instant_win_range} /></label>
+      <label class="fld"><span class="lbl">Entry limit / instant-win number range for uncapped drops (default 100,000)</span><input name="instant_win_range" type="number" min="1" class="inp" value={c.instant_win_range} /></label>
       <label class="fld"><span class="lbl">Sort order</span><input name="sort" type="number" class="inp" value={c.sort ?? 0} /></label>
     </div>
   </section>

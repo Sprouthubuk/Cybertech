@@ -95,6 +95,8 @@ const user = Astro.locals.user as { email?: string } | null;
 <style>
   .ck{position:fixed;left:16px;right:16px;bottom:16px;z-index:60;max-width:720px;margin:0 auto;background:var(--panel);border:1px solid var(--line);padding:16px 18px;display:flex;gap:16px;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.6)}
   .ck[hidden]{display:none}
+  /* Step aside while the menu is open, so it never covers menu links (Log out etc.). */
+  :global(body:has(.menu[open])) .ck{display:none}
   .ck p{margin:0;font-size:14px;line-height:1.5;color:var(--mut)}
   .ck p b{color:var(--ink)}
   .ck-b{display:flex;gap:8px;flex-shrink:0}

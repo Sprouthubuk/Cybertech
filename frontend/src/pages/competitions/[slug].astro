@@ -110,9 +110,10 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
               <div class="bar" style="margin-top:6px"><i style={`width:${c.percent}%`}></i></div>
             </>
           ) : (
-            <div class="between lbl" style="margin-top:16px"><span>{num(c.sold)} FREE ENTRIES CLAIMED</span><span style="color:var(--ink)">NO ENTRY CAP</span></div>
+            <div class="between lbl" style="margin-top:16px"><span>{num(c.sold)} FREE ENTRIES CLAIMED</span><span style="color:var(--ink)">UP TO {num(c.entry_limit)} ENTRIES</span></div>
           )}
           {isSafe && <div class="between lbl" style="margin-top:10px"><span>INSTANT WINS STILL SEALED</span><span class="ac">{sealed} / {instant.length}</span></div>}
+          {instant.length > 0 && <p class="mut" style="margin:8px 0 0;font-size:13px">{instant.length} instant wins are fixed to ticket numbers out of {num(c.entry_limit)} when the drop goes live, locked in by its published fingerprint.</p>}
         </div>
 
         {c.block && !(isFree && alreadyClaimed) && <div class="alert alert-info chs">{blockMsg[c.block]}{c.block !== 'closed' && c.block !== 'sold_out' && <> <a href="/tiers">How clearance works</a></>}{c.draw?.drawn_at && <> <a href="/results">See the full result</a></>}</div>}
@@ -191,7 +192,7 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
 
       {tab === 'draw' && (
         <div class="card ch info-grid" style="margin-top:20px">
-          <div><div class="d ac" style="font-size:17px">{c.draw_method ?? 'Live draw'}</div><div class="sub" style="font-size:15px">{isFree ? 'No entry cap. Drawn live on stream when the countdown ends.' : `Drawn live on stream ${c.draw_at ? `on ${date(c.draw_at)}` : 'when the timer ends'}${c.max_tickets ? ` or when all ${num(c.max_tickets)} tickets sell, whichever comes first` : ''}.`}</div></div>
+          <div><div class="d ac" style="font-size:17px">{c.draw_method ?? 'Live draw'}</div><div class="sub" style="font-size:15px">{isFree ? `One free entry per account, up to ${num(c.entry_limit)} entries in total. Drawn live on stream when the countdown ends, or earlier if every entry is claimed.` : `Drawn live on stream ${c.draw_at ? `on ${date(c.draw_at)}` : 'when the timer ends'}${c.max_tickets ? ` or when all ${num(c.max_tickets)} tickets sell, whichever comes first` : ''}.`}</div></div>
           <div><div class="d ac" style="font-size:17px">Verifiable result</div><div class="sub" style="font-size:15px">Drawn on RaffleLabs Verity. The seed behind this drop was locked in when it went live, and the winner comes from a public drand round nobody can know in advance. Anyone can re-check it afterwards. {c.draw?.verity_ref && <><a href={`/verify/${c.draw.verity_ref}`}>{c.draw.verity_ref}</a> · </>}{c.draw?.seed_hash && <>Fingerprint: <span class="code" style="word-break:break-all;font-size:13px">{c.draw.seed_hash}</span></>}</div></div>
           <div><div class="d ac" style="font-size:17px">Free postal entry</div><div class="sub" style="font-size:15px">Send your name, email, the drop name and your answer to the skill question on an unenclosed postcard to {s.postal_entry_address}. One entry per postcard. <a href="/policies/postal-entry">Full rules</a>.</div></div>
           <div><div class="d ac" style="font-size:17px">Skill question</div><div class="sub" style="font-size:15px">Every entry must answer a multiple-choice skill question correctly to be valid. Incorrect answers are not entered into the draw.</div></div>

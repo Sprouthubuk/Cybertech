@@ -18,7 +18,10 @@ const fullTitle = title ? `${title} | CyberTech Vaults` : 'CyberTech Vaults | Un
   <meta property="og:description" content={description} />
   <meta property="og:image" content="/images/logo-mark-glow.webp" />
   <slot name="head" />
-  {motion && <script is:inline>if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('mo');</script>}
+  {motion && <script is:inline>if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('mo');
+    /* A page transition cut short (e.g. the phone's address bar resizing the screen) is harmless: don't report it as an error. */
+    addEventListener('pagereveal',function(e){e.viewTransition&&e.viewTransition.finished.catch(function(){});e.viewTransition&&e.viewTransition.ready.catch(function(){});});
+    addEventListener('pageswap',function(e){e.viewTransition&&e.viewTransition.finished.catch(function(){});});</script>}
   {motion && (
     /* Instant page changes: Chrome/Edge pre-render a page while the visitor hovers or presses its link.
        Pages with side effects (log out, basket/checkout actions, admin, downloads) are excluded. */

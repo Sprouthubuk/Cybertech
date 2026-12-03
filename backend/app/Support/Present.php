@@ -26,6 +26,8 @@ class Present
             'image_url' => $c->image_url,
             'price_pence' => $c->price_pence,
             'max_tickets' => $c->max_tickets,
+            // The most entries the draw engine will take: the cap, or for an uncapped drop its instant-win range.
+            'entry_limit' => \App\Services\VerityBridge::capacity($c),
             'sold' => $sold,
             'percent' => $c->max_tickets ? (int) floor($sold / $c->max_tickets * 100) : null,
             'bundles' => self::bundles($c),
