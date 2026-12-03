@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Site credit. Every credit is a "lot" with its own expiry (promo credit from the free draw: 7 days,
- * Safe instant-win credit: 28 days, everything else never expires). Spending always uses the credit
+ * Site credit. Every credit is a "lot" with its own expiry (instant-win credit from the free draw and
+ * The Safe: 28 days from issue; bonuses, photo credit, refunds and admin credit never expire). Spending always uses the credit
  * that expires soonest; refunds put credit back into the lots it came from.
  */
 class WalletService
@@ -24,8 +24,8 @@ class WalletService
     public static function expiryFor(?string $creditType, ?Carbon $from = null): ?Carbon
     {
         $days = match ($creditType) {
-            self::PROMO => (int) Setting::get('credit_expiry_days_promo', 7),
-            self::SAFE => (int) Setting::get('credit_expiry_days_safe', 28),
+            // One expiry for all prize credit (free-draw £1/£2 and Safe instant wins): 28 days from issue.
+            self::PROMO, self::SAFE => (int) Setting::get('credit_expiry_days', 28),
             default => 0,
         };
         return $days > 0 ? ($from ?? now())->copy()->addDays($days) : null;
@@ -76,7 +76,7 @@ class WalletService
                 'expires_at' => $tx->expires_at?->toIso8601String(),
                 'reason' => $description,
                 'wallet_credit_balance' => $user->wallet_pence / 100,
-                'min_basket' => (int) Setting::get('min_basket_with_credit_pence') / 100,
+                'credit_needs_paid_ticket' => true,
             ]);
         }
         return $tx;

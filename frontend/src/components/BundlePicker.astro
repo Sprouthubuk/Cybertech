@@ -16,7 +16,7 @@ const blockedLabel: Record<string, string> = {
 };
 // Never let the stepper go past what can actually be bought.
 const max = Math.max(1, Math.min(500, c.max_tickets ? c.max_tickets - c.sold : 500, c.max_per_user ? c.max_per_user - (c.my_tickets ?? 0) : 500));
-// 3 tickets is pre-selected everywhere: clears the site-credit minimum basket and avoids single-ticket orders.
+// 3 tickets is pre-selected everywhere: avoids single-ticket orders and lets site credit apply (it needs one paid ticket).
 const qty = Math.min(Astro.props.qty ?? 3, max);
 ---
 <form method="post" action="/basket" class={`picker stack ${disabled ? 'is-blocked' : ''}`} data-picker data-price={c.price_pence} data-max={max} data-bundles={JSON.stringify(c.bundles)}>

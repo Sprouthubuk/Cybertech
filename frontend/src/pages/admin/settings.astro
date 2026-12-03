@@ -9,8 +9,8 @@ const r = await adminAction(Astro, async (f) => {
   const tiers = cur.tiers.map((t: any, i: number) => ({ ...t, points: Number(f[`tier_points_${i}`]), bonus_pence: p(f[`tier_bonus_${i}`]), perks: f[`tier_perks_${i}`].split('\n').map((x: string) => x.trim()).filter(Boolean) }));
   await A('/settings', { method: 'PUT', body: { settings: {
     company_name: f.company_name, company_number: f.company_number, registered_address: f.registered_address, postal_entry_address: f.postal_entry_address, support_email: f.support_email,
-    points_per_pound: Number(f.points_per_pound), min_basket_with_credit_pence: p(f.min_basket), winner_photo_credit_pence: p(f.photo_credit), winner_video_credit_pence: p(f.video_credit), basket_hold_minutes: Number(f.hold),
-    credit_expiry_days_promo: Number(f.expiry_promo), credit_expiry_days_safe: Number(f.expiry_safe),
+    points_per_pound: Number(f.points_per_pound), winner_photo_credit_pence: p(f.photo_credit), winner_video_credit_pence: p(f.video_credit), basket_hold_minutes: Number(f.hold),
+    credit_expiry_days: Number(f.expiry),
     tiers, socials: { discord: f.discord, twitch: f.twitch, tiktok: f.tiktok, instagram: f.instagram },
     stream_schedule: f.schedule.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [day, time, ...t] = l.split('|').map((x) => x.trim()); return { day, time, title: t.join(' | ') }; }),
   } } });
@@ -36,11 +36,9 @@ const pounds = (p: number) => (p / 100).toFixed(2);
     <section class="card stack">
       <h2 style="font-size:17px">WALLET &amp; CHECKOUT</h2>
       <div class="g3">
-        <label class="fld"><span class="lbl">Minimum basket when using site credit (£)</span><input class="inp" type="number" step="0.01" name="min_basket" value={pounds(s.min_basket_with_credit_pence)} /></label>
         <label class="fld"><span class="lbl">Winner photo credit (£)</span><input class="inp" type="number" step="0.01" name="photo_credit" value={pounds(s.winner_photo_credit_pence)} /></label>
         <label class="fld"><span class="lbl">Winner video credit (£, shown in winner emails)</span><input class="inp" type="number" step="0.01" name="video_credit" value={pounds(s.winner_video_credit_pence ?? 300)} /></label>
-        <label class="fld"><span class="lbl">Free-draw credit expires after (days, 0 = never)</span><input class="inp" type="number" min="0" max="365" name="expiry_promo" value={s.credit_expiry_days_promo ?? 7} /></label>
-        <label class="fld"><span class="lbl">Safe instant-win credit expires after (days, 0 = never)</span><input class="inp" type="number" min="0" max="365" name="expiry_safe" value={s.credit_expiry_days_safe ?? 28} /></label>
+        <label class="fld"><span class="lbl">Prize credit expires after (days, 0 = never). Free-draw and Safe instant wins.</span><input class="inp" type="number" min="0" max="365" name="expiry" value={s.credit_expiry_days ?? 28} /></label>
         <label class="fld"><span class="lbl">Basket hold (minutes)</span><input class="inp" type="number" name="hold" value={s.basket_hold_minutes} /></label>
       </div>
     </section>

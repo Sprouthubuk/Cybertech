@@ -23,8 +23,8 @@ class OmnisendTest extends Command
         $events = [
             Omnisend::SIGNED_UP => ['username' => $u->username, 'clearance_tier' => 'Bronze', 'free_draw_url' => $front.'/competitions?type=free'],
             Omnisend::FREE_TICKET => ['access_code' => $code, 'ticket_number' => 1, 'competition' => 'TEST: Free draw', 'valid_entry' => true, 'clearance_tier' => 'Bronze', 'scratch_url' => $front.'/breach'],
-            Omnisend::CREDIT_ADDED => ['amount' => 2.0, 'credit_type' => 'promo', 'expires_at' => now()->addDays(7)->toIso8601String(), 'reason' => 'TEST: Instant win', 'wallet_credit_balance' => 2.0, 'min_basket' => 2.5],
-            Omnisend::CREDIT_EXPIRING => ['amount_expiring' => 2.0, 'expires_at' => now()->addDays(2)->toIso8601String(), 'credit_type' => 'promo', 'wallet_credit_balance' => 2.0, 'min_basket' => 2.5, 'spend_url' => $front.'/competitions'],
+            Omnisend::CREDIT_ADDED => ['amount' => 2.0, 'credit_type' => 'promo', 'expires_at' => now()->addDays(28)->toIso8601String(), 'reason' => 'TEST: Instant win', 'wallet_credit_balance' => 2.0, 'credit_needs_paid_ticket' => true],
+            Omnisend::CREDIT_EXPIRING => ['amount_expiring' => 2.0, 'expires_at' => now()->addDays(2)->toIso8601String(), 'credit_type' => 'promo', 'wallet_credit_balance' => 2.0, 'credit_needs_paid_ticket' => true, 'spend_url' => $front.'/competitions'],
             Omnisend::CHECKOUT_STARTED => ['order_reference' => 'CTV-TEST', 'order_url' => $front.'/basket', 'basket_url' => $front.'/basket', 'total_paid' => 5.69, 'tickets' => 3, 'currency' => 'GBP', 'items' => []],
             Omnisend::CHECKOUT_ABANDONED => ['order_reference' => 'CTV-TEST', 'order_url' => $front.'/basket', 'basket_url' => $front.'/basket', 'total_paid' => 5.69, 'tickets' => 3, 'currency' => 'GBP', 'items' => []],
             Omnisend::ORDER_PAID => ['order_reference' => 'CTV-TEST', 'order_url' => $front.'/account/entries', 'total_paid' => 5.69, 'tickets' => 3, 'currency' => 'GBP', 'items' => [], 'ticket_codes' => [$code], 'scratch_url' => $front.'/breach'],

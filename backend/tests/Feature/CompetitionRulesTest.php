@@ -110,13 +110,23 @@ class CompetitionRulesTest extends TestCase
         $this->assertSame(hash('sha256', $draw->seed), $draw->seed_hash);
     }
 
-    public function test_minimum_basket_of_2_50_when_using_site_credit(): void
+    public function test_site_credit_must_be_paired_with_a_paid_ticket(): void
     {
         $c = $this->comp(['type' => 'rapid', 'price_pence' => 149, 'bundles' => []]);
         $u = $this->player(['wallet_pence' => 1000]);
-        $this->buy($u, $c, 1, 0, true)->assertStatus(422)->assertJsonValidationErrors('use_wallet'); // £1.49 is under £2.50
-        $this->buy($u, $c, 2, 0, true)->assertOk()->assertJsonPath('order.status', 'paid'); // £2.98 fully covered by credit
+        // One ticket: credit can't pay for it on its own, so it all goes to card and no credit is used.
+        $one = $this->buy($u, $c, 1, 0, true)->assertOk();
+        $this->assertSame(0, $one->json('order.wallet_pence'));
+        $this->assertSame(149, $one->json('order.total_pence'));
+        $this->assertSame(1000, $u->fresh()->wallet_pence);
+        // Three tickets (£4.47): credit covers two, one ticket (£1.49) is paid by card. Never a £0.00 order.
+        $three = $this->buy($u, $c, 3, 0, true)->assertOk();
+        $this->assertSame(298, $three->json('order.wallet_pence'));
+        $this->assertSame(149, $three->json('order.total_pence'));
+        $this->assertSame('pending', $three->json('order.status'));
         $this->assertSame(1000 - 298, $u->fresh()->wallet_pence);
+        $this->postJson('/api/basket/quote', ['items' => [['competition_id' => $c->id, 'quantity' => 3]], 'use_wallet' => true], ['Authorization' => 'Bearer '.$u->createToken('t')->plainTextToken])
+            ->assertOk()->assertJsonPath('min_cash_with_credit_pence', 149);
     }
 
     public function test_early_access_for_silver_and_gold_only(): void

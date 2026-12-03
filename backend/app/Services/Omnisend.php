@@ -146,7 +146,7 @@ class Omnisend
                 'credit_type' => $lot?->credit_type ?? '',
                 'access_code' => $accessCode ?? '',
                 'marketing_suppressed' => $suppressed,
-                'min_basket' => round((int) Setting::get('min_basket_with_credit_pence') / 100, 2),
+                'credit_needs_paid_ticket' => true,
                 'account_url' => $front.'/account',
             ],
         ];

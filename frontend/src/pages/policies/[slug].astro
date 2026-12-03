@@ -1,7 +1,7 @@
 ---
 import Site from '../../layouts/Site.astro';
 const s = Astro.locals.settings;
-const credit = '£' + ((s.min_basket_with_credit_pence ?? 250) / 100).toFixed(2);
+const expiryDays = s.credit_expiry_days ?? 28;
 type Section = [string, string];
 const pages: Record<string, { title: string; sections: Section[] }> = {
   terms: {
@@ -14,7 +14,7 @@ const pages: Record<string, { title: string; sections: Section[] }> = {
       ['5. Ticket allocation & codes', 'Ticket numbers are allocated at random from the remaining pool once payment is confirmed. Each entry receives a unique encrypted code sealed to one ticket number. Instant-win numbers are fixed before a competition opens.'],
       ['6. Instant wins (The Safe)', 'Each Safe entry is issued as a Security Keycard. Scratching the keycard reveals whether the code holds an instant prize. Site-credit prizes are added to your wallet automatically; physical prizes are claimed from your account.'],
       ['7. Draws', 'Main draws take place live on stream on the published date, or earlier if every ticket sells. Draws run on RaffleLabs Verity: a fingerprint of the draw seed is published when the competition goes live, the winner is picked using a future public drand randomness round, and the seed is revealed afterwards so results can be independently checked on the verify page. Uncapped competitions are drawn when their countdown ends.'],
-      ['8. Site credit', `Site credit has no cash value, cannot be transferred or withdrawn, and can only be used on CyberTech Vaults. A minimum basket of ${credit} applies when paying with site credit.`],
+      ['8. Site credit', `Site credit has no cash value, cannot be transferred or withdrawn, and can only be used on CyberTech Vaults. Site credit can only be used alongside a card payment for at least one ticket in the same order. Instant-win credit expires ${expiryDays} days after it is issued; the expiry date is shown in your wallet.`],
       ['9. Vault Clearance', 'Points are earned on paid entries at the published rate. Tier bonuses are paid as site credit once per tier. Early-access windows and Gold-only drops are offered at our discretion. We may change the scheme with reasonable notice.'],
       ['10. Prizes', 'Prizes are as described. Where hardware specifications are marked "to be confirmed", the final specification will be of equal or greater value. A cash alternative is offered where stated. Winners must claim within 30 days of being notified.'],
       ['11. Responsible play', 'You can set spend limits, take a break or self-exclude from your account. We may limit or close accounts where we have concerns about wellbeing or misuse.'],
