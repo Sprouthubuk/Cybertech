@@ -307,7 +307,11 @@ class AdminController extends Controller
         return [
             'draws' => Competition::query()->whereIn('status', ['live', 'closed', 'drawn'])->withCount(['tickets', 'tickets as valid_tickets_count' => fn ($q) => $q->where('is_valid', true)])
                 ->with('draw.winningTicket.user')->orderBy('draw_at')->get()
-                ->map(fn ($c) => ['id' => $c->id, 'title' => $c->title, 'type' => $c->type, 'status' => $c->status, 'draw_at' => $c->draw_at?->toIso8601String(), 'entries' => $c->tickets_count, 'valid_entries' => $c->valid_tickets_count, 'method' => $c->draw_method, 'draw' => $c->draw ? Present::draw($c->draw) : null]),
+                ->map(fn ($c) => ['id' => $c->id, 'slug' => $c->slug, 'title' => $c->title, 'type' => $c->type, 'status' => $c->status, 'draw_at' => $c->draw_at?->toIso8601String(), 'closes_at' => $c->closes_at?->toIso8601String(), 'entries' => $c->tickets_count, 'valid_entries' => $c->valid_tickets_count, 'method' => $c->draw_method,
+                    'draw' => $c->draw ? Present::draw($c->draw) + ['redraw_round' => $c->draw->redraw_round, 'unawarded' => (bool) $c->draw->unawarded] : null,
+                    // Main-draw winners, newest first (a redraw adds a new one; the forfeited one stays on record).
+                    'claims' => PrizeClaim::query()->with('user')->where('competition_id', $c->id)->where('source', 'main')->latest('id')->get()->map(fn ($pc) => $this->claimForfeitRow($pc))->all(),
+                ]),
         ];
     }
 
@@ -338,6 +342,58 @@ class AdminController extends Controller
         }
 
         return ['draw' => Present::draw($draw->fresh()), 'status' => $draws->status($competition->fresh())];
+    }
+
+    /** Ask for a main-draw winner to be forfeited (with or without a redraw). A second admin must approve it. */
+    public function requestForfeit(Request $r, PrizeClaim $claim)
+    {
+        $data = $r->validate(['mode' => 'required|in:redraw,forfeit', 'reason' => 'required|string|min:15|max:255']);
+        if ($claim->source !== 'main' || $claim->status === 'forfeited') {
+            throw ValidationException::withMessages(['claim' => 'Only an active main-draw winner can be forfeited.']);
+        }
+        if (in_array($claim->status, ['shipped', 'delivered'], true)) {
+            throw ValidationException::withMessages(['claim' => 'This prize has already been sent.']);
+        }
+        $claim->forceFill(['forfeit_requested_by' => $r->user()->id, 'forfeit_mode' => $data['mode'], 'forfeit_reason' => trim($data['reason']), 'forfeit_requested_at' => now()])->save();
+
+        return ['claim' => $this->claimForfeitRow($claim->fresh())];
+    }
+
+    /** The second admin approves: the forfeit (and redraw) is recorded publicly in the draw record. */
+    public function approveForfeit(Request $r, PrizeClaim $claim, \App\Services\VerityBridge $verity)
+    {
+        if (! $claim->forfeit_requested_by || $claim->status === 'forfeited') {
+            throw ValidationException::withMessages(['claim' => 'There is no forfeit waiting for approval.']);
+        }
+        if ((int) $claim->forfeit_requested_by === (int) $r->user()->id) {
+            throw ValidationException::withMessages(['claim' => 'A different admin has to approve this (two-person rule).']);
+        }
+        try {
+            $res = $verity->forfeitWinner($claim, $claim->forfeit_mode === 'redraw', $claim->forfeit_reason, 'admin:'.$claim->forfeit_requested_by, 'admin:'.$r->user()->id);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['claim' => $e->getMessage()]);
+        }
+        $claim->forceFill(['forfeit_approved_by' => $r->user()->id])->save();
+
+        return ['claim' => $this->claimForfeitRow($claim->fresh()), 'redraw' => $res['redraw'], 'redraw_round' => $res['round']];
+    }
+
+    public function cancelForfeit(PrizeClaim $claim)
+    {
+        if ($claim->status === 'forfeited') throw ValidationException::withMessages(['claim' => 'Already forfeited.']);
+        $claim->forceFill(['forfeit_requested_by' => null, 'forfeit_mode' => null, 'forfeit_reason' => null, 'forfeit_requested_at' => null])->save();
+
+        return ['claim' => $this->claimForfeitRow($claim->fresh())];
+    }
+
+    private function claimForfeitRow(?PrizeClaim $c): ?array
+    {
+        if (! $c) return null;
+        return [
+            'id' => $c->id, 'status' => $c->status, 'player' => $c->user?->username, 'name' => trim(($c->user?->first_name ?? '').' '.($c->user?->last_name ?? '')), 'email' => $c->user?->email,
+            'forfeit' => $c->forfeit_requested_by ? ['mode' => $c->forfeit_mode, 'reason' => $c->forfeit_reason, 'by' => $c->forfeit_requested_by, 'by_name' => User::find($c->forfeit_requested_by)?->username, 'at' => $c->forfeit_requested_at?->toIso8601String()] : null,
+            'forfeited_at' => $c->forfeited_at?->toIso8601String(),
+        ];
     }
 
     /** Countdown to the committed drand round, then the winner (polled by the admin draw screen). */

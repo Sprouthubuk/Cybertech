@@ -64,6 +64,11 @@ class AppServiceProvider extends ServiceProvider
                 $sync($e->winner->competition);
             }
         });
+        // No redraw possible (VERITY_MAX_REDRAWS reached, or every entry has won): the prize is left unawarded.
+        Event::listen(\RaffleLabs\Verity\Events\PrizeForfeited::class, function ($e) {
+            $c = \App\Models\Competition::query()->where('verity_ref', $e->winner->competition->ref)->first();
+            if ($c) \App\Models\Draw::query()->where('competition_id', $c->id)->update(['unawarded' => true, 'redraw_round' => null]);
+        });
         Event::listen(AlertRaised::class, fn ($e) => Log::critical('Verity alert: '.$e->alert.' ('.$e->kind.') '.$e->subject, $e->failing));
 
         RateLimiter::for('verity-record', fn (Request $r) => Limit::perMinute(300)->by('verity|'.$r->ip()));

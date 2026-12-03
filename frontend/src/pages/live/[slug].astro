@@ -1,0 +1,152 @@
+---
+/**
+ * Live draw screen for the stream (add it to OBS as a Browser Source, 1920x1080). Polls the draw every 2 seconds:
+ * countdown to the close, then "entries locked" and a spinning ticket reel while Verity waits for its drand round,
+ * then the reel stops on the winning ticket. The reel is presentation only: the winner comes from the committed
+ * drand round, and the screen just shows what the draw engine recorded.
+ *   ?bg=transparent  no background, for overlaying on a camera
+ */
+import Base from '../../layouts/Base.astro';
+import { api, ApiError } from '../../lib/api';
+const slug = Astro.params.slug ?? '';
+let state: any = null;
+try { state = (await api<any>(`/live/${slug}`)).data; } catch (e) { if (!(e instanceof ApiError)) throw e; }
+if (!state) return Astro.redirect('/competitions');
+const transparent = Astro.url.searchParams.get('bg') === 'transparent';
+const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.url.origin;
+---
+<Base title={`Live draw: ${state.title}`} motion={false} bodyClass={transparent ? 'tr' : ''}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="ld" data-live={slug} data-state={JSON.stringify(state)} data-site={site}>
+    <header class="ld-top">
+      <img src="/images/logo-mark-glow.webp" alt="" class="ld-logo" />
+      <div><span class="lbl ac">LIVE DRAW · RAFFLELABS VERITY</span><h1 class="ld-title">{state.prize_name}</h1></div>
+      <span class="ld-ref code" data-ref>{state.verity_ref}</span>
+    </header>
+    <section class="ld-mid">
+      {state.image_url && <img src={state.image_url} alt="" class="ld-img" />}
+      <div class="ld-panel">
+        <span class="lbl" data-kicker>&nbsp;</span>
+        <div class="ld-big" data-big>&nbsp;</div>
+        <div class="reel" data-reel aria-live="polite">
+          {Array.from({ length: Math.max(4, String(state.max_tickets ?? 9999).length) }, () => <span class="digit">0</span>)}
+        </div>
+        <div class="ld-win" data-win hidden><span class="lbl">WINNER</span><b data-handle></b><span class="code" data-code></span></div>
+        <p class="ld-sub" data-sub>&nbsp;</p>
+      </div>
+    </section>
+    <footer class="ld-foot">
+      <span class="mut">Fingerprint <span class="code" data-seed>{state.seed_hash?.slice(0, 24)}…</span></span>
+      <span class="mut" data-verify>Verify: {site.replace(/^https?:\/\//, '')}/verify/{state.verity_ref}</span>
+    </footer>
+  </main>
+</Base>
+<script>
+  const root = document.querySelector<HTMLElement>('[data-live]')!;
+  const slug = root.dataset.live!;
+  const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const kicker = $('[data-kicker]'), big = $('[data-big]'), sub = $('[data-sub]'), reel = $('[data-reel]'), win = $('[data-win]');
+  const digits = [...reel.querySelectorAll<HTMLElement>('.digit')];
+  let state = JSON.parse(root.dataset.state!);
+  let offset = 0; // server clock minus this machine's clock
+  let spinning: number | null = null;
+  let revealed = false;
+  const fmt = (s: number) => {
+    s = Math.max(0, Math.floor(s));
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    const hms = (d || h ? String(h).padStart(d ? 2 : 1, '0') + ':' : '') + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0');
+    return d ? `${d}d ${hms}` : hms;
+  };
+  const now = () => Date.now() + offset;
+  const setDigits = (n: number) => { const s = String(n).padStart(digits.length, '0').slice(-digits.length); digits.forEach((d, i) => (d.textContent = s[i])); };
+  const spin = (on: boolean) => {
+    if (on && spinning === null) spinning = window.setInterval(() => digits.forEach((d) => (d.textContent = String(Math.floor(Math.random() * 10)))), 70);
+    if (!on && spinning !== null) { clearInterval(spinning); spinning = null; }
+    reel.classList.toggle('spin', on);
+  };
+  // Stop the reel one digit at a time, left to right, on the winning ticket.
+  const land = (n: number, animate: boolean) => {
+    const target = String(n).padStart(digits.length, '0').slice(-digits.length);
+    if (!animate) { spin(false); setDigits(n); return Promise.resolve(); }
+    return new Promise<void>((done) => {
+      let i = 0;
+      const tick = window.setInterval(() => {
+        for (let j = i; j < digits.length; j++) digits[j].textContent = String(Math.floor(Math.random() * 10));
+      }, 60);
+      spin(false);
+      const stopNext = () => {
+        digits[i].textContent = target[i]; digits[i].classList.add('hit'); i++;
+        if (i < digits.length) setTimeout(stopNext, 700); else { clearInterval(tick); done(); }
+      };
+      setTimeout(stopNext, 900);
+    });
+  };
+  const render = async () => {
+    const s = state;
+    const remaining = s.closes_at ? (Date.parse(s.closes_at) - now()) / 1000 : 0;
+    win.hidden = true;
+    if (s.phase === 'open') {
+      spin(false); setDigits(0);
+      kicker.textContent = 'ENTRIES CLOSE IN';
+      big.textContent = fmt(remaining);
+      sub.textContent = `${s.valid_entries.toLocaleString('en-GB')} valid entries${s.max_tickets ? ` of ${s.max_tickets.toLocaleString('en-GB')}` : ''}`;
+    } else if (s.phase === 'drawing' || s.phase === 'closing' || s.phase === 'redraw') {
+      spin(true);
+      kicker.textContent = s.phase === 'redraw' ? 'REDRAW · ENTRIES LOCKED' : 'ENTRIES LOCKED';
+      const left = s.seconds_to_round ?? null;
+      big.textContent = left !== null && left > 0 ? `DRAWING IN ${fmt(left)}` : 'DRAWING NOW';
+      sub.textContent = `${s.valid_entries.toLocaleString('en-GB')} valid entries · the winner comes from ${s.beacon_round ? `drand round ${s.beacon_round}` : 'the next drand round'}, a public random number nobody knows yet`;
+    } else if (s.phase === 'drawn' && s.winner) {
+      kicker.textContent = 'VAULT BREACHED';
+      big.textContent = 'WINNING TICKET';
+      sub.textContent = `Drawn ${s.beacon_round ? `from drand round ${s.beacon_round} ` : ''}out of ${s.valid_entries.toLocaleString('en-GB')} valid entries. Anyone can re-check it at the address below.`;
+      if (!revealed) { revealed = true; await land(s.winner.ticket, spinning !== null || new URLSearchParams(location.search).has('replay')); }
+      $('[data-handle]').textContent = s.winner.handle;
+      $('[data-code]').textContent = s.winner.code;
+      win.hidden = false;
+    } else if (s.phase === 'unawarded') {
+      spin(false);
+      kicker.textContent = 'DRAW COMPLETE';
+      big.textContent = 'PRIZE NOT AWARDED';
+      sub.textContent = 'The winner forfeited and no redraw was possible. Full record on the verify page.';
+    }
+  };
+  const poll = async () => {
+    try {
+      const r = await fetch(`/live/${slug}.json`, { cache: 'no-store' });
+      if (r.ok) {
+        const next = (await r.json()).data;
+        offset = Date.parse(next.server_time) - Date.now();
+        if (next.phase !== 'drawn') revealed = false;
+        state = next;
+      }
+    } catch { /* keep showing the last state; try again */ }
+  };
+  offset = Date.parse(state.server_time) - Date.now();
+  render();
+  setInterval(render, 250);
+  setInterval(poll, 2000);
+</script>
+<style>
+  :global(body.tr){background:transparent!important}
+  .ld{min-height:100vh;display:flex;flex-direction:column;gap:3vh;padding:4vh 5vw;box-sizing:border-box;background:radial-gradient(ellipse at 50% 40%,rgba(0,244,200,.08),transparent 60%)}
+  .ld-top{display:flex;align-items:center;gap:2vw}
+  .ld-logo{height:9vh;width:auto}
+  .ld-title{font-size:clamp(28px,4.4vw,72px);line-height:1.05;letter-spacing:.02em}
+  .ld-ref{margin-left:auto;font-size:clamp(14px,1.4vw,22px)}
+  .ld-mid{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4vw;align-items:center}
+  .ld-img{width:100%;max-height:58vh;object-fit:contain;filter:drop-shadow(0 0 40px rgba(0,244,200,.25))}
+  .ld-panel{display:flex;flex-direction:column;gap:2.4vh;align-items:flex-start}
+  .ld-panel .lbl{font-size:clamp(14px,1.4vw,24px);color:var(--teal)}
+  .ld-big{font-family:var(--f-display);font-weight:700;font-size:clamp(36px,5.6vw,104px);line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+  .reel{display:flex;gap:1vw}
+  .digit{display:inline-flex;align-items:center;justify-content:center;width:clamp(56px,7vw,130px);height:clamp(76px,9.5vw,170px);font-family:'Chakra Petch',monospace;font-weight:700;font-size:clamp(48px,6.4vw,120px);color:var(--teal);background:#071012;border:2px solid var(--line);box-shadow:inset 0 0 30px rgba(0,244,200,.08)}
+  .reel.spin .digit{color:var(--sub);filter:blur(.6px)}
+  .digit.hit{border-color:var(--teal);box-shadow:0 0 30px rgba(0,244,200,.45),inset 0 0 30px rgba(0,244,200,.2);color:#fff}
+  .ld-win{display:flex;align-items:baseline;gap:1.4vw;flex-wrap:wrap}
+  .ld-win b{font-family:var(--f-display);font-size:clamp(30px,4vw,76px);color:var(--green)}
+  .ld-win .code{font-size:clamp(16px,1.6vw,28px)}
+  .ld-sub{margin:0;color:var(--sub);font-size:clamp(16px,1.5vw,26px);max-width:44ch}
+  .ld-foot{display:flex;justify-content:space-between;gap:2vw;flex-wrap:wrap;font-size:clamp(13px,1.1vw,20px)}
+  @media (max-width:800px){.ld-mid{grid-template-columns:1fr}.ld-img{max-height:30vh}}
+</style>

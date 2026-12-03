@@ -18,6 +18,7 @@ Route::get('/results', [PublicController::class, 'results']);
 Route::get('/results/{slug}/entries', [PublicController::class, 'entries']);
 Route::get('/verify/{code}', [PublicController::class, 'verify'])->middleware('throttle:verify');
 Route::get('/verity/{ref}', [PublicController::class, 'verification'])->middleware('throttle:verity-record');
+Route::get('/live/{slug}', [PublicController::class, 'live'])->middleware('throttle:verity-record');
 Route::get('/winners', [PublicController::class, 'winners']);
 Route::get('/breaches', [PublicController::class, 'breaches']);
 Route::get('/media/{folder}/{file}', function (string $folder, string $file) {
@@ -72,6 +73,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/competitions/{competition}/draw/run', [AdminController::class, 'runDraw']);
         Route::get('/competitions/{competition}/draw/status', [AdminController::class, 'drawStatus']);
         Route::post('/competitions/{competition}/draw/replay', [AdminController::class, 'setReplay']);
+        // Forfeit / redraw a main-draw winner: requested by one admin, approved by another.
+        Route::post('/claims/{claim}/forfeit', [AdminController::class, 'requestForfeit']);
+        Route::post('/claims/{claim}/forfeit/approve', [AdminController::class, 'approveForfeit']);
+        Route::delete('/claims/{claim}/forfeit', [AdminController::class, 'cancelForfeit']);
         Route::get('/orders', [AdminController::class, 'orders']);
         Route::get('/players', [AdminController::class, 'players']);
         Route::get('/players/{user}', [AdminController::class, 'player']);

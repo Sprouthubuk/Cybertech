@@ -13,7 +13,7 @@ class Draw extends Model
 
     protected function casts(): array
     {
-        return ['drawn_at' => 'datetime'];
+        return ['drawn_at' => 'datetime', 'unawarded' => 'boolean'];
     }
 
     public function competition(): BelongsTo { return $this->belongsTo(Competition::class); }

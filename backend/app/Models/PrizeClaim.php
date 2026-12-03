@@ -11,7 +11,7 @@ class PrizeClaim extends Model
 
     protected function casts(): array
     {
-        return ['delivery_address' => 'array', 'photo_featured' => 'boolean'];
+        return ['delivery_address' => 'array', 'photo_featured' => 'boolean', 'forfeit_requested_at' => 'datetime', 'forfeited_at' => 'datetime'];
     }
 
     public function user(): BelongsTo { return $this->belongsTo(User::class); }

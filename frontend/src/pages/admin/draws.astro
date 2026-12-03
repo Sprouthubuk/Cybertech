@@ -4,36 +4,104 @@ import Flash from '../../components/Flash.astro';
 import { adminApi, adminAction } from '../../lib/admin';
 import { num, dateTime, typeLabel } from '../../lib/format';
 const A = adminApi(Astro);
+const me = (Astro.locals as any).user?.id;
 const r = await adminAction(Astro, async (f) => {
   if (f.action === 'replay') { await A(`/competitions/${f.id}/draw/replay`, { method: 'POST', body: { replay_url: f.replay_url || null } }); return f.replay_url ? 'Replay link saved.' : 'Replay link removed.'; }
   if (f.action === 'prepare') { await A(`/competitions/${f.id}/draw/prepare`, { method: 'POST' }); return 'Published to Verity: the seed fingerprint is now public.'; }
   if (f.action === 'status') { const st = await A(`/competitions/${f.id}/draw/status`); return st.draw?.drawn_at ? `Winner: ${st.draw.winner} · ticket #${st.draw.winning_number} · ${st.draw.winning_code}` : `Waiting for drand round ${st.status?.beacon_round ?? ''} (about ${st.status?.seconds_to_round ?? 0}s).`; }
+  if (f.action === 'forfeit') { await A(`/claims/${f.claim}/forfeit`, { method: 'POST', body: { mode: f.mode, reason: f.reason } }); return 'Request recorded. A second admin now has to approve it on this page.'; }
+  if (f.action === 'approve') { const res = await A(`/claims/${f.claim}/forfeit/approve`, { method: 'POST' }); return res.redraw ? `Approved. The redraw is tied to ${res.redraw_round ? `drand round ${res.redraw_round}` : 'the next drand round'} and runs automatically in about a minute.` : 'Approved. The prize is left unawarded (no redraw) and this is recorded on the verify page.'; }
+  if (f.action === 'cancel') { await A(`/claims/${f.claim}/forfeit`, { method: 'DELETE' }); return 'Request cancelled.'; }
   const res = await A(`/competitions/${f.id}/draw/run`, { method: 'POST' });
   if (res.draw?.drawn_at) return `Winner: ${res.draw.winner} · ticket #${res.draw.winning_number} · ${res.draw.winning_code}`;
-  return `Entries closed. The winner is drawn from drand round ${res.status?.beacon_round ?? ''} in about ${res.status?.seconds_to_round ?? 60} seconds. This page refreshes until it is in.`;
+  return `Entries closed. The winner is drawn from drand round ${res.status?.beacon_round ?? ''} in about ${res.status?.seconds_to_round ?? 60} seconds. Keep the stream screen up: it reveals the winner automatically.`;
 });
 const { draws } = await A('/draws');
-// A draw is waiting on its drand round: refresh until the winner is in.
-const waiting = draws.some((d: any) => d.draw?.beacon_round && !d.draw?.drawn_at);
+// A draw or redraw is waiting on its drand round: refresh until it's in.
+const waiting = draws.some((d: any) => (d.draw?.beacon_round && !d.draw?.drawn_at) || d.draw?.redraw_round);
+const statusLabel: Record<string, string> = { live: 'ON SALE', closed: 'CLOSED', drawn: 'DRAWN' };
 ---
 <Admin title="Draw room" active="draws">
   {waiting && <meta http-equiv="refresh" content="10" />}
   <Flash error={r.error} success={r.ok} />
-  <div class="card mut" style="font-size:14px">Draws run on <b>RaffleLabs Verity</b>. A drop's seed is committed (fingerprint public) the moment it goes live. At its closing time Verity closes it and draws it automatically on a public drand round about a minute later. To draw earlier on stream, press <b>Run draw</b>: entries close now and the winner arrives about a minute later, from the next drand round. Nobody, including admins, can see or change the result before then. Every result has a public verify page.</div>
-  <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:1000px"><thead><tr><th>DROP</th><th>TYPE</th><th>DRAW DATE</th><th>ENTRIES (VALID)</th><th>VERITY</th><th>RESULT</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
-    {draws.map((d: any) => (
-      <tr>
-        <td>{d.title}</td><td class="lbl" style="font-size:12px">{typeLabel[d.type]}</td><td class="mut">{dateTime(d.draw_at)}</td>
-        <td>{num(d.entries)} ({num(d.valid_entries)})</td>
-        <td class="code" style="font-size:12px">{d.draw?.verity_ref ? <a href={`/verify/${d.draw.verity_ref}`} target="_blank" rel="noopener">{d.draw.verity_ref}</a> : '—'}{d.draw?.seed_hash && <span class="mut" style="display:block">{d.draw.seed_hash.slice(0, 16)}…</span>}{d.draw?.beacon_round && <span class="mut" style="display:block">drand #{d.draw.beacon_round}</span>}</td>
-        <td>{d.draw?.drawn_at ? <span class="ok">{d.draw.winner} · <span class="code">{d.draw.winning_code}</span></span> : <span class="mut">Pending</span>}</td>
-        <td>
+  <div class="card stack" style="font-size:14px;gap:10px">
+    <b class="d" style="font-size:16px">HOW LIVE DRAWS WORK (RAFFLELABS VERITY)</b>
+    <ol class="mut steps">
+      <li>Before going live, open the drop's <b>Stream screen</b> and add it to OBS as a Browser Source (1920×1080). It counts down to the close.</li>
+      <li>At the closing time Verity locks the entries and ties the draw to a public drand random number about a minute away. To draw earlier on stream, press <b>Run live draw</b>: entries lock now.</li>
+      <li>The stream screen spins and stops on the winning ticket as soon as that number is out. Nobody, admins included, can know or change the result before then.</li>
+      <li>Every result has a public verify page. If a winner can't claim, one admin requests a <b>forfeit or redraw</b> and a second admin approves it; the redraw uses a new future drand number.</li>
+    </ol>
+  </div>
+  {draws.map((d: any) => (
+    <section class="card stack drow">
+      <div class="between" style="flex-wrap:wrap;gap:10px">
+        <div class="stack" style="gap:4px">
+          <span class="lbl" style="font-size:12px">{typeLabel[d.type]} · {statusLabel[d.status] ?? d.status.toUpperCase()}</span>
+          <b class="d" style="font-size:18px">{d.title}</b>
+          <span class="mut" style="font-size:14px">Closes {dateTime(d.closes_at ?? d.draw_at)} · {num(d.valid_entries)} valid of {num(d.entries)} entries</span>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <a class="btn btn-sm bt" href={`/live/${d.slug}`} target="_blank" rel="noopener">STREAM SCREEN</a>
+          {d.draw?.verity_ref && <a class="btn btn-sm bo" href={`/verify/${d.draw.verity_ref}`} target="_blank" rel="noopener">VERIFY PAGE</a>}
           {!d.draw && <form method="post"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="prepare">PUBLISH TO VERITY</button></form>}
-          {d.draw?.drawn_at && <form method="post" class="row" style="gap:6px"><input type="hidden" name="id" value={d.id} /><input class="inp" type="url" name="replay_url" placeholder="https://… replay link" value={d.draw.replay_url ?? ''} aria-label={`Replay link for ${d.title}`} style="min-width:min(220px,100%);padding:6px 10px;flex:1 1 140px" /><button class="btn btn-sm bo" name="action" value="replay">SAVE</button></form>}
-          {d.draw && !d.draw.drawn_at && !d.draw.beacon_round && <form method="post" onsubmit="return confirm('Close entries and draw now? The winner comes from the next drand round, about a minute away. This cannot be undone.')"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bp" name="action" value="run" disabled={!d.valid_entries}>RUN DRAW</button></form>}
+          {d.draw && !d.draw.drawn_at && !d.draw.beacon_round && <form method="post" onsubmit="return confirm('Lock entries and draw live now? The winner comes from the next drand round, about a minute away. This cannot be undone.')"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bp" name="action" value="run" disabled={!d.valid_entries}>RUN LIVE DRAW</button></form>}
           {d.draw && !d.draw.drawn_at && d.draw.beacon_round && <form method="post"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="status">CHECK RESULT</button></form>}
-        </td>
-      </tr>
-    ))}
-  </tbody></table></div>
+        </div>
+      </div>
+      <div class="kv">
+        <span class="lbl">VERITY</span><span class="code">{d.draw?.verity_ref ?? 'Not published yet'}</span>
+        <span class="lbl">FINGERPRINT</span><span class="code fp">{d.draw?.seed_hash ?? '—'}</span>
+        <span class="lbl">DRAND ROUND</span><span>{d.draw?.beacon_round ? `#${d.draw.beacon_round}` : 'Chosen when entries lock'}{d.draw?.redraw_round && <span class="gold"> · redraw on #{d.draw.redraw_round}</span>}</span>
+        <span class="lbl">RESULT</span>
+        <span>{d.draw?.unawarded ? <span class="bad">Prize not awarded (forfeited, no redraw)</span> : d.draw?.redraw_round ? <span class="gold">Redraw pending</span> : d.draw?.drawn_at ? <span class="ok">{d.draw.winner} · ticket #{String(d.draw.winning_number).padStart(4, '0')} · <span class="code">{d.draw.winning_code}</span></span> : <span class="mut">Not drawn yet</span>}</span>
+      </div>
+      {d.claims?.length > 0 && (
+        <div class="stack" style="gap:8px">
+          <span class="lbl">WINNERS</span>
+          {d.claims.map((c: any) => (
+            <div class="claim">
+              <div class="stack" style="gap:2px">
+                <b>{c.player}{c.name && <span class="mut" style="font-weight:400"> · {c.name}</span>}</b>
+                <span class="mut" style="font-size:13px">{c.email} · claim {c.status === 'forfeited' ? <span class="bad">FORFEITED</span> : c.status.toUpperCase()}</span>
+                {c.forfeit && c.status !== 'forfeited' && <span class="gold" style="font-size:13px">{c.forfeit.mode === 'redraw' ? 'Forfeit + redraw' : 'Forfeit, no redraw'} requested by {c.forfeit.by_name}: "{c.forfeit.reason}"</span>}
+              </div>
+              {c.status !== 'forfeited' && !['shipped', 'delivered'].includes(c.status) && (
+                c.forfeit ? (
+                  <div class="row" style="gap:8px">
+                    {c.forfeit.by !== me ? (
+                      <form method="post" onsubmit="return confirm('Approve this forfeit? It is recorded publicly and cannot be undone.')"><input type="hidden" name="claim" value={c.id} /><button class="btn btn-sm bp" name="action" value="approve">APPROVE</button></form>
+                    ) : <span class="mut" style="font-size:13px">Waiting for another admin to approve</span>}
+                    <form method="post"><input type="hidden" name="claim" value={c.id} /><button class="btn btn-sm bo" name="action" value="cancel">CANCEL</button></form>
+                  </div>
+                ) : (
+                  <details class="ff"><summary class="btn btn-sm bo">FORFEIT / REDRAW</summary>
+                    <form method="post" class="stack" style="gap:8px;margin-top:10px">
+                      <input type="hidden" name="claim" value={c.id} />
+                      <label class="check"><input type="radio" name="mode" value="redraw" checked /> <span>Forfeit and redraw (new winner from a future drand number)</span></label>
+                      <label class="check"><input type="radio" name="mode" value="forfeit" /> <span>Forfeit, no redraw (prize not awarded)</span></label>
+                      <label class="fld"><span class="lbl">Public reason (shown on the verify page, no names)</span><input class="inp" name="reason" required minlength="15" maxlength="255" placeholder="Claim not completed within 14 days" /></label>
+                      <button class="btn btn-sm bd" name="action" value="forfeit">REQUEST (NEEDS A SECOND ADMIN)</button>
+                    </form>
+                  </details>
+                )
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {d.draw?.drawn_at && <form method="post" class="row" style="gap:6px"><input type="hidden" name="id" value={d.id} /><input class="inp" type="url" name="replay_url" placeholder="https://… stream replay link" value={d.draw.replay_url ?? ''} aria-label={`Replay link for ${d.title}`} style="min-width:min(220px,100%);padding:6px 10px;flex:1 1 140px" /><button class="btn btn-sm bo" name="action" value="replay">SAVE REPLAY</button></form>}
+    </section>
+  ))}
 </Admin>
+<style>
+  .steps{margin:0;padding-left:20px;display:grid;gap:6px}
+  .drow{gap:14px}
+  .kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;align-items:baseline;font-size:14px}
+  .kv .lbl{font-size:12px}
+  .fp{word-break:break-all;font-size:12px}
+  .claim{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line-2);padding-top:10px}
+  .ff summary{list-style:none}
+  .ff summary::-webkit-details-marker{display:none}
+  @media (max-width:640px){.kv{grid-template-columns:1fr}}
+</style>

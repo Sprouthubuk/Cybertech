@@ -276,9 +276,89 @@ class VerityBridge
             return;
         }
         DB::transaction(function () use ($c, $ticket, $w) {
-            Draw::query()->where('competition_id', $c->id)->update(['winning_ticket_id' => $ticket->id]);
+            Draw::query()->where('competition_id', $c->id)->update(['winning_ticket_id' => $ticket->id, 'redraw_round' => null]);
             $this->openMainClaim($c, $ticket, (int) $w->competition->entries_count);
         });
+    }
+
+    /**
+     * Forfeit a main-draw winner (approved by a second admin). With $redraw, protocol R2: the forfeit commits to a
+     * future drand round and the replacement is drawn from it (scheduler, about a minute later); without, or when
+     * no redraw is possible, the prize is left unawarded. Returns whether a redraw was scheduled and its drand round.
+     *
+     * @return array{redraw: bool, round: ?int}
+     */
+    public function forfeitWinner(PrizeClaim $claim, bool $redraw, string $reason, string $by, string $approvedBy): array
+    {
+        $comp = $claim->competition;
+        $ticket = $claim->ticket;
+        if (! $comp?->verity_ref || ! $ticket?->verity_entry_id || $claim->source !== 'main') {
+            throw new RuntimeException('Only a main-draw winner can be forfeited or redrawn.');
+        }
+        $vc = Verity::competition($comp->verity_ref);
+        $winner = Winner::query()->where('competition_id', $vc->id)->where('type', 'main')->where('entry_id', $ticket->verity_entry_id)
+            ->whereNotIn('status', ['forfeited'])->latest('id')->first();
+        if (! $winner) throw new RuntimeException('This winner is not on record in the draw engine (already forfeited?).');
+
+        try {
+            $round = null;
+            if ($redraw) {
+                $r = Verity::redraw($winner, $reason, $by, $approvedBy);
+                $round = $r?->beacon_round ? (int) $r->beacon_round : null;
+                if (! $r) $redraw = false; // no redraw possible: the prize is unawarded
+            } else {
+                Verity::forfeit($winner, $reason, $by, $approvedBy);
+            }
+        } catch (VerityException $e) {
+            throw new RuntimeException($e->getMessage(), 0, $e);
+        }
+
+        DB::transaction(function () use ($claim, $comp, $redraw, $round) {
+            $claim->forceFill(['status' => 'forfeited', 'forfeited_at' => now()])->save();
+            Draw::query()->where('competition_id', $comp->id)->update($redraw ? ['redraw_round' => $round] : ['unawarded' => true, 'redraw_round' => null]);
+        });
+
+        return ['redraw' => $redraw, 'round' => $round];
+    }
+
+    /** Public state of a drop's draw for the live stream screen (polled every couple of seconds). */
+    public function liveState(Competition $c): array
+    {
+        $status = $c->verity_ref ? $this->status($c) : null; // draws it if its round is out
+        $c->refresh()->load('draw.winningTicket.user');
+        $d = $c->draw;
+        $phase = match (true) {
+            (bool) $d?->unawarded => 'unawarded',
+            (bool) $d?->redraw_round => 'redraw',
+            (bool) $d?->drawn_at => 'drawn',
+            in_array($status['status'] ?? null, ['closed', 'drawing'], true) => 'drawing',
+            $c->status === 'live' && $c->closes_at && $c->closes_at->isFuture() => 'open',
+            default => 'closing',
+        };
+        $roundTime = null;
+        if ($phase === 'redraw' && $d->redraw_round) $roundTime = \RaffleLabs\Verity\Engine\Drand::roundTime((int) $d->redraw_round);
+
+        return [
+            'phase' => $phase,
+            'title' => $c->title,
+            'prize_name' => $c->prize_name ?: $c->title,
+            'image_url' => $c->image_url,
+            'closes_at' => $c->closes_at?->toIso8601String(),
+            'valid_entries' => (int) ($d?->entries_count ?: $c->tickets()->where('is_valid', true)->count()),
+            'max_tickets' => $c->max_tickets,
+            'verity_ref' => $c->verity_ref,
+            'seed_hash' => $d?->seed_hash,
+            'beacon_round' => $phase === 'redraw' ? (int) $d->redraw_round : ($status['beacon_round'] ?? $d?->beacon_round),
+            'seconds_to_round' => $phase === 'redraw' ? max(0, ($roundTime ?? 0) - now()->getTimestamp()) : ($status['seconds_to_round'] ?? null),
+            'winner' => $phase === 'drawn' && $d->winningTicket ? [
+                'handle' => $d->winningTicket->user?->username ?? 'Winner',
+                'ticket' => $d->winningTicket->number,
+                'code' => $d->winningTicket->code,
+            ] : null,
+            'drawn_at' => $d?->drawn_at?->toIso8601String(),
+            'verify_url' => self::verifyUrl($c->verity_ref),
+            'server_time' => now()->toIso8601String(),
+        ];
     }
 
     private function openMainClaim(Competition $comp, Ticket $winner, int $count): void

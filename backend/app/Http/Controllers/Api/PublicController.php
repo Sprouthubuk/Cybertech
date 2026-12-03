@@ -174,6 +174,20 @@ class PublicController extends Controller
         ];
     }
 
+    /**
+     * Live draw screen state (the stream overlay polls this every few seconds). Cached for 2 seconds so a crowd of
+     * viewers costs one engine read; the read itself draws the winner as soon as the committed drand round is out.
+     */
+    public function live(string $slug)
+    {
+        abort_unless(preg_match('/^[a-z0-9-]{1,120}$/', $slug) === 1, 404);
+        $c = Competition::query()->where('slug', $slug)->whereIn('status', ['live', 'closed', 'drawn'])->first();
+        abort_unless($c !== null, 404);
+        $state = \Illuminate\Support\Facades\Cache::remember("live-draw:{$c->id}", 2, fn () => app(\App\Services\VerityBridge::class)->liveState($c));
+
+        return response()->json(['data' => $state])->header('Cache-Control', 'no-store');
+    }
+
     /** The public Verity verification record for a drop (re-checked in the visitor's browser on /verify/{ref}). */
     public function verification(string $ref)
     {
