@@ -10,3 +10,4 @@ $FORGE_PHP artisan optimize:clear
 $FORGE_PHP artisan config:cache
 $FORGE_PHP artisan route:cache
 $FORGE_PHP artisan view:cache
+$FORGE_PHP artisan queue:restart
