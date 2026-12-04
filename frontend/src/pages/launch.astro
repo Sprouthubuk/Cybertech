@@ -1,0 +1,193 @@
+---
+// Pre-launch sign-up page: collects email and/or SMS alert sign-ups ahead of launch.
+// Always reachable; when "pre-launch mode" is on in admin, every public page sends visitors here.
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+import Countdown from '../components/Countdown.astro';
+import Flash from '../components/Flash.astro';
+import { api, ApiError } from '../lib/api';
+
+const s = Astro.locals.settings ?? {};
+const JOINED = 'ctv_joined';
+let errors: Record<string, string> = {};
+let values: Record<string, string> = {};
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  values = Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)]));
+  try {
+    await api('/waitlist', { body: {
+      first_name: values.first_name || null, email: values.email, phone: values.phone || null,
+      email_opt_in: values.email_opt_in === 'on', sms_opt_in: values.sms_opt_in === 'on', adult: values.adult === 'on',
+      source: values.source || null, campaign: values.campaign || null, website: values.website || null,
+    } });
+    // Post/redirect/get so a refresh doesn't resubmit; who joined is kept in a short-lived cookie, not the URL.
+    Astro.cookies.set(JOINED, JSON.stringify({ n: (values.first_name ?? '').trim().slice(0, 40), e: values.email_opt_in === 'on', t: values.sms_opt_in === 'on' }), { path: '/launch', httpOnly: true, sameSite: 'lax', secure: import.meta.env.PROD, maxAge: 1800 });
+    return Astro.redirect('/launch?joined=1', 303);
+  } catch (e) {
+    if (!(e instanceof ApiError)) console.error('[launch]', e);
+    errors = e instanceof ApiError ? { ...e.errors, _: Object.keys(e.errors).length ? '' : e.first } : { _: 'Something went wrong. Please try again.' };
+  }
+} else {
+  // Remember which post or ad brought them here (?utm_source=tiktok&utm_campaign=teaser-1, or ?ref=…).
+  const q = Astro.url.searchParams;
+  values = { source: q.get('utm_source') ?? q.get('ref') ?? '', campaign: q.get('utm_campaign') ?? '', email_opt_in: 'on' };
+}
+
+let joined: { n: string; e: boolean; t: boolean } | null = null;
+if (Astro.url.searchParams.get('joined') === '1') {
+  try { joined = JSON.parse(Astro.cookies.get(JOINED)?.value ?? 'null'); } catch {}
+  joined ??= { n: '', e: true, t: false };
+}
+const channels = joined ? [joined.e && 'email', joined.t && 'text'].filter(Boolean).join(' and ') || 'message' : '';
+const launchAt: string | null = s.launch_at && new Date(s.launch_at).getTime() > Date.now() ? s.launch_at : null;
+const shareUrl = new URL('/launch?utm_source=share', Astro.site ?? Astro.url).toString();
+const socials = Object.entries((s.socials ?? {}) as Record<string, string>).filter(([, v]) => v);
+---
+<Base
+  title="The Vault is almost open"
+  description="CyberTech Vaults is coming: UK prize competitions for gamers. Get launch-day drop alerts by email or text and be first through the door. 18+ only."
+  image="/images/og-launch.jpg"
+  motion={false}
+>
+  <link slot="head" rel="preload" as="image" href="/images/vault-door-round.webp" fetchpriority="high" />
+  <div class="gbg pl">
+    <header class="pl-top"><Logo href="/launch" /></header>
+
+    <main id="main" class="pl-main">
+      <section class="pl-copy">
+        <span class="lbl ok pl-status"><span class="dot pulse"></span>SYSTEM BOOTING · PRE-LAUNCH</span>
+        <h1 class="pl-h1">The Vault is<br /><span class="ac">almost open.</span></h1>
+        <p class="sub pl-lede">UK prize competitions for gamers. Breach The Vault, scratch Security Keycards in The Safe and win the gear you actually want. Get on the list and you'll hear the moment the doors open.</p>
+
+        {launchAt && (
+          <div class="stack" style="gap:8px">
+            <span class="lbl">DOORS OPEN IN</span>
+            <Countdown until={launchAt} tone="green" />
+          </div>
+        )}
+
+        <ul class="pl-perks">
+          <li><b class="d">FIRST THROUGH THE DOOR</b><span class="sub">A launch-day alert the second the site goes live.</span></li>
+          <li><b class="d">DROP ALERTS, YOUR WAY</b><span class="sub">By email, by text, or both. Unsubscribe any time.</span></li>
+          <li><b class="d">FREE LAUNCH SPECIAL ENTRY</b><span class="sub">Create your account on launch day to claim a free entry.</span></li>
+        </ul>
+      </section>
+
+      <section class="pl-card ch" aria-labelledby="pl-form-h">
+        <img decoding="async" fetchpriority="high" class="pl-door cv-glow" src="/images/vault-door-round.webp" alt="" width="840" height="809" />
+        {joined ? (
+          <div class="stack pl-done" role="status">
+            <span class="lbl ok">ACCESS GRANTED</span>
+            <h2 id="pl-form-h" class="pl-h2">You're on the list{joined.n ? `, ${joined.n}` : ''}.</h2>
+            <p class="sub" style="margin:0">We'll {channels} you the moment the Vault opens. Keep an eye out, launch-day drops won't hang around.</p>
+            <div class="stack" style="gap:10px;margin-top:8px">
+              <span class="lbl">GOT A SQUAD? SEND THEM THE LINK</span>
+              <div class="row">
+                <button type="button" class="btn bp" data-share={shareUrl}>SHARE</button>
+                <button type="button" class="btn bo" data-copy={shareUrl}>COPY LINK</button>
+              </div>
+              <span class="mut" data-copied hidden style="font-size:14px">Link copied.</span>
+            </div>
+            {socials.length > 0 && (
+              <div class="row" style="margin-top:6px">
+                <span class="lbl">FOLLOW</span>
+                {socials.map(([k, v]) => <a href={v} rel="noopener" target="_blank" class="pl-soc">{k}</a>)}
+              </div>
+            )}
+          </div>
+        ) : (
+          <form method="post" class="stack pl-form" novalidate>
+            <div class="stack" style="gap:4px">
+              <span class="lbl ac">GET LAUNCH ALERTS</span>
+              <h2 id="pl-form-h" class="pl-h2">Join the list</h2>
+            </div>
+            <Flash error={errors._ || null} />
+            <label class="fld"><span class="lbl">First name (optional)</span><input class="inp" name="first_name" autocomplete="given-name" maxlength="60" value={values.first_name} /></label>
+            <label class="fld"><span class="lbl">Email</span><input class="inp" type="email" name="email" autocomplete="email" required maxlength="190" value={values.email} aria-invalid={errors.email ? 'true' : undefined} />{errors.email && <span class="err">{errors.email}</span>}</label>
+
+            <fieldset class="optin">
+              <legend class="lbl">HOW SHOULD WE TELL YOU?</legend>
+              <label class="check"><input type="checkbox" name="email_opt_in" checked={values.email_opt_in === 'on'} /><span>Email me launch news, drop alerts and offers.</span></label>
+              <label class="check"><input type="checkbox" name="sms_opt_in" checked={values.sms_opt_in === 'on'} data-sms /><span>Text me launch news, drop alerts and offers.</span></label>
+              {errors.email_opt_in && <span class="err">{errors.email_opt_in}</span>}
+              <label class="fld" data-phone hidden={values.sms_opt_in !== 'on' && !errors.phone}><span class="lbl">UK mobile number</span><input class="inp" type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="07700 900123" value={values.phone} aria-invalid={errors.phone ? 'true' : undefined} />{errors.phone && <span class="err">{errors.phone}</span>}</label>
+            </fieldset>
+
+            <label class="check"><input type="checkbox" name="adult" required checked={values.adult === 'on'} /><span>I'm 18 or over and live in the UK.</span></label>
+            {errors.adult && <span class="err">{errors.adult}</span>}
+
+            <input type="hidden" name="source" value={values.source} />
+            <input type="hidden" name="campaign" value={values.campaign} />
+            <div class="pl-hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" /></label></div>
+
+            <button class="btn btn-lg bp">GET LAUNCH ALERTS</button>
+            <span class="mut" style="font-size:13px">Unsubscribe any time with the link in any message. We'll handle your details as set out in our <a href="/policies/privacy">privacy policy</a>.</span>
+          </form>
+        )}
+      </section>
+    </main>
+
+    <footer class="pl-foot">
+      <span>18+ UK residents only. Play responsibly.</span>
+      <span>© {new Date().getFullYear()} {s.company_name ?? 'CyberTech Vaults Ltd'} · Company no. {s.company_number ?? 'SC906299'}</span>
+      <span class="row" style="gap:16px"><a href="/policies/privacy">Privacy</a><a href="/policies/terms">Terms</a><a href={`mailto:${s.support_email ?? 'support@cybertechvaults.co.uk'}`}>Contact</a></span>
+    </footer>
+  </div>
+</Base>
+
+<script>
+  // Ask for a mobile number only when text alerts are ticked.
+  document.querySelectorAll<HTMLInputElement>('[data-sms]').forEach((cb) => {
+    const box = cb.closest('form')?.querySelector<HTMLElement>('[data-phone]');
+    const sync = () => { if (box) { box.hidden = !cb.checked; box.querySelector('input')!.required = cb.checked; } };
+    cb.addEventListener('change', sync); sync();
+  });
+
+  const copied = document.querySelector<HTMLElement>('[data-copied]');
+  const copy = async (url: string) => {
+    try { await navigator.clipboard.writeText(url); if (copied) copied.hidden = false; } catch {}
+  };
+  document.querySelector<HTMLButtonElement>('[data-copy]')?.addEventListener('click', (e) => copy((e.currentTarget as HTMLElement).dataset.copy!));
+  const shareBtn = document.querySelector<HTMLButtonElement>('[data-share]');
+  if (shareBtn) {
+    // Phones get the native share sheet; desktops without one just copy the link.
+    shareBtn.addEventListener('click', async () => {
+      const url = shareBtn.dataset.share!;
+      if (navigator.share) {
+        try { await navigator.share({ title: 'CyberTech Vaults', text: 'The Vault is almost open. Get on the launch list:', url }); } catch {}
+      } else copy(url);
+    });
+  }
+</script>
+
+<style>
+  .pl{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+  .pl-top{display:flex;justify-content:center;padding:28px 20px 0}
+  .pl-main{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:40px 24px 48px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:56px;align-items:center}
+  .pl-copy{display:flex;flex-direction:column;gap:22px}
+  .pl-status{display:inline-flex;align-items:center;gap:8px}
+  .pl-h1{font-size:clamp(40px,6vw,76px);line-height:.98;text-transform:uppercase;letter-spacing:.01em}
+  .pl-lede{margin:0;font-size:18px;max-width:540px}
+  .pl-perks{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
+  .pl-perks li{display:flex;flex-direction:column;gap:2px;padding-left:22px;position:relative}
+  .pl-perks li::before{content:'';position:absolute;left:0;top:7px;width:10px;height:10px;background:var(--teal);clip-path:polygon(0 0,100% 50%,0 100%)}
+  .pl-perks b{font-size:15px;letter-spacing:.06em}
+  .pl-perks span{font-size:15px}
+  .pl-card{position:relative;background:linear-gradient(180deg,#0E1417,#0A0D0F);border:1px solid var(--line);padding:36px 32px 32px;overflow:hidden}
+  .pl-door{position:absolute;right:-90px;top:-90px;width:260px;opacity:.16;pointer-events:none}
+  .pl-form,.pl-done{position:relative;gap:14px}
+  .pl-h2{font-size:30px;text-transform:uppercase;letter-spacing:.03em;line-height:1.05}
+  .optin{border:1px solid var(--line-2);padding:12px 14px;margin:0;display:flex;flex-direction:column;gap:10px}
+  .optin legend{padding:0 6px}
+  .pl-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .pl-soc{font-family:var(--f-label);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:13px}
+  .pl-foot{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:center;align-items:center;padding:24px;border-top:1px solid var(--line-2);color:var(--mut);font-size:13px;text-align:center}
+  @media (max-width:880px){
+    /* On phones the headline goes above the form, the rest below it. */
+    .pl-main{display:flex;flex-direction:column;align-items:stretch;gap:24px;padding-top:24px}
+    .pl-copy{display:contents}
+    .pl-status{order:1}.pl-h1{order:2}.pl-lede{order:3}.pl-card{order:4}.pl-copy>.stack{order:5}.pl-perks{order:6}
+  }
+  @media (max-width:520px){ .pl-card{padding:28px 20px 24px} .pl-h2{font-size:26px} }
+</style>

@@ -47,6 +47,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('password', fn (Request $r) => Limit::perMinute(5)->by('password|'.$r->ip()));
         RateLimiter::for('profile', fn (Request $r) => Limit::perMinute(10)->by('profile|'.($r->user()?->id ?? $r->ip())));
         RateLimiter::for('contact', fn (Request $r) => Limit::perMinute(5)->by('contact|'.$r->ip()));
+        RateLimiter::for('waitlist', fn (Request $r) => [Limit::perMinute(6)->by('waitlist|'.$r->ip()), Limit::perHour(30)->by('waitlist-h|'.$r->ip())]);
         RateLimiter::for('verify', fn (Request $r) => Limit::perMinute(30)->by('verify|'.$r->ip()));
         // RaffleLabs Verity: copy closes, draws and redraws onto the site (status, results, winner's claim and emails).
         $sync = function ($vc) {

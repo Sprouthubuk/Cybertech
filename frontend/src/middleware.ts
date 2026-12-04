@@ -4,6 +4,8 @@ import { api, requestContext, TOKEN_COOKIE } from './lib/api';
 // Times are shown and entered in UK time whatever the server's clock is set to.
 process.env.TZ = process.env.TZ || 'Europe/London';
 
+const PRELAUNCH_OPEN = ['/launch', '/policies', '/admin', '/logout', '/robots.txt', '/sitemap.xml', '/404', '/500'];
+
 let settingsCache: { at: number; data: any } | null = null;
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -67,6 +69,11 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       if (p.startsWith('/admin') && p !== '/admin/login') {
         if (!locals.user) return redirect('/admin/login');
         if (!locals.user.is_admin) return redirect('/');
+      }
+      // Pre-launch mode (admin > Site settings): visitors only see the sign-up page and the policies.
+      // Admins still see the whole site so it can be checked before launch.
+      if (locals.settings?.prelaunch_mode && !locals.user?.is_admin && !PRELAUNCH_OPEN.some((x) => p === x || p.startsWith(x + '/'))) {
+        return redirect('/launch', 302);
       }
     } else {
       locals.settings = settingsCache?.data ?? {};

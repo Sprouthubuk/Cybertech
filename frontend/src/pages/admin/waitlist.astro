@@ -1,0 +1,60 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Flash from '../../components/Flash.astro';
+import { adminApi, adminAction } from '../../lib/admin';
+import { num, date } from '../../lib/format';
+const A = adminApi(Astro);
+const r = await adminAction(Astro, async (f) => {
+  if (f.delete) { await A(`/waitlist/${encodeURIComponent(f.delete)}`, { method: 'DELETE' }); return 'Removed from the list.'; }
+});
+const search = Astro.url.searchParams.get('search') ?? '';
+const source = Astro.url.searchParams.get('source') ?? '';
+const page = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
+const [d, cur] = await Promise.all([A('/waitlist?' + new URLSearchParams({ search, source, page: String(page) })), A('/settings')]);
+const st = d.stats;
+const link = (o: Record<string, string>) => '?' + new URLSearchParams(Object.fromEntries(Object.entries({ search, source, ...o }).filter(([, v]) => v)));
+const site = Astro.site ?? Astro.url;
+const example = new URL('/launch?utm_source=tiktok&utm_campaign=teaser-1', site).toString();
+const prelaunch = !!cur.settings?.prelaunch_mode;
+---
+<Admin title="Pre-launch list" active="waitlist">
+  <a slot="actions" href="/admin/waitlist.csv" class="btn bp" download>EXPORT CSV</a>
+  <Flash error={r.error} success={r.ok} />
+  <p class="mut" style="margin:0">Sign-ups from the <a href="/launch" target="_blank" rel="noopener">pre-launch page</a>. Pre-launch mode is <b class={prelaunch ? 'ok' : ''}>{prelaunch ? 'ON' : 'OFF'}</b> (<a href="/admin/settings#prelaunch">change</a>).</p>
+  <div class="kpis">
+    <div class="card"><span class="lbl">ON THE LIST</span><b class="ac">{num(st.total)}</b><span class="mut">+{num(st.today)} today · +{num(st.week)} in 7 days</span></div>
+    <div class="card"><span class="lbl">EMAIL ALERTS</span><b>{num(st.email)}</b></div>
+    <div class="card"><span class="lbl">TEXT ALERTS</span><b>{num(st.sms)}</b></div>
+    <div class="card"><span class="lbl">CREATED AN ACCOUNT</span><b>{num(st.joined_site)}</b></div>
+  </div>
+
+  <section class="card stack">
+    <h2 style="font-size:17px">WHERE SIGN-UPS COME FROM</h2>
+    {d.sources.length ? (
+      <div class="row">{d.sources.map((x: any) => <a href={link({ source: x.source ?? '', page: '' })} class={`chip ${source === x.source ? 'ok' : 'mut'}`}>{x.source ?? 'unknown'} · {num(x.n)}</a>)}{source && <a href={link({ source: '', page: '' })}>Show all</a>}</div>
+    ) : <span class="mut">No sign-ups yet.</span>}
+    <span class="mut" style="font-size:14px">Tag each post's link so you can see which ones work, e.g. <span class="code" style="word-break:break-all">{example}</span>. Untagged visits show as "direct".</span>
+  </section>
+
+  <form method="get" class="row"><input name="search" class="inp" placeholder="Name, email or phone" value={search} style="max-width:320px" />{source && <input type="hidden" name="source" value={source} />}<button class="btn bo">SEARCH</button></form>
+  <div class="card scroll-x" tabindex="0" role="region" aria-label="Scrollable table"><table class="t" style="min-width:880px"><thead><tr><th>SIGNED UP</th><th>NAME</th><th>EMAIL</th><th>MOBILE</th><th>ALERTS</th><th>SOURCE</th><th>ACCOUNT</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+    {d.signups.map((x: any) => <tr>
+      <td class="mut">{date(x.created_at)}</td>
+      <td>{x.first_name ?? '–'}</td>
+      <td>{x.email}</td>
+      <td class="mut">{x.phone ?? '–'}</td>
+      <td>{[x.email_opt_in && 'Email', x.sms_opt_in && 'Text'].filter(Boolean).join(' + ')}</td>
+      <td class="mut">{x.source ?? '–'}{x.campaign && <> · {x.campaign}</>}</td>
+      <td>{x.joined_site ? <span class="ok">Yes</span> : <span class="mut">Not yet</span>}</td>
+      <td><form method="post" onsubmit="return confirm('Remove this person from the list? Use this for erasure requests.')"><input type="hidden" name="delete" value={x.id} /><button class="link bad">Remove</button></form></td>
+    </tr>)}
+    {d.signups.length === 0 && <tr><td colspan="8" class="mut">Nobody here yet.</td></tr>}
+  </tbody></table></div>
+  {d.pages > 1 && (
+    <div class="row">
+      {d.page > 1 && <a class="btn bo" href={link({ page: String(d.page - 1) })}>← NEWER</a>}
+      <span class="mut">Page {d.page} of {d.pages}</span>
+      {d.page < d.pages && <a class="btn bo" href={link({ page: String(d.page + 1) })}>OLDER →</a>}
+    </div>
+  )}
+</Admin>

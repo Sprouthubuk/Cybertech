@@ -2,6 +2,7 @@
 import Admin from '../../layouts/Admin.astro';
 import Flash from '../../components/Flash.astro';
 import { adminApi, adminAction } from '../../lib/admin';
+import { toLocalInput, fromLocalInput } from '../../lib/format';
 const A = adminApi(Astro);
 const r = await adminAction(Astro, async (f) => {
   const cur = (await A('/settings')).settings;
@@ -11,6 +12,7 @@ const r = await adminAction(Astro, async (f) => {
     company_name: f.company_name, company_number: f.company_number, registered_address: f.registered_address, postal_entry_address: f.postal_entry_address, support_email: f.support_email,
     points_per_pound: Number(f.points_per_pound), winner_photo_credit_pence: p(f.photo_credit), winner_video_credit_pence: p(f.video_credit), basket_hold_minutes: Number(f.hold),
     credit_expiry_days: Number(f.expiry),
+    prelaunch_mode: f.prelaunch_mode === 'on', launch_at: f.launch_at ? fromLocalInput(f.launch_at) : null,
     tiers, socials: { discord: f.discord, twitch: f.twitch, tiktok: f.tiktok, instagram: f.instagram },
     stream_schedule: f.schedule.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [day, time, ...t] = l.split('|').map((x) => x.trim()); return { day, time, title: t.join(' | ') }; }),
   } } });
@@ -22,6 +24,12 @@ const pounds = (p: number) => (p / 100).toFixed(2);
 <Admin title="Site settings" active="settings">
   <Flash error={r.error} success={r.ok} />
   <form method="post" class="stack">
+    <section class="card stack" id="prelaunch">
+      <h2 style="font-size:17px">PRE-LAUNCH</h2>
+      <label class="check"><input type="checkbox" name="prelaunch_mode" checked={!!s.prelaunch_mode} /><span><b>Pre-launch mode.</b> Visitors only see the <a href="/launch" target="_blank" rel="noopener">sign-up page</a> (and the policies). Admins still see the whole site. Turn off on launch day.</span></label>
+      <label class="fld" style="max-width:320px"><span class="lbl">Launch date &amp; time (UK, optional)</span><input class="inp" type="datetime-local" name="launch_at" value={s.launch_at ? toLocalInput(s.launch_at) : ''} /><span class="mut" style="font-size:13px">Shows a countdown on the sign-up page. Leave empty for no countdown.</span></label>
+      <a href="/admin/waitlist">View sign-ups →</a>
+    </section>
     <section class="card stack">
       <h2 style="font-size:17px">COMPANY &amp; SUPPORT</h2>
       <div class="g2">

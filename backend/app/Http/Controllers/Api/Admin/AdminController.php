@@ -610,6 +610,8 @@ class AdminController extends Controller
             'settings.stream_schedule.*.title' => 'nullable|string|max:120',
             'settings.socials' => 'sometimes|array',
             'settings.socials.*' => 'nullable|url:https|max:255', // https links only (no javascript: hrefs)
+            'settings.prelaunch_mode' => 'sometimes|boolean',
+            'settings.launch_at' => 'sometimes|nullable|date',
         ]);
         foreach ($data['settings'] as $k => $v) {
             if (array_key_exists($k, Setting::DEFAULTS)) {

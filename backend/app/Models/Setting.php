@@ -40,6 +40,8 @@ class Setting extends Model
             ['day' => 'Sunday', 'time' => '19:00', 'title' => 'Rapid Extraction draws'],
         ],
         'socials' => ['discord' => '', 'twitch' => '', 'tiktok' => '', 'instagram' => ''], // empty = button hidden until set in admin
+        'prelaunch_mode' => false, // on = visitors see only the pre-launch sign-up page (admins still see everything)
+        'launch_at' => null,       // optional launch date/time (ISO) for the countdown on the pre-launch page
     ];
 
     /** Settings loaded once per request (the cache store itself may be the database). */

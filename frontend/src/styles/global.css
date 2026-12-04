@@ -66,6 +66,7 @@ select.inp{appearance:auto}
 
 .bar{height:10px;background:var(--line-2);overflow:hidden}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--teal));box-shadow:0 0 16px rgba(0,244,200,.6)}
+button.link{background:none;border:0;color:var(--teal);cursor:pointer;padding:0;font:inherit}button.link.bad{color:var(--red)}button.link:hover{text-decoration:underline}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.12em;border:1px solid currentColor;text-transform:uppercase}
 .tag{display:inline-block;padding:4px 12px;background:rgba(0,244,200,.12);border:1px solid var(--teal);color:var(--teal);font-family:var(--f-label);font-weight:700;font-size:13px;letter-spacing:.16em}
 .alert{padding:14px 16px;border:1px solid;font-size:15px}

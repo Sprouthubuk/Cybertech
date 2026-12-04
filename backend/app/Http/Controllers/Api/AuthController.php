@@ -49,12 +49,30 @@ class AuthController extends Controller
             'sms_consent_at' => $user->sms_opt_in ? now() : null,
         ])->save();
         $user->refresh();
+        self::adoptWaitlist($user);
         app(\App\Services\Omnisend::class)->event($user, \App\Services\Omnisend::SIGNED_UP, [
             'username' => $user->username, 'clearance_tier' => 'Bronze',
             'free_draw_url' => rtrim(config('services.frontend_url'), '/').'/competitions?type=free',
         ]);
 
         return response()->json(['token' => $user->createToken('web')->plainTextToken, 'user' => Present::user($user)], 201);
+    }
+
+    /**
+     * Someone on the pre-launch list has made an account: link them, and keep the alerts they already
+     * asked for (not ticking the box again at sign-up is not the same as unsubscribing).
+     */
+    private static function adoptWaitlist(User $user): void
+    {
+        $s = \App\Models\WaitlistSignup::query()->where('email', $user->email)->first();
+        if (! $s) return;
+        $s->forceFill(['user_id' => $user->id])->save();
+        $fill = [];
+        if ($s->email_opt_in && ! $user->marketing_opt_in) $fill += ['marketing_opt_in' => true, 'email_consent_at' => $s->email_consent_at];
+        if ($s->sms_opt_in && ! $user->sms_opt_in && (! $user->phone || \App\Services\Omnisend::phone($user->phone) === $s->phone)) {
+            $fill += ['sms_opt_in' => true, 'sms_consent_at' => $s->sms_consent_at, 'phone' => $user->phone ?: $s->phone];
+        }
+        if ($fill) { $user->forceFill($fill)->save(); $user->refresh(); }
     }
 
     public function login(Request $r)

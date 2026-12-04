@@ -6,6 +6,7 @@ use App\Models\OmnisendOutbox;
 use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\WaitlistSignup;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -28,6 +29,7 @@ class Omnisend
     public const MAIN_DRAW_WIN = 'won main draw';
     public const TIER_UNLOCKED = 'clearance tier unlocked';
     public const DROP_CLOSING = 'drop closing soon';
+    public const JOINED_WAITLIST = 'joined pre-launch list';
 
     /** Marketing events go only to players who opted in and are not self-excluded or cooling off. */
     public const MARKETING = [self::CHECKOUT_ABANDONED, self::DROP_CLOSING];
@@ -40,7 +42,12 @@ class Omnisend
     /** Demo and test accounts (example.com, .test …) never reach the real Omnisend account. */
     public static function reachable(User $u): bool
     {
-        $domain = strtolower(substr(strrchr((string) $u->email, '@') ?: '', 1));
+        return self::reachableEmail((string) $u->email);
+    }
+
+    public static function reachableEmail(string $email): bool
+    {
+        $domain = strtolower(substr(strrchr($email, '@') ?: '', 1));
         return $domain !== '' && ! in_array($domain, ['example.com', 'example.org', 'example.net'], true)
             && ! preg_match('/\.(test|invalid|local|localhost|example)$/', $domain);
     }
@@ -63,6 +70,51 @@ class Omnisend
             'user_id' => $user->id, 'kind' => 'event', 'event_name' => $name, 'available_at' => now(),
             'payload' => ['eventID' => (string) Str::uuid(), 'eventTime' => now()->toIso8601String(), 'properties' => $properties],
         ]);
+    }
+
+    /**
+     * Queue a pre-launch sign-up: a contact create/update every time, and the "joined pre-launch list"
+     * event (which can start a welcome flow in Omnisend) only the first time.
+     */
+    public function queueWaitlist(WaitlistSignup $s): void
+    {
+        if (! $this->enabled() || ! self::reachableEmail($s->email)) return;
+        $pending = OmnisendOutbox::query()->where('waitlist_signup_id', $s->id)->where('kind', 'wl_contact')->whereNull('sent_at')->where('attempts', 0)->exists();
+        if (! $pending) OmnisendOutbox::create(['waitlist_signup_id' => $s->id, 'kind' => 'wl_contact', 'available_at' => now()]);
+        if (! $s->omnisend_queued_at) {
+            OmnisendOutbox::create([
+                'waitlist_signup_id' => $s->id, 'kind' => 'wl_event', 'event_name' => self::JOINED_WAITLIST, 'available_at' => now(),
+                'payload' => ['eventID' => (string) Str::uuid(), 'eventTime' => ($s->created_at ?? now())->toIso8601String(), 'properties' => [
+                    'first_name' => $s->first_name ?? '', 'source' => $s->source ?? '', 'campaign' => $s->campaign ?? '',
+                    'email_alerts' => $s->email_opt_in, 'sms_alerts' => $s->sms_opt_in,
+                ]],
+            ]);
+            $s->forceFill(['omnisend_queued_at' => now()])->saveQuietly();
+        }
+    }
+
+    /** Contact body for a pre-launch sign-up (no account yet). */
+    public static function waitlistPayload(WaitlistSignup $s): array
+    {
+        $channel = fn (bool $on, $at) => ['status' => $on ? 'subscribed' : 'nonSubscribed', 'statusChangedAt' => ($at ?? $s->created_at)->toIso8601String()];
+        $consent = fn ($at) => ['consent' => ['source' => 'cybertech-vaults-prelaunch', 'createdAt' => $at->toIso8601String()]];
+        $identifiers = [['type' => 'email', 'id' => $s->email, 'channels' => ['email' => $channel($s->email_opt_in, $s->email_consent_at)]]
+            + ($s->email_opt_in && $s->email_consent_at ? $consent($s->email_consent_at) : [])];
+        if ($s->phone) {
+            $identifiers[] = ['type' => 'phone', 'id' => $s->phone, 'channels' => ['sms' => $channel($s->sms_opt_in, $s->sms_consent_at)]]
+                + ($s->sms_opt_in && $s->sms_consent_at ? $consent($s->sms_consent_at) : []);
+        }
+        return array_filter([
+            'firstName' => $s->first_name,
+            'countryCode' => 'GB',
+            'tags' => ['cybertech-vaults', 'pre-launch'],
+            'identifiers' => $identifiers,
+            'customProperties' => [
+                'prelaunch_source' => $s->source ?? '',
+                'prelaunch_campaign' => $s->campaign ?? '',
+                'prelaunch_signed_up_at' => $s->created_at?->toIso8601String() ?? '',
+            ],
+        ], fn ($v) => $v !== null);
     }
 
     /** Shared fields for instant-win and main-draw winner events. */
@@ -134,7 +186,8 @@ class Omnisend
             'firstName' => $u->first_name,
             'lastName' => $u->last_name,
             'countryCode' => 'GB',
-            'tags' => array_values(array_filter(['cybertech-vaults', 'tier-'.$tier['tier'], $suppressed ? 'marketing-suppressed' : null])),
+            'tags' => array_values(array_filter(['cybertech-vaults', 'tier-'.$tier['tier'], $suppressed ? 'marketing-suppressed' : null,
+                WaitlistSignup::query()->where('user_id', $u->id)->exists() ? 'pre-launch' : null])),
             'identifiers' => $identifiers,
             'customProperties' => [
                 'username' => $u->username ?? '',
@@ -160,14 +213,26 @@ class Omnisend
         $rows = OmnisendOutbox::query()->whereNull('sent_at')->where('attempts', '<', 6)->where('available_at', '<=', now())
             ->orderBy('id')->limit($limit ?? config('services.omnisend.batch'))->get();
         foreach ($rows as $row) {
-            $user = $row->user_id ? User::query()->find($row->user_id) : null;
-            if (! $user) { $row->forceFill(['sent_at' => now(), 'last_error' => 'player deleted'])->save(); continue; }
-            if ($row->kind === 'contact') {
-                [$path, $body] = ['/contacts', self::contactPayload($user)];
+            if (str_starts_with($row->kind, 'wl_')) {
+                $signup = $row->waitlist_signup_id ? WaitlistSignup::query()->find($row->waitlist_signup_id) : null;
+                if (! $signup) { $row->forceFill(['sent_at' => now(), 'last_error' => 'sign-up deleted'])->save(); continue; }
+                if ($row->kind === 'wl_contact') {
+                    [$path, $body] = ['/contacts', self::waitlistPayload($signup)];
+                } else {
+                    $contact = array_filter(['email' => $signup->email, 'phone' => $signup->phone]);
+                    $body = ['eventName' => $row->event_name, 'origin' => 'api', 'contact' => $contact] + ($row->payload ?? []);
+                    $path = '/events';
+                }
             } else {
-                $contact = array_filter(['email' => $user->email, 'phone' => self::phone($user->phone)]);
-                $body = ['eventName' => $row->event_name, 'origin' => 'api', 'contact' => $contact] + ($row->payload ?? []);
-                $path = '/events';
+                $user = $row->user_id ? User::query()->find($row->user_id) : null;
+                if (! $user) { $row->forceFill(['sent_at' => now(), 'last_error' => 'player deleted'])->save(); continue; }
+                if ($row->kind === 'contact') {
+                    [$path, $body] = ['/contacts', self::contactPayload($user)];
+                } else {
+                    $contact = array_filter(['email' => $user->email, 'phone' => self::phone($user->phone)]);
+                    $body = ['eventName' => $row->event_name, 'origin' => 'api', 'contact' => $contact] + ($row->payload ?? []);
+                    $path = '/events';
+                }
             }
             try {
                 $res = $this->http()->post($path, $body);
