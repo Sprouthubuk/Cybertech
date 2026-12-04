@@ -22,7 +22,8 @@ class Setting extends Model
         'company_name' => 'CyberTech Vaults Ltd',
         'company_number' => 'SC906299',
         'registered_address' => 'Clyde Offices, 48 West George Street, Glasgow, G2 1BP',
-        'postal_entry_address' => 'CyberTech Vaults Ltd, Clyde Offices, 48 West George Street, Glasgow, G2 1BP',
+        'postal_entry_address' => 'CyberTech Vaults, PO Box 312, Selby, YO8 1FT',
+        'postal_address' => 'CyberTech Vaults, PO Box 312, Selby, YO8 1FT', // correspondence address shown in footers and on the contact page
         'support_email' => 'support@cybertechvaults.co.uk',
         'gateway' => 'Cashflows',
         'points_per_pound' => 100,

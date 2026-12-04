@@ -591,6 +591,7 @@ class AdminController extends Controller
             'settings.company_number' => 'sometimes|string|max:20',
             'settings.registered_address' => 'sometimes|string|max:255',
             'settings.postal_entry_address' => 'sometimes|string|max:255',
+            'settings.postal_address' => 'sometimes|string|max:255',
             'settings.support_email' => 'sometimes|email',
             'settings.points_per_pound' => 'sometimes|integer|min:0|max:10000',
             'settings.winner_photo_credit_pence' => 'sometimes|integer|min:0',

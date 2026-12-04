@@ -29,7 +29,8 @@ const topics = ['Orders & payments', 'Prize claims', 'Account', 'Draws & results
       </form>
       <div class="stack">
         <div class="card ch"><span class="lbl">EMAIL</span><div><a href={`mailto:${s.support_email}`}>{s.support_email}</a></div></div>
-        <div class="card ch"><span class="lbl">POSTAL ENTRIES &amp; REGISTERED OFFICE</span><div class="sub">{s.company_name}<br />{s.registered_address}</div><div class="mut" style="font-size:13px;margin-top:6px">Company no. {s.company_number}</div></div>
+        <div class="card ch"><span class="lbl">POST &amp; FREE POSTAL ENTRIES</span><div class="sub">{s.postal_address}</div><div class="mut" style="font-size:13px;margin-top:6px">Postal entries: <a href="/policies/postal-entry">see the rules</a>.</div></div>
+        <div class="card ch"><span class="lbl">REGISTERED OFFICE</span><div class="sub">{s.company_name}<br />{s.registered_address}</div><div class="mut" style="font-size:13px;margin-top:6px">Company no. {s.company_number}</div></div>
         <div class="card ch"><span class="lbl">DISCORD</span><div class="sub">Fastest for quick questions. {s.socials?.discord ? <a href={s.socials.discord} rel="noopener">Join the server</a> : 'Server link coming soon.'}</div></div>
         <div class="card ch"><span class="lbl">HELP</span><div class="sub"><a href="/how-it-works">Read the FAQs</a></div></div>
       </div>

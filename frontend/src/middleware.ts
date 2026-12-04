@@ -4,7 +4,7 @@ import { api, requestContext, TOKEN_COOKIE } from './lib/api';
 // Times are shown and entered in UK time whatever the server's clock is set to.
 process.env.TZ = process.env.TZ || 'Europe/London';
 
-const PRELAUNCH_OPEN = ['/launch', '/policies', '/admin', '/logout', '/robots.txt', '/sitemap.xml', '/404', '/500'];
+const PRELAUNCH_OPEN = ['/launch', '/policies', '/contact', '/admin', '/logout', '/robots.txt', '/sitemap.xml', '/404', '/500'];
 
 let settingsCache: { at: number; data: any } | null = null;
 

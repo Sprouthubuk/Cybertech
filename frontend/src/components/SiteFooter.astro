@@ -12,7 +12,7 @@ const s = Astro.locals.settings ?? {};
     <nav aria-label="Legal"><span>PLAY SAFE</span><a href="/account/play-safe">Spend limits &amp; self-exclusion</a><a href="/policies/responsible-play">Responsible play</a><a href="/policies/terms">Terms &amp; conditions</a><a href="/policies/privacy">Privacy policy</a><a href="/policies/cookies">Cookies</a><a href="/policies/cookies" data-cookie-settings>Cookie settings</a></nav>
   </div>
   <div class="base">
-    <span>© {new Date().getFullYear()} {s.company_name ?? 'CyberTech Vaults Ltd'} · Company no. {s.company_number ?? 'SC906299'} · {s.registered_address ?? 'Clyde Offices, 48 West George Street, Glasgow, G2 1BP'}</span>
+    <span>© {new Date().getFullYear()} {s.company_name ?? 'CyberTech Vaults Ltd'} · {s.postal_address ?? 'CyberTech Vaults, PO Box 312, Selby, YO8 1FT'} · Company no. {s.company_number ?? 'SC906299'}, registered office {s.registered_address ?? 'Clyde Offices, 48 West George Street, Glasgow, G2 1BP'}</span>
     <span>Payments secured by {s.gateway ?? 'Cashflows'} · <a href={`mailto:${s.support_email ?? 'support@cybertechvaults.co.uk'}`}>{s.support_email ?? 'support@cybertechvaults.co.uk'}</a></span>
   </div>
 </footer>

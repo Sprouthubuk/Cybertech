@@ -9,7 +9,7 @@ const r = await adminAction(Astro, async (f) => {
   const p = (v: string) => Math.round(Number(v) * 100);
   const tiers = cur.tiers.map((t: any, i: number) => ({ ...t, points: Number(f[`tier_points_${i}`]), bonus_pence: p(f[`tier_bonus_${i}`]), perks: f[`tier_perks_${i}`].split('\n').map((x: string) => x.trim()).filter(Boolean) }));
   await A('/settings', { method: 'PUT', body: { settings: {
-    company_name: f.company_name, company_number: f.company_number, registered_address: f.registered_address, postal_entry_address: f.postal_entry_address, support_email: f.support_email,
+    company_name: f.company_name, company_number: f.company_number, registered_address: f.registered_address, postal_entry_address: f.postal_entry_address, postal_address: f.postal_address, support_email: f.support_email,
     points_per_pound: Number(f.points_per_pound), winner_photo_credit_pence: p(f.photo_credit), winner_video_credit_pence: p(f.video_credit), basket_hold_minutes: Number(f.hold),
     credit_expiry_days: Number(f.expiry),
     prelaunch_mode: f.prelaunch_mode === 'on', launch_at: f.launch_at ? fromLocalInput(f.launch_at) : null,
@@ -36,6 +36,7 @@ const pounds = (p: number) => (p / 100).toFixed(2);
         <label class="fld"><span class="lbl">Company</span><input class="inp" name="company_name" value={s.company_name} /></label>
         <label class="fld"><span class="lbl">Company number</span><input class="inp" name="company_number" value={s.company_number} /></label>
         <label class="fld"><span class="lbl">Registered address</span><input class="inp" name="registered_address" value={s.registered_address} /></label>
+        <label class="fld"><span class="lbl">Postal address (footers &amp; contact page)</span><input class="inp" name="postal_address" value={s.postal_address} /></label>
         <label class="fld"><span class="lbl">Postal entry address</span><input class="inp" name="postal_entry_address" value={s.postal_entry_address} /></label>
         <label class="fld"><span class="lbl">Support email</span><input class="inp" type="email" name="support_email" value={s.support_email} /></label>
         <label class="fld"><span class="lbl">Payment gateway</span><input class="inp" value={`${s.gateway} · cards, Apple Pay, Google Pay`} disabled /></label>
