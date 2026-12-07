@@ -225,7 +225,7 @@ class PlayerController extends Controller
             'use_wallet' => 'boolean',
             'agree' => 'boolean',
         ]);
-        [$order, $redirect] = $checkout->checkout($r->user(), $data['items'], $data['discount_code'] ?? null, (bool) ($data['use_wallet'] ?? false), (bool) ($data['agree'] ?? false));
+        [$order, $redirect] = $checkout->checkout($r->user(), $data['items'], $data['discount_code'] ?? null, (bool) ($data['use_wallet'] ?? false), (bool) ($data['agree'] ?? false), \App\Support\Attribution::from($r));
 
         return ['order' => $this->order($order), 'redirect_url' => $redirect];
     }

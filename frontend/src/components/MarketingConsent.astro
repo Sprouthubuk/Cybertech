@@ -67,12 +67,24 @@ const user = Astro.locals.user as { email?: string } | null;
       })();
     }
   }
+  // Tagged link they arrived on (utm_source/ref): only kept once marketing cookies are accepted.
+  function rememberSource() {
+    if (/(?:^|; )ctv_src=/.test(document.cookie)) return;
+    var q = new URLSearchParams(location.search), src = q.get('utm_source') || q.get('ref');
+    if (!src) return;
+    var v = encodeURIComponent(JSON.stringify({ s: src.slice(0, 60), c: (q.get('utm_campaign') || '').slice(0, 80) }));
+    document.cookie = 'ctv_src=' + encodeURIComponent(v) + '; Max-Age=' + 60 * 60 * 24 * 30 + '; Path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+  }
   function apply(v) {
     if (v === 'marketing') {
+      rememberSource();
       // Pages pre-rendered on hover don't count as visits until they are shown.
       if (document.prerendering) document.addEventListener('prerenderingchange', startOmnisend, { once: true });
       else startOmnisend();
-    } else if (started) {
+    } else {
+      document.cookie = 'ctv_src=; Max-Age=0; Path=/';
+    }
+    if (v !== 'marketing' && started) {
       // Withdrawn on this page: stop Omnisend now; it won't load on the next page.
       var c = window.__omnisendCookieConsent;
       if (c && c.getConsentAPI) c.getConsentAPI({ wait: true }).then(function (api) { api.consentManager.setConsent({ necessary: true, analytics: false, marketing: false, preferences: false }); }).catch(function () {});

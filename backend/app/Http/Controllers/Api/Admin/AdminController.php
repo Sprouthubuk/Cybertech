@@ -153,7 +153,7 @@ class AdminController extends Controller
         $competition->loadCount('tickets');
 
         return [
-            'competition' => Present::competition($competition, null, true) + ['skill_answer' => $competition->skill_answer, 'instant_win_range' => $competition->instant_win_range, 'sort' => $competition->sort],
+            'competition' => Present::competition($competition, null, true) + ['skill_answer' => $competition->skill_answer, 'instant_win_range' => $competition->instant_win_range, 'sort' => $competition->sort, 'prize_cost_pence' => $competition->prize_cost_pence],
         ];
     }
 
@@ -189,6 +189,7 @@ class AdminController extends Controller
             'skill_options.*' => 'required|string|max:120',
             'skill_answer' => 'required|integer|min:0',
             'cash_alternative_pence' => 'nullable|integer|min:0',
+            'prize_cost_pence' => 'nullable|integer|min:0',
             'instant_win_range' => 'nullable|integer|min:1',
             'draw_method' => 'nullable|string|max:60',
             'stream_url' => 'nullable|string|max:500',
@@ -613,6 +614,8 @@ class AdminController extends Controller
             'settings.socials.*' => 'nullable|url:https|max:255', // https links only (no javascript: hrefs)
             'settings.prelaunch_mode' => 'sometimes|boolean',
             'settings.credit_card_monthly_cap_pence' => 'sometimes|integer|min:0|max:10000000',
+            'settings.card_fee_percent' => 'sometimes|numeric|min:0|max:20',
+            'settings.card_fee_fixed_pence' => 'sometimes|integer|min:0|max:500',
             'settings.launch_at' => 'sometimes|nullable|date',
         ]);
         foreach ($data['settings'] as $k => $v) {

@@ -63,6 +63,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/dashboard', [AdminController::class, 'dashboard']);
         Route::post('/uploads', [AdminController::class, 'upload']);
         Route::get('/reports', [AdminController::class, 'reports']);
+        Route::get('/report-types', [\App\Http\Controllers\Api\Admin\ReportController::class, 'types']);
+        Route::get('/reports/{type}', [\App\Http\Controllers\Api\Admin\ReportController::class, 'show'])->where('type', '[a-z]+');
+        Route::get('/reports/{type}/export/{table}', [\App\Http\Controllers\Api\Admin\ReportController::class, 'export'])->where(['type' => '[a-z]+', 'table' => '[a-z_]+']);
         Route::get('/competitions', [AdminController::class, 'competitions']);
         Route::post('/competitions', [AdminController::class, 'storeCompetition']);
         Route::get('/competitions/{competition}', [AdminController::class, 'competition']);

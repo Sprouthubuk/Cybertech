@@ -43,6 +43,7 @@ class AuthController extends Controller
             'sms_opt_in' => (bool) ($data['sms_opt_in'] ?? false),
             'phone' => $data['phone'] ?? null,
         ]);
+        $user->forceFill(\App\Support\Attribution::from($r))->save(); // which tagged link they first came from, if known
         // Record when marketing consent was given (needed for UK email/SMS rules and Omnisend).
         $user->forceFill([
             'email_consent_at' => $user->marketing_opt_in ? now() : null,

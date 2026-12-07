@@ -118,7 +118,7 @@ class CheckoutService
         return ['card_route' => 'any', 'card_reason' => null, 'credit_cap_pence' => $cap, 'credit_left_pence' => max(0, $cap - $used)];
     }
 
-    public function checkout(User $user, array $items, ?string $code, bool $useWallet, bool $agreed): array
+    public function checkout(User $user, array $items, ?string $code, bool $useWallet, bool $agreed, array $attribution = []): array
     {
         if (! $agreed) {
             throw ValidationException::withMessages(['agree' => 'Please confirm you are 18+ and accept the terms.']);
@@ -132,7 +132,7 @@ class CheckoutService
 
         // Everything from the availability check to the order insert runs under a row lock on each
         // competition, so parallel checkouts can't both claim the last tickets (holds count as sold).
-        $order = DB::transaction(function () use ($user, $items, $code, $useWallet) {
+        $order = DB::transaction(function () use ($user, $items, $code, $useWallet, $attribution) {
             $ids = collect($items)->pluck('competition_id')->filter()->map(fn ($id) => (int) $id)->unique()->sort()->values();
             Competition::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
             // Lock and re-read the player so caps, spend limits and credit use their latest values.
@@ -197,6 +197,9 @@ class CheckoutService
                 'gateway' => $q['total_pence'] > 0 ? $this->gateway->name() : 'wallet',
                 'card_route' => $q['total_pence'] > 0 ? $q['card_route'] : null,
                 'discount_code_id' => $q['discount_code']?->id,
+                // Where this order came from: the tagged link on this visit, else the one they first signed up from.
+                'source' => $attribution['source'] ?? $user->source,
+                'campaign' => isset($attribution['source']) ? ($attribution['campaign'] ?? null) : $user->campaign,
             ]);
             if ($q['wallet_pence'] > 0) {
                 try {

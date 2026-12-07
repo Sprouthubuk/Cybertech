@@ -1,0 +1,81 @@
+---
+// Single-series bar chart for admin reports: thin bars with rounded tops anchored to the baseline, a few
+// recessive gridlines, sparse x labels, and a hover/focus tooltip on every bar. The table below it is the
+// accessible view of the same numbers.
+import { fmt } from '../../lib/reportFormat';
+interface Props { series: { label: string; format: string; points: { label: string; value: number }[] } }
+const { series } = Astro.props;
+const pts = series.points;
+const W = 960, H = 240, L = 64, R = 8, T = 12, B = 28;
+const pw = W - L - R, ph = H - T - B;
+const rawMax = Math.max(0, ...pts.map((p) => p.value));
+// Round the top of the scale to a tidy number.
+const nice = (m: number) => { if (m <= 0) return 1; const e = Math.pow(10, Math.floor(Math.log10(m))); const f = m / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
+const max = nice(rawMax);
+const step = pw / Math.max(1, pts.length);
+const gap = Math.min(6, step * 0.25);
+const bw = Math.max(1, step - gap);
+const r = Math.min(4, bw / 2);
+const y = (v: number) => T + ph - (v / max) * ph;
+const bar = (x: number, v: number) => {
+  const top = y(v), bot = T + ph, h = bot - top;
+  if (h <= 0.5) return '';
+  const rr = Math.min(r, h);
+  return `M${x},${bot}V${top + rr}Q${x},${top} ${x + rr},${top}H${x + bw - rr}Q${x + bw},${top} ${x + bw},${top + rr}V${bot}Z`;
+};
+const ticks = [0, 0.5, 1].map((f) => f * max);
+const every = Math.max(1, Math.ceil(pts.length / 8));
+const total = pts.reduce((a, p) => a + p.value, 0);
+---
+<figure class="bc">
+  <figcaption class="between"><span class="lbl">{series.label.toUpperCase()}</span><span class="mut" style="font-size:13px">Total {fmt(total, series.format)}</span></figcaption>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${series.label} over the period. Total ${fmt(total, series.format)}. Figures are in the table below.`}>
+    {ticks.map((t) => (
+      <g>
+        <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} class={t === 0 ? 'base' : 'grid'} />
+        <text x={L - 8} y={y(t) + 4} text-anchor="end" class="ax">{fmt(t, series.format).replace('.00', '')}</text>
+      </g>
+    ))}
+    {pts.map((p, i) => {
+      const x = L + i * step + gap / 2;
+      return (
+        <g class="b" tabindex="0" data-tip={`${p.label}: ${fmt(p.value, series.format)}`}>
+          <rect x={L + i * step} y={T} width={step} height={ph} fill="transparent" />
+          <path d={bar(x, p.value)} />
+          {i % every === 0 && <text x={x + bw / 2} y={H - 8} text-anchor="middle" class="ax">{p.label}</text>}
+        </g>
+      );
+    })}
+  </svg>
+  <div class="tip" hidden></div>
+</figure>
+<script>
+  document.querySelectorAll<HTMLElement>('figure.bc').forEach((fig) => {
+    const tip = fig.querySelector<HTMLElement>('.tip')!;
+    const show = (g: Element) => {
+      const r = g.getBoundingClientRect(), f = fig.getBoundingClientRect();
+      tip.textContent = (g as HTMLElement).dataset.tip ?? '';
+      tip.hidden = false;
+      const x = Math.min(Math.max(r.left - f.left + r.width / 2, 60), f.width - 60);
+      tip.style.left = `${x}px`;
+    };
+    fig.querySelectorAll('g.b').forEach((g) => {
+      g.addEventListener('mouseenter', () => show(g));
+      g.addEventListener('focus', () => show(g));
+      g.addEventListener('mouseleave', () => (tip.hidden = true));
+      g.addEventListener('blur', () => (tip.hidden = true));
+    });
+  });
+</script>
+<style>
+  .bc{position:relative;margin:0;display:flex;flex-direction:column;gap:8px}
+  .bc svg{width:100%;height:auto;overflow:visible}
+  .bc .grid{stroke:var(--line-2);stroke-width:1;stroke-dasharray:2 4}
+  .bc .base{stroke:var(--line);stroke-width:1}
+  .bc .ax{fill:var(--mut);font-size:11px;font-family:var(--f-body)}
+  .bc g.b path{fill:var(--teal)}
+  .bc g.b:hover path,.bc g.b:focus path{fill:var(--teal-2)}
+  .bc g.b:focus{outline:none}
+  .bc g.b:focus-visible rect{stroke:var(--teal);stroke-width:1}
+  .bc .tip{position:absolute;top:24px;transform:translateX(-50%);background:#0E1417;border:1px solid var(--line);padding:6px 10px;font-size:13px;white-space:nowrap;pointer-events:none;color:var(--fg, #E6F2F0)}
+</style>

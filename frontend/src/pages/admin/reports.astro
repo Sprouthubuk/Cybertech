@@ -1,24 +1,106 @@
 ---
 import Admin from '../../layouts/Admin.astro';
+import BarChart from '../../components/admin/BarChart.astro';
 import { adminApi } from '../../lib/admin';
-import { money, num, typeLabel } from '../../lib/format';
-const from = Astro.url.searchParams.get('from') ?? new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-const d = await adminApi(Astro)('/reports?from=' + from);
-const max = Math.max(1, ...d.by_day.map((x: any) => x.gross_pence));
+import { fmt, delta } from '../../lib/reportFormat';
+
+const A = adminApi(Astro);
+const q = Astro.url.searchParams;
+const types: { key: string; title: string }[] = (await A('/report-types')).types;
+const type = types.some((t) => t.key === q.get('type')) ? q.get('type')! : 'sales';
+
+// Date ranges in UK time.
+const ukToday = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/London' }));
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const presets: [string, string, string, string][] = [
+  ['today', 'Today', iso(ukToday), iso(ukToday)],
+  ['7d', 'Last 7 days', iso(addDays(ukToday, -6)), iso(ukToday)],
+  ['30d', 'Last 30 days', iso(addDays(ukToday, -29)), iso(ukToday)],
+  ['90d', 'Last 90 days', iso(addDays(ukToday, -89)), iso(ukToday)],
+  ['month', 'This month', iso(new Date(ukToday.getFullYear(), ukToday.getMonth(), 1)), iso(ukToday)],
+  ['lastmonth', 'Last month', iso(new Date(ukToday.getFullYear(), ukToday.getMonth() - 1, 1)), iso(new Date(ukToday.getFullYear(), ukToday.getMonth(), 0))],
+  ['year', 'This year', iso(new Date(ukToday.getFullYear(), 0, 1)), iso(ukToday)],
+];
+const range = q.get('range') ?? (q.get('from') ? 'custom' : '30d');
+const preset = presets.find((p) => p[0] === range);
+const from = preset ? preset[2] : (q.get('from') ?? presets[2][2]);
+const to = preset ? preset[3] : (q.get('to') ?? iso(ukToday));
+
+const d = await A(`/reports/${type}?` + new URLSearchParams({ from, to }));
+const link = (o: Record<string, string>) => '?' + new URLSearchParams({ type, range, ...(range === 'custom' ? { from, to } : {}), ...o });
+const csv = (table: string) => '/admin/reports.csv?' + new URLSearchParams({ type, table, from, to });
+const nice = (s: string) => new Date(s + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const TAB_HELP: Record<string, string> = {
+  sales: 'What came in, how it was paid, and when people buy.',
+  drops: 'How each drop is selling and what it made after the prize cost. Add a prize cost to each drop (edit drop) to see profit.',
+  players: 'New players, repeat buyers and your biggest spenders.',
+  instant: 'Safe and instant-win prizes won, paid out and still to win.',
+  marketing: 'Discount codes, which tagged links bring sales, and the pre-launch list.',
+  finance: 'Credit you owe players, refunds waiting, unfinished checkouts and prize claims.',
+  compliance: 'Spend limits, breaks, self-exclusion, the credit card cap and wrong answers.',
+};
 ---
 <Admin title="Reports" active="reports">
-  <form method="get" slot="actions" class="row"><label class="lbl" for="from">FROM</label><input id="from" type="date" name="from" value={from} class="inp" style="width:auto" onchange="this.form.submit()" /></form>
+  <nav class="tabs" aria-label="Report">
+    {types.map((t) => <a href={'?' + new URLSearchParams({ type: t.key, range, ...(range === 'custom' ? { from, to } : {}) })} class={t.key === type ? 'on' : ''} aria-current={t.key === type ? 'page' : undefined}>{t.title}</a>)}
+  </nav>
+
+  <form method="get" class="card row filters">
+    <input type="hidden" name="type" value={type} />
+    <div class="row" role="group" aria-label="Date range">
+      {presets.map((p) => <a class={`chip ${range === p[0] ? 'ok' : 'mut'}`} href={link({ range: p[0] })}>{p[1]}</a>)}
+    </div>
+    <div class="row" style="gap:8px">
+      <input type="hidden" name="range" value="custom" />
+      <label class="visually-hidden" for="rf">From</label><input id="rf" class="inp" type="date" name="from" value={from} style="width:auto" />
+      <span class="mut">to</span>
+      <label class="visually-hidden" for="rt">To</label><input id="rt" class="inp" type="date" name="to" value={to} style="width:auto" />
+      <button class="btn btn-sm bo">APPLY</button>
+    </div>
+  </form>
+
+  <p class="mut" style="margin:0">{TAB_HELP[type]} <b>{nice(d.from)} – {nice(d.to)}</b>, compared with {nice(d.prev_from)} – {nice(d.prev_to)} where shown.</p>
+
   <div class="kpis">
-    <div class="card"><span class="lbl">GROSS SALES</span><b class="ac">{money(d.gross_pence)}</b></div>
-    <div class="card"><span class="lbl">TAKEN BY CARD</span><b>{money(d.card_pence)}</b></div>
-    <div class="card"><span class="lbl">CREDIT REDEEMED</span><b>{money(d.credit_used_pence)}</b></div>
-    <div class="card"><span class="lbl">DISCOUNTS</span><b>{money(d.discounts_pence)}</b></div>
-    <div class="card"><span class="lbl">FREE ENTRIES</span><b>{num(d.free_entries)}</b></div>
+    {d.summary.map((k: any) => {
+      const ch = delta(k.value, k.prev, k.format, k.better);
+      return (
+        <div class="card">
+          <span class="lbl">{k.label.toUpperCase()}</span>
+          <b>{fmt(k.value, k.format)}</b>
+          {ch && <span class={`chg ${ch.tone}`} title={`Previous period: ${fmt(k.prev, k.format)}`}>{ch.text} <span class="mut">vs {fmt(k.prev, k.format)}</span></span>}
+        </div>
+      );
+    })}
   </div>
-  <section class="card">
-    <h2 style="font-size:17px;margin-bottom:12px">SALES BY DAY</h2>
-    <div class="chart" role="img" aria-label="Gross sales by day">{d.by_day.map((x: any) => <div title={`${x.date}: ${money(x.gross_pence)}`}><i style={`height:${Math.round((x.gross_pence / max) * 100)}%`}></i><span>{x.date.slice(5)}</span></div>)}</div>
-  </section>
-  <section class="card scroll-x" tabindex="0" aria-label="By drop"><h2 style="font-size:17px;margin-bottom:8px">BY DROP</h2><table class="t" style="min-width:600px"><thead><tr><th>DROP</th><th>TYPE</th><th>TICKETS</th><th>GROSS</th></tr></thead><tbody>{d.by_competition.map((c: any) => <tr><td>{c.title}</td><td class="lbl" style="font-size:12px">{typeLabel[c.type]}</td><td>{num(c.tickets)}{c.max_tickets ? ` / ${num(c.max_tickets)}` : ''}</td><td>{money(c.gross_pence)}</td></tr>)}</tbody></table></section>
+
+  {d.series && d.series.points.length > 1 && <section class="card"><BarChart series={d.series} /></section>}
+
+  {Object.entries(d.tables as Record<string, any>).map(([key, t]) => (
+    <section class="card stack" style="gap:10px">
+      <div class="between"><h2 style="font-size:17px">{t.title.toUpperCase()}</h2>{t.rows.length > 0 && <a class="btn btn-sm bo" href={csv(key)} download>DOWNLOAD CSV</a>}</div>
+      {t.rows.length === 0 ? <span class="mut">Nothing in this period.</span> : (
+        <div class="scroll-x" tabindex="0" role="region" aria-label={t.title}>
+          <table class="t rt">
+            <thead><tr>{t.columns.map((c: any) => <th class={['money', 'int', 'pct', 'num'].includes(c.format) ? 'n' : ''}>{c.label.toUpperCase()}</th>)}</tr></thead>
+            <tbody>{t.rows.slice(0, 200).map((r: any) => <tr>{t.columns.map((c: any) => <td class={['money', 'int', 'pct', 'num'].includes(c.format) ? 'n' : ''}>{fmt(r[c.key], c.format)}</td>)}</tr>)}</tbody>
+          </table>
+          {t.rows.length > 200 && <p class="mut" style="font-size:13px">Showing the first 200 of {t.rows.length}. Download the CSV for all of them.</p>}
+        </div>
+      )}
+    </section>
+  ))}
 </Admin>
-<style>.chart{display:flex;align-items:flex-end;gap:6px;height:200px}.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}.chart i{display:block;width:100%;background:linear-gradient(180deg,var(--teal),var(--blue));min-height:2px}.chart span{font-size:11px;color:var(--mut)}</style>
+<style>
+  .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line-2)}
+  .tabs a{padding:10px 14px;font-family:var(--f-label);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs a.on{color:var(--teal);border-bottom-color:var(--teal)}
+  .tabs a:hover{color:var(--fg, #E6F2F0)}
+  .filters{justify-content:space-between;gap:12px}
+  .chg{font-size:12px}
+  .chg.ok{color:var(--green)}.chg.bad{color:var(--red)}
+  .rt{min-width:640px}
+  .rt td:first-child{min-width:190px}
+  .rt th.n,.rt td.n{text-align:right;font-variant-numeric:tabular-nums}
+</style>

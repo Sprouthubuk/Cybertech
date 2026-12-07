@@ -10,6 +10,7 @@ export interface InstantWinView { prize_name: string; prize_type: 'physical' | '
 export interface DrawView { seed_hash: string; seed: string | null; entries: number; drawn_at: string | null; winning_code: string | null; winning_number: number | null; winner: string | null; replay_url: string | null; verity_ref?: string | null }
 export interface Competition {
   entry_limit?: number | null;
+  prize_cost_pence?: number | null;
   id: number; type: 'vault' | 'safe' | 'rapid' | 'free'; slug: string; title: string; subtitle: string | null; prize_name?: string | null; image_url: string | null;
   price_pence: number; max_tickets: number | null; sold: number; percent: number | null; bundles: Bundle[]; status: string;
   opens_at: string | null; opens_for_you_at: string | null; early_access_hours: number; gold_only: boolean; closes_at: string | null; draw_at: string | null;

@@ -1,4 +1,5 @@
 ---
+import { readSource } from '../lib/source';
 import Site from '../layouts/Site.astro';
 import PageHead from '../components/PageHead.astro';
 import SkillQuestion from '../components/SkillQuestion.astro';
@@ -36,6 +37,7 @@ if (request.method === 'POST') {
           discount_code: code || null,
           use_wallet: useWallet,
           agree,
+          ...readSource(cookies),
         },
       });
       writeBasket(cookies, []);

@@ -1,4 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
+import { rememberSource } from './lib/source';
 import { api, requestContext, TOKEN_COOKIE } from './lib/api';
 
 // Times are shown and entered in UK time whatever the server's clock is set to.
@@ -50,6 +51,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   return requestContext.run({ ip }, async () => {
     const { cookies, locals, url, redirect } = ctx;
     locals.token = cookies.get(TOKEN_COOKIE)?.value ?? null;
+    if (ctx.request.method === 'GET') rememberSource(cookies, url);
     locals.user = null;
     const isAsset = url.pathname.startsWith('/_') || url.pathname.startsWith('/media/') || /\.(webp|png|jpg|svg|ico|css|js|woff2?|txt|xml)$/.test(url.pathname);
 

@@ -49,8 +49,8 @@ class WaitlistController extends Controller
             $s->phone = $phone;
         }
         if (! $s->exists) { // first visit decides where they came from
-            $s->source = self::tag($data['source'] ?? null, 60) ?? 'direct';
-            $s->campaign = self::tag($data['campaign'] ?? null, 80);
+            $s->source = \App\Support\Attribution::clean($data['source'] ?? null, 60) ?? 'direct';
+            $s->campaign = \App\Support\Attribution::clean($data['campaign'] ?? null, 80);
         }
         $s->user_id ??= User::query()->where('email', $email)->value('id');
         $s->save();
@@ -58,12 +58,5 @@ class WaitlistController extends Controller
 
         // Same answer for new and returning emails, so the list can't be probed.
         return $done;
-    }
-
-    /** utm values are free text in a link anyone can edit: keep them short and tidy. */
-    private static function tag(?string $v, int $max): ?string
-    {
-        $v = Str::of((string) $v)->lower()->replaceMatches('/[^a-z0-9._ -]/', '')->trim()->limit($max, '')->value();
-        return $v === '' ? null : $v;
     }
 }
