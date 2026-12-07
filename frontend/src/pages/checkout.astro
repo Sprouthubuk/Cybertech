@@ -106,6 +106,12 @@ const holdMins = s.basket_hold_minutes ?? 10;
         )}
         {errors.use_wallet && <span class="err">{errors.use_wallet}</span>}
         {errors.limit && <span class="err">{errors.limit}</span>}
+        {quote.total_pence > 0 && quote.card_route === 'debit' && (
+          <div class="alert alert-info chs" style="font-size:14px"><b>Debit card only.</b> {quote.card_reason === 'safe'
+            ? 'Safe drops can only be paid for with a debit card.'
+            : `Credit card payments are limited to ${money(s.credit_card_monthly_cap_pence ?? 25000)} a month across all drops, so this order needs a debit card.`}</div>
+        )}
+        {errors.payment && <span class="err">{errors.payment}</span>}
 
         <button class="btn btn-lg bp glow" name="intent" value="pay">{quote.total_pence > 0 ? `PAY ${money(quote.total_pence)} SECURELY` : 'CONFIRM ORDER'}</button>
         <span class="mut" style="font-size:13px;text-align:center">Tickets are held for {holdMins} minutes while you pay. You'll be taken to the {s.gateway ?? 'Cashflows'} secure payment page.</span>

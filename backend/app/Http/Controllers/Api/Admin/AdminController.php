@@ -612,6 +612,7 @@ class AdminController extends Controller
             'settings.socials' => 'sometimes|array',
             'settings.socials.*' => 'nullable|url:https|max:255', // https links only (no javascript: hrefs)
             'settings.prelaunch_mode' => 'sometimes|boolean',
+            'settings.credit_card_monthly_cap_pence' => 'sometimes|integer|min:0|max:10000000',
             'settings.launch_at' => 'sometimes|nullable|date',
         ]);
         foreach ($data['settings'] as $k => $v) {

@@ -41,6 +41,7 @@ class Setting extends Model
             ['day' => 'Sunday', 'time' => '19:00', 'title' => 'Rapid Extraction draws'],
         ],
         'socials' => ['discord' => '', 'twitch' => '', 'tiktok' => '', 'instagram' => ''], // empty = button hidden until set in admin
+        'credit_card_monthly_cap_pence' => 25000, // most a player can pay by credit card per calendar month, across all drops
         'prelaunch_mode' => false, // on = visitors see only the pre-launch sign-up page (admins still see everything)
         'launch_at' => null,       // optional launch date/time (ISO) for the countdown on the pre-launch page
     ];

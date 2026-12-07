@@ -92,6 +92,7 @@ class CheckoutService
             'discount_code' => $discountCode,
             'wallet_pence' => $walletUse,
             'total_pence' => $afterDiscount - $walletUse,
+            ...$this->cardRoute($lines, $user, $afterDiscount - $walletUse),
             // The least that must be paid by card when site credit is used (one ticket).
             'min_cash_with_credit_pence' => $minCash,
             'wallet_capped' => $useWallet && $user && $user->wallet_pence > $walletUse,
@@ -99,6 +100,24 @@ class CheckoutService
     }
 
     /** Create the order and start payment. Returns [order, redirect_url|null]. */
+    /**
+     * Which card page the order goes to. Safe (instant-win) drops are debit card only. Everything else accepts
+     * credit cards until the player's credit card payments this month would pass the monthly cap; after that it
+     * is debit only too.
+     */
+    public function cardRoute(array $lines, ?User $user, int $cardPence): array
+    {
+        if (collect($lines)->contains(fn ($l) => $l['competition']->type === 'safe')) {
+            return ['card_route' => 'debit', 'card_reason' => 'safe'];
+        }
+        $cap = (int) Setting::get('credit_card_monthly_cap_pence', 25000);
+        $used = $user ? $user->creditCardSpendThisMonthPence() : 0;
+        if ($used + $cardPence > $cap) {
+            return ['card_route' => 'debit', 'card_reason' => 'credit_cap', 'credit_cap_pence' => $cap, 'credit_left_pence' => max(0, $cap - $used)];
+        }
+        return ['card_route' => 'any', 'card_reason' => null, 'credit_cap_pence' => $cap, 'credit_left_pence' => max(0, $cap - $used)];
+    }
+
     public function checkout(User $user, array $items, ?string $code, bool $useWallet, bool $agreed): array
     {
         if (! $agreed) {
@@ -155,6 +174,12 @@ class CheckoutService
                 throw ValidationException::withMessages(['use_wallet' => 'Site credit has to be used with a card payment for at least one ticket.']);
             }
 
+            if ($q['total_pence'] > 0 && $q['card_route'] === 'debit' && $this->gateway->name() === 'cashflows' && ! config('services.cashflows.debit_configuration_id')) {
+                // Never fall back to the any-card page when debit-only is required.
+                report(new \RuntimeException('CASHFLOWS_DEBIT_CONFIGURATION_ID is not set; a debit-only order was refused.'));
+                throw ValidationException::withMessages(['payment' => 'Debit card payments are unavailable right now, so this order can\'t be taken. Please try again later.']);
+            }
+
             $user->applyPendingLimit();
             if ($user->monthly_limit_pence !== null && $user->spentThisMonthPence() + $q['subtotal_pence'] > $user->monthly_limit_pence) {
                 throw ValidationException::withMessages(['limit' => 'This order would take you over your monthly spend limit.']);
@@ -170,6 +195,7 @@ class CheckoutService
                 'total_pence' => $q['total_pence'],
                 'status' => 'pending',
                 'gateway' => $q['total_pence'] > 0 ? $this->gateway->name() : 'wallet',
+                'card_route' => $q['total_pence'] > 0 ? $q['card_route'] : null,
                 'discount_code_id' => $q['discount_code']?->id,
             ]);
             if ($q['wallet_pence'] > 0) {

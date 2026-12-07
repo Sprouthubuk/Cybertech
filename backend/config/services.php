@@ -52,6 +52,10 @@ return [
         'configuration_id' => env('CASHFLOWS_CONFIGURATION_ID'),
         'api_key' => env('CASHFLOWS_API_KEY'),
         'live' => env('CASHFLOWS_LIVE', false),
+        // Second Cashflows configuration restricted to debit cards (set up by Cashflows). Used for Safe drops and
+        // once a player has reached the monthly credit card cap. API key defaults to the main one.
+        'debit_configuration_id' => env('CASHFLOWS_DEBIT_CONFIGURATION_ID'),
+        'debit_api_key' => env('CASHFLOWS_DEBIT_API_KEY'),
     ],
 
 ];

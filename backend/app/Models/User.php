@@ -61,6 +61,20 @@ class User extends Authenticatable
             ->sum('subtotal_pence');
     }
 
+    /**
+     * Card payments this calendar month that could have been made by credit card: anything paid (or still being
+     * paid) through the any-card payment page. Debit-only payments don't count. Counting every any-card payment
+     * as credit is deliberately cautious, so the cap can never be exceeded.
+     */
+    public function creditCardSpendThisMonthPence(): int
+    {
+        return (int) $this->orders()
+            ->where(fn ($q) => $q->where('card_route', 'any')->orWhere(fn ($w) => $w->whereNull('card_route')->where('gateway', 'cashflows')))
+            ->where(fn ($q) => $q->where(fn ($p) => $p->where('status', 'paid')->where('paid_at', '>=', now()->startOfMonth()))
+                ->orWhere(fn ($p) => $p->where('status', 'pending')->where('created_at', '>=', now()->subHours(2))))
+            ->sum('total_pence');
+    }
+
     /** Hours a raised or removed monthly spend limit waits before it applies. */
     public const LIMIT_INCREASE_DELAY_HOURS = 24;
 

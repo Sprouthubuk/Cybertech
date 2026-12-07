@@ -24,10 +24,12 @@ class CashflowsGateway implements PaymentGateway
             : 'https://gateway-int.cashflows.com/api/gateway';
     }
 
-    private function headers(string $body): array
+    /** Debit-only orders use Cashflows' debit-only configuration; everything else the standard one. */
+    private function headers(string $body, Order $order): array
     {
-        $key = (string) config('services.cashflows.api_key');
-        $cfg = (string) config('services.cashflows.configuration_id');
+        $debit = $order->card_route === 'debit';
+        $key = (string) ($debit ? (config('services.cashflows.debit_api_key') ?: config('services.cashflows.api_key')) : config('services.cashflows.api_key'));
+        $cfg = (string) ($debit ? config('services.cashflows.debit_configuration_id') : config('services.cashflows.configuration_id'));
         if ($key === '' || $cfg === '') throw new RuntimeException('Cashflows credentials are not configured.');
         return [
             'ConfigurationId' => $cfg,
@@ -56,7 +58,7 @@ class CashflowsGateway implements PaymentGateway
             ],
         ], JSON_UNESCAPED_SLASHES);
 
-        $res = Http::withHeaders($this->headers($body))->withBody($body, 'application/json')->post($this->base().'/payment-jobs');
+        $res = Http::withHeaders($this->headers($body, $order))->withBody($body, 'application/json')->post($this->base().'/payment-jobs');
         if (! $res->successful()) throw new RuntimeException('Cashflows payment job failed: '.$res->status());
 
         $job = (string) $res->json('data.reference');
@@ -75,8 +77,8 @@ class CashflowsGateway implements PaymentGateway
 
         // With a payment reference, read that payment; otherwise read the job and look for a paid payment.
         $res = $pay
-            ? Http::withHeaders($this->headers(''))->get($this->base()."/payment-jobs/{$job}/payments/{$pay}")
-            : Http::withHeaders($this->headers(''))->get($this->base()."/payment-jobs/{$job}");
+            ? Http::withHeaders($this->headers('', $order))->get($this->base()."/payment-jobs/{$job}/payments/{$pay}")
+            : Http::withHeaders($this->headers('', $order))->get($this->base()."/payment-jobs/{$job}");
         if (! $res->successful()) return null;
 
         if ($pay) {

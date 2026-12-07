@@ -12,6 +12,7 @@ const r = await adminAction(Astro, async (f) => {
     company_name: f.company_name, company_number: f.company_number, registered_address: f.registered_address, postal_entry_address: f.postal_entry_address, postal_address: f.postal_address, support_email: f.support_email,
     points_per_pound: Number(f.points_per_pound), winner_photo_credit_pence: p(f.photo_credit), winner_video_credit_pence: p(f.video_credit), basket_hold_minutes: Number(f.hold),
     credit_expiry_days: Number(f.expiry),
+    credit_card_monthly_cap_pence: Math.round(Number(f.credit_cap) * 100),
     prelaunch_mode: f.prelaunch_mode === 'on', launch_at: f.launch_at ? fromLocalInput(f.launch_at) : null,
     tiers, socials: { discord: f.discord, twitch: f.twitch, tiktok: f.tiktok, instagram: f.instagram },
     stream_schedule: f.schedule.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [day, time, ...t] = l.split('|').map((x) => x.trim()); return { day, time, title: t.join(' | ') }; }),
@@ -48,6 +49,7 @@ const pounds = (p: number) => (p / 100).toFixed(2);
         <label class="fld"><span class="lbl">Winner photo credit (£)</span><input class="inp" type="number" step="0.01" name="photo_credit" value={pounds(s.winner_photo_credit_pence)} /></label>
         <label class="fld"><span class="lbl">Winner video credit (£, shown in winner emails)</span><input class="inp" type="number" step="0.01" name="video_credit" value={pounds(s.winner_video_credit_pence ?? 300)} /></label>
         <label class="fld"><span class="lbl">Prize credit expires after (days, 0 = never). Free-draw and Safe instant wins.</span><input class="inp" type="number" min="0" max="365" name="expiry" value={s.credit_expiry_days ?? 28} /></label>
+        <label class="fld"><span class="lbl">Credit card limit per player per month (£, all drops). Safe drops are always debit only.</span><input class="inp" type="number" min="0" step="1" name="credit_cap" value={(s.credit_card_monthly_cap_pence ?? 25000) / 100} /></label>
         <label class="fld"><span class="lbl">Basket hold (minutes)</span><input class="inp" type="number" name="hold" value={s.basket_hold_minutes} /></label>
       </div>
     </section>
