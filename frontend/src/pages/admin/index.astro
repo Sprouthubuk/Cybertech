@@ -2,20 +2,42 @@
 import Admin from '../../layouts/Admin.astro';
 import { adminApi } from '../../lib/admin';
 import { money, num, dateTime, short, typeLabel } from '../../lib/format';
-const d = await adminApi(Astro)('/dashboard');
+import { fmt, delta } from '../../lib/reportFormat';
+import BarChart from '../../components/admin/BarChart.astro';
+const period = ['today', '7d', '30d'].includes(Astro.url.searchParams.get('period') ?? '') ? Astro.url.searchParams.get('period')! : 'today';
+const d = await adminApi(Astro)('/dashboard?period=' + period);
 const s = d.stats;
+const vs: Record<string, string> = { today: 'vs yesterday', '7d': 'vs previous 7 days', '30d': 'vs previous 30 days' };
+const ICON: Record<string, string> = { critical: '!', warning: '▲', info: 'i' };
 ---
 <Admin title="Dashboard" active="home">
   <a slot="actions" href="/admin/competitions/new" class="btn bp">+ NEW DROP</a>
+  <div class="between">
+    <div class="row" role="group" aria-label="Period">{[['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']].map(([k, l]) => <a class={`chip ${period === k ? 'ok' : 'mut'}`} href={`?period=${k}`} aria-current={period === k ? 'true' : undefined}>{l}</a>)}</div>
+    <a href="/admin/reports">Full reports →</a>
+  </div>
   <div class="kpis">
-    <div class="card"><span class="lbl">REVENUE TODAY</span><b class="ac">{money(s.revenue_today_pence)}</b><span class="mut">{s.orders_today} orders</span></div>
+    {d.kpis.map((k: any) => { const ch = delta(k.value, k.prev, k.format, k.better); return (
+      <div class="card"><span class="lbl">{k.label.toUpperCase()}</span><b>{fmt(k.value, k.format)}</b>{ch && <span class={`chg ${ch.tone}`}>{ch.text} <span class="mut">{vs[period]}</span></span>}</div>
+    ); })}
+  </div>
+
+  <section class="card stack" style="gap:10px" aria-labelledby="att-h">
+    <h2 id="att-h" style="font-size:17px">NEEDS ATTENTION</h2>
+    {d.attention.length === 0 ? <span class="ok">Nothing waiting. All clear.</span> : (
+      <ul class="att">{d.attention.map((a: any) => (
+        <li class={a.level}><span class="ic" aria-hidden="true">{ICON[a.level]}</span><span class="visually-hidden">{a.level === 'critical' ? 'Urgent:' : a.level === 'warning' ? 'Important:' : 'Note:'}</span>
+          <span>{a.count !== null && <b>{num(a.count)} </b>}{a.label}</span><a href={a.href}>View →</a></li>
+      ))}</ul>
+    )}
+  </section>
+
+  {d.trend && <section class="card"><BarChart series={{ ...d.trend, label: 'Gross sales, last 14 days' }} /></section>}
+
+  <div class="kpis">
+    <div class="card"><span class="lbl">TOTAL PLAYERS</span><b>{num(s.players)}</b><span class="mut">+{s.new_players_today} today</span></div>
     <div class="card"><span class="lbl">REVENUE THIS MONTH</span><b>{money(s.revenue_month_pence)}</b></div>
-    <div class="card"><span class="lbl">TICKETS TODAY</span><b>{num(s.tickets_today)}</b></div>
-    <div class="card"><span class="lbl">PLAYERS</span><b>{num(s.players)}</b><span class="mut">+{s.new_players_today} today</span></div>
-    <div class="card"><span class="lbl">CLAIMS TO VERIFY</span><b class="gold">{s.claims_pending}</b><a href="/admin/winners">Review →</a></div>
-    <div class="card"><span class="lbl">PHOTOS TO APPROVE</span><b class="gold">{s.photos_pending}</b><a href="/admin/winners?photos=1">Review →</a></div>
-    {s.refunds_due > 0 && <div class="card" style="border-color:#6B2E2E"><span class="lbl bad">CARD REFUNDS NEEDED</span><b class="bad">{s.refunds_due}</b><a href="/admin/orders?status=refund_due">Review →</a></div>}
-    <div class="card"><span class="lbl">WALLET LIABILITY</span><b>{money(s.wallet_liability_pence)}</b><a href="/admin/wallet">Ledger →</a></div>
+    <div class="card"><span class="lbl">CREDIT OWED TO PLAYERS</span><b>{money(s.wallet_liability_pence)}</b><a href="/admin/wallet">Ledger →</a></div>
   </div>
   <section class="card">
     <div class="between" style="margin-bottom:10px"><h2 style="font-size:17px">LIVE DROPS</h2><a href="/admin/competitions">All drops →</a></div>
@@ -34,3 +56,12 @@ const s = d.stats;
     </section>
   </div>
 </Admin>
+<style>
+  .chg{font-size:12px}.chg.ok{color:var(--green)}.chg.bad{color:var(--red)}
+  .att{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .att li{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line-2);background:rgba(255,255,255,.015)}
+  .att .ic{width:22px;height:22px;display:grid;place-items:center;font-weight:800;font-size:12px;border-radius:50%}
+  .att li.critical{border-color:#6B2E2E}.att li.critical .ic{background:var(--red);color:#0A0D0F}
+  .att li.warning .ic{background:var(--gold);color:#0A0D0F}
+  .att li.info .ic{background:var(--line);color:var(--fg, #E6F2F0)}
+</style>

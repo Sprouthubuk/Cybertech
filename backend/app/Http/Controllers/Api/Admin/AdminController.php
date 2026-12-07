@@ -84,8 +84,17 @@ class AdminController extends Controller
         return $ok && $data ? $data : null;
     }
 
-    public function dashboard()
+    public function dashboard(Request $r)
     {
+        $period = in_array($r->query('period'), ['today', '7d', '30d'], true) ? $r->query('period') : 'today';
+        $uk = now('Europe/London');
+        $from = match ($period) { 'today' => $uk->toDateString(), '7d' => $uk->copy()->subDays(6)->toDateString(), default => $uk->copy()->subDays(29)->toDateString() };
+        $reports = app(\App\Services\Reports\ReportService::class);
+        $sales = $reports->run('sales', $from, $uk->toDateString());
+        $trend = $reports->run('sales', $uk->copy()->subDays(13)->toDateString(), $uk->toDateString())['series'];
+        $newPlayers = collect($reports->run('players', $from, $uk->toDateString())['summary'])->firstWhere('key', 'new');
+        $kpis = collect($sales['summary'])->whereIn('key', ['gross', 'card', 'orders', 'aov', 'buyers', 'tickets'])->values()->push($newPlayers);
+
         $paid = Order::query()->where('status', 'paid');
         $today = (clone $paid)->where('paid_at', '>=', now()->startOfDay());
         $live = Competition::query()->where('status', 'live')->withCount('tickets')->orderBy('closes_at')->get();
@@ -106,7 +115,40 @@ class AdminController extends Controller
             'live' => $live->map(fn ($c) => Present::competition($c)),
             'recent_orders' => Order::query()->with(['user', 'items.competition'])->latest()->limit(8)->get()->map(fn ($o) => $this->orderRow($o)),
             'upcoming_draws' => Competition::query()->where('status', 'live')->whereNotNull('draw_at')->orderBy('draw_at')->limit(5)->get(['id', 'title', 'type', 'draw_at']),
+            'period' => $period,
+            'kpis' => $kpis,
+            'trend' => $trend,
+            'attention' => $this->attention(),
         ];
+    }
+
+    /** Everything waiting on a person, most urgent first. Only items with something to do are returned. */
+    private function attention(): array
+    {
+        $items = [];
+        $add = function (string $level, int $count, string $label, string $href) use (&$items) { if ($count > 0) $items[] = compact('level', 'count', 'label', 'href'); };
+
+        $add('critical', Order::query()->where('status', 'refund_due')->count(), 'card refunds needed (paid after the order expired)', '/admin/orders?status=refund_due');
+        $add('critical', Competition::query()->where('type', '!=', 'free')->whereIn('status', ['live', 'closed'])->whereNotNull('draw_at')->where('draw_at', '<', now()->subHour())
+            ->whereDoesntHave('draw', fn ($q) => $q->whereNotNull('drawn_at'))->count(), 'draws overdue by more than an hour', '/admin/draws');
+        $add('warning', PrizeClaim::query()->whereNotNull('forfeit_requested_at')->whereNull('forfeited_at')->count(), 'forfeits waiting for a second admin to approve', '/admin/draws');
+        $add('warning', PrizeClaim::query()->where('status', 'pending')->count(), 'prize claims to verify', '/admin/winners');
+        $add('warning', \App\Models\ContactMessage::query()->whereNull('handled_at')->count(), 'unanswered messages', '/admin/messages');
+        $add('warning', (int) DB::table('failed_jobs')->count(), 'background jobs failed (emails, draws). Check the server logs', '/admin/settings');
+        $add('warning', \App\Models\OmnisendOutbox::query()->whereNull('sent_at')->where('attempts', '>=', 5)->count(), 'Omnisend updates failing to send', '/admin/settings#marketing');
+
+        $safe = Competition::query()->where('status', 'live')->whereHas('instantWins')->withCount(['instantWins', 'instantWins as left_count' => fn ($q) => $q->whereNull('ticket_id')])->get()
+            ->filter(fn ($c) => $c->instant_wins_count > 0 && $c->left_count / $c->instant_wins_count < 0.1);
+        $add('info', $safe->count(), 'Safe drops with under 10% of instant wins left', '/admin/reports?type=instant');
+        $slow = Competition::query()->where('status', 'live')->whereNotNull('max_tickets')->whereBetween('closes_at', [now(), now()->addDay()])->withCount('tickets')->get()
+            ->filter(fn ($c) => $c->tickets_count / max(1, $c->max_tickets) < 0.5);
+        $add('info', $slow->count(), 'drops closing within 24 hours under 50% sold', '/admin/reports?type=drops');
+        $add('info', PrizeClaim::query()->where('photo_status', 'pending')->count(), 'winner photos to approve', '/admin/winners?photos=1');
+        $add('info', Competition::query()->whereIn('status', ['live', 'scheduled'])->where('type', '!=', 'free')->whereNull('prize_cost_pence')->count(), 'live or scheduled drops without a prize cost (needed for profit reports)', '/admin/competitions');
+        $exp = (int) \App\Models\WalletTransaction::query()->where('amount_pence', '>', 0)->where('remaining_pence', '>', 0)->whereNotNull('expires_at')->where('expires_at', '<=', now()->addDays(7))->sum('remaining_pence');
+        if ($exp > 0) $items[] = ['level' => 'info', 'count' => null, 'label' => '£'.number_format($exp / 100, 2).' of player credit expires in the next 7 days', 'href' => '/admin/reports?type=finance'];
+
+        return $items;
     }
 
     public function reports(Request $r)

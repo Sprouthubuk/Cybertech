@@ -105,4 +105,18 @@ class ReportsTest extends TestCase
         $this->assertSame('tiktok', $u->source);
         $this->assertSame('teaser-1', $u->campaign);
     }
+
+    public function test_dashboard_periods_and_attention_list(): void
+    {
+        $this->buy('a@mail.co.uk', 2);
+        $o = $this->buy('b@mail.co.uk', 1);
+        $o->forceFill(['status' => 'refund_due'])->save();
+        foreach (['today', '7d', '30d'] as $p) {
+            $d = $this->actingAs($this->admin)->getJson('/api/admin/dashboard?period='.$p)->assertOk()->json();
+            $this->assertSame(400, collect($d['kpis'])->firstWhere('key', 'gross')['value']);
+        }
+        $att = collect($d['attention']);
+        $this->assertSame(1, $att->firstWhere('level', 'critical')['count']);
+        $this->assertTrue($att->contains(fn ($a) => str_contains($a['label'], 'without a prize cost')) === false); // this drop has one
+    }
 }
