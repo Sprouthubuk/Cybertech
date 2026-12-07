@@ -4,7 +4,7 @@ import { api, requestContext, TOKEN_COOKIE } from './lib/api';
 // Times are shown and entered in UK time whatever the server's clock is set to.
 process.env.TZ = process.env.TZ || 'Europe/London';
 
-const PRELAUNCH_OPEN = ['/launch', '/preview', '/competition-terms', '/privacy', '/cookies', '/policies', '/contact', '/admin', '/logout', '/robots.txt', '/sitemap.xml', '/404', '/500'];
+const PRELAUNCH_OPEN = ['/launch', '/preview', '/forgot-password', '/reset-password', '/competition-terms', '/privacy', '/cookies', '/policies', '/contact', '/admin', '/logout', '/robots.txt', '/sitemap.xml', '/404', '/500'];
 
 // Preview link check results, cached briefly so a preview visitor doesn't cost an API call per page.
 const previewCache = new Map<string, { ok: boolean; at: number }>();
