@@ -87,6 +87,10 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
         if (!locals.user.is_admin) return redirect('/');
         if (!can(locals.user, pageAbility(p))) return redirect('/admin?denied=1');
       }
+      // Maintenance mode: everyone but staff sees the "back soon" page (admin and sign-in stay reachable).
+      if (locals.settings?.maintenance_mode && !locals.user?.is_admin && !['/admin', '/logout', '/maintenance'].some((x) => p === x || p.startsWith(x + '/'))) {
+        return ctx.rewrite('/maintenance');
+      }
       // Pre-launch mode (admin > Site settings): visitors only see the sign-up page and the policies.
       // Admins still see the whole site so it can be checked before launch.
       if (locals.settings?.prelaunch_mode && !locals.user?.is_admin && !PRELAUNCH_OPEN.some((x) => p === x || p.startsWith(x + '/'))

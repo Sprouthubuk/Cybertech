@@ -98,6 +98,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/discount-codes', [AdminController::class, 'storeDiscountCode']);
         Route::put('/discount-codes/{code}', [AdminController::class, 'updateDiscountCode']);
         Route::get('/settings', [AdminController::class, 'settings']);
+        Route::get('/integrations', [AdminController::class, 'integrations']);
         Route::put('/settings', [AdminController::class, 'updateSettings']);
         Route::get('/messages', [AdminController::class, 'messages']);
         Route::get('/content', [\App\Http\Controllers\Api\Admin\ContentController::class, 'index']);

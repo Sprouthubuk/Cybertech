@@ -3,78 +3,172 @@ import Admin from '../../layouts/Admin.astro';
 import Flash from '../../components/Flash.astro';
 import { adminApi, adminAction } from '../../lib/admin';
 import { toLocalInput, fromLocalInput } from '../../lib/format';
+
 const A = adminApi(Astro);
+const TABS: [string, string][] = [
+  ['general', 'General'], ['legal', 'Addresses & legal'], ['payments', 'Payments & checkout'], ['credit', 'Credit & rewards'],
+  ['play', 'Responsible play'], ['marketing', 'Community & marketing'], ['launch', 'Pre-launch & maintenance'],
+];
+const tab = TABS.some(([k]) => k === Astro.url.searchParams.get('tab')) ? Astro.url.searchParams.get('tab')! : 'general';
+const p = (v: string) => Math.round(Number(v) * 100);
+
 const r = await adminAction(Astro, async (f) => {
   if (f.intent === 'rotate_preview') { await A('/preview-link/rotate', { method: 'POST' }); return 'New preview link made. The old one no longer works.'; }
   const cur = (await A('/settings')).settings;
-  const p = (v: string) => Math.round(Number(v) * 100);
-  const tiers = cur.tiers.map((t: any, i: number) => ({ ...t, points: Number(f[`tier_points_${i}`]), bonus_pence: p(f[`tier_bonus_${i}`]), perks: f[`tier_perks_${i}`].split('\n').map((x: string) => x.trim()).filter(Boolean) }));
-  await A('/settings', { method: 'PUT', body: { settings: {
-    company_name: f.company_name, company_number: f.company_number, registered_address: f.registered_address, postal_entry_address: f.postal_entry_address, postal_address: f.postal_address, support_email: f.support_email,
-    points_per_pound: Number(f.points_per_pound), winner_photo_credit_pence: p(f.photo_credit), winner_video_credit_pence: p(f.video_credit), basket_hold_minutes: Number(f.hold),
-    credit_expiry_days: Number(f.expiry),
-    credit_card_monthly_cap_pence: Math.round(Number(f.credit_cap) * 100),
-    prelaunch_mode: f.prelaunch_mode === 'on', launch_at: f.launch_at ? fromLocalInput(f.launch_at) : null,
-    tiers, socials: { discord: f.discord, twitch: f.twitch, tiktok: f.tiktok, instagram: f.instagram },
-    stream_schedule: f.schedule.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [day, time, ...t] = l.split('|').map((x) => x.trim()); return { day, time, title: t.join(' | ') }; }),
-  } } });
-  return 'Settings saved. The public site picks them up within a minute.';
+  // Each tab saves only its own fields.
+  const by: Record<string, () => Record<string, unknown>> = {
+    general: () => ({ company_name: f.company_name, company_number: f.company_number, support_email: f.support_email }),
+    legal: () => ({ registered_address: f.registered_address, postal_address: f.postal_address, postal_entry_address: f.postal_entry_address }),
+    payments: () => ({ basket_hold_minutes: Number(f.hold), card_fee_percent: Number(f.card_fee_percent || 0), card_fee_fixed_pence: p(f.card_fee_fixed || '0') }),
+    credit: () => ({
+      credit_expiry_days: Number(f.expiry), winner_photo_credit_pence: p(f.photo_credit), winner_video_credit_pence: p(f.video_credit), points_per_pound: Number(f.points_per_pound),
+      tiers: cur.tiers.map((t: any, i: number) => ({ ...t, points: Number(f[`tier_points_${i}`]), bonus_pence: p(f[`tier_bonus_${i}`]), perks: f[`tier_perks_${i}`].split('\n').map((x: string) => x.trim()).filter(Boolean) })),
+    }),
+    play: () => ({ credit_card_monthly_cap_pence: p(f.credit_cap) }),
+    marketing: () => ({
+      socials: { discord: f.discord, twitch: f.twitch, tiktok: f.tiktok, instagram: f.instagram },
+      stream_schedule: f.schedule.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [day, time, ...t] = l.split('|').map((x) => x.trim()); return { day, time, title: t.join(' | ') }; }),
+    }),
+    launch: () => ({ prelaunch_mode: f.prelaunch_mode === 'on', launch_at: f.launch_at ? fromLocalInput(f.launch_at) : null, maintenance_mode: f.maintenance_mode === 'on', maintenance_message: f.maintenance_message || null }),
+  };
+  await A('/settings', { method: 'PUT', body: { settings: by[f.tab]() } });
+  return 'Saved. The public site picks changes up within a minute.';
 });
-const s = (await A('/settings')).settings;
-const previewLink = new URL('/preview?key=' + (await A('/preview-link')).token, Astro.site ?? Astro.url).toString();
-const pounds = (p: number) => (p / 100).toFixed(2);
+
+const [{ settings: s }, integ] = await Promise.all([A('/settings'), A('/integrations')]);
+const previewLink = tab === 'launch' ? new URL('/preview?key=' + (await A('/preview-link')).token, Astro.site ?? Astro.url).toString() : '';
+const pounds = (v: number) => ((v ?? 0) / 100).toFixed(2);
 ---
 <Admin title="Site settings" active="settings">
+  <nav class="tabs" aria-label="Settings">{TABS.map(([k, l]) => <a href={`?tab=${k}`} class={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>
   <Flash error={r.error} success={r.ok} />
+  {(s.maintenance_mode || s.prelaunch_mode) && tab !== 'launch' && (
+    <div class="alert alert-warn chs">{s.maintenance_mode ? 'Maintenance mode is ON: visitors see the "back soon" page and checkout is closed.' : 'Pre-launch mode is on: visitors only see the sign-up page.'} <a href="?tab=launch">Change</a></div>
+  )}
+
   <form method="post" class="stack">
-    <section class="card stack" id="prelaunch">
-      <h2 style="font-size:17px">PRE-LAUNCH</h2>
-      <label class="check"><input type="checkbox" name="prelaunch_mode" checked={!!s.prelaunch_mode} /><span><b>Pre-launch mode.</b> Visitors only see the <a href="/launch" target="_blank" rel="noopener">sign-up page</a> (and the policies). Admins still see the whole site. Turn off on launch day.</span></label>
-      <label class="fld" style="max-width:320px"><span class="lbl">Launch date &amp; time (UK, optional)</span><input class="inp" type="datetime-local" name="launch_at" value={s.launch_at ? toLocalInput(s.launch_at) : ''} /><span class="mut" style="font-size:13px">Shows a countdown on the sign-up page. Leave empty for no countdown.</span></label>
-      <div class="fld"><span class="lbl">Preview link (full site while pre-launch mode is on)</span>
-        <div class="row" style="flex-wrap:nowrap"><input class="inp" readonly value={previewLink} onclick="this.select()" aria-label="Preview link" /><button type="button" class="btn btn-sm bo" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='COPIED'">COPY</button></div>
-        <span class="mut" style="font-size:13px">Anyone with this link can browse the whole site for 30 days, without an account. They can't see admin. If it gets passed around, make a new one: <button class="link" name="intent" value="rotate_preview" formnovalidate>make a new link</button> (the old one stops working).</span>
-      </div>
-      <a href="/admin/waitlist">View sign-ups →</a>
-    </section>
-    <section class="card stack">
-      <h2 style="font-size:17px">COMPANY &amp; SUPPORT</h2>
-      <div class="g2">
-        <label class="fld"><span class="lbl">Company</span><input class="inp" name="company_name" value={s.company_name} /></label>
-        <label class="fld"><span class="lbl">Company number</span><input class="inp" name="company_number" value={s.company_number} /></label>
-        <label class="fld"><span class="lbl">Registered address</span><input class="inp" name="registered_address" value={s.registered_address} /></label>
-        <label class="fld"><span class="lbl">Postal address (footers &amp; contact page)</span><input class="inp" name="postal_address" value={s.postal_address} /></label>
-        <label class="fld"><span class="lbl">Postal entry address</span><input class="inp" name="postal_entry_address" value={s.postal_entry_address} /></label>
-        <label class="fld"><span class="lbl">Support email</span><input class="inp" type="email" name="support_email" value={s.support_email} /></label>
-        <label class="fld"><span class="lbl">Payment gateway</span><input class="inp" value={`${s.gateway} · cards, Apple Pay, Google Pay`} disabled /></label>
-      </div>
-    </section>
-    <section class="card stack">
-      <h2 style="font-size:17px">WALLET &amp; CHECKOUT</h2>
-      <div class="g3">
-        <label class="fld"><span class="lbl">Winner photo credit (£)</span><input class="inp" type="number" step="0.01" name="photo_credit" value={pounds(s.winner_photo_credit_pence)} /></label>
-        <label class="fld"><span class="lbl">Winner video credit (£, shown in winner emails)</span><input class="inp" type="number" step="0.01" name="video_credit" value={pounds(s.winner_video_credit_pence ?? 300)} /></label>
-        <label class="fld"><span class="lbl">Prize credit expires after (days, 0 = never). Free-draw and Safe instant wins.</span><input class="inp" type="number" min="0" max="365" name="expiry" value={s.credit_expiry_days ?? 28} /></label>
-        <label class="fld"><span class="lbl">Credit card limit per player per month (£, all drops). Safe drops are always debit only.</span><input class="inp" type="number" min="0" step="1" name="credit_cap" value={(s.credit_card_monthly_cap_pence ?? 25000) / 100} /></label>
-        <label class="fld"><span class="lbl">Basket hold (minutes)</span><input class="inp" type="number" name="hold" value={s.basket_hold_minutes} /></label>
-      </div>
-    </section>
-    <section class="card stack">
-      <h2 style="font-size:17px">VAULT CLEARANCE</h2>
-      <label class="fld" style="max-width:260px"><span class="lbl">Points per £1 spent</span><input class="inp" type="number" name="points_per_pound" value={s.points_per_pound} /></label>
-      <div class="g3">{s.tiers.map((t: any, i: number) => (
-        <div class="stack" style="gap:8px"><span class="lbl">{t.name.toUpperCase()}</span>
-          <label class="fld"><span class="mut" style="font-size:13px">Points to unlock</span><input class="inp" type="number" name={`tier_points_${i}`} value={t.points} /></label>
-          <label class="fld"><span class="mut" style="font-size:13px">Bonus credit on unlock (£)</span><input class="inp" type="number" step="0.01" name={`tier_bonus_${i}`} value={pounds(t.bonus_pence)} /></label>
-          <label class="fld"><span class="mut" style="font-size:13px">Perks (one per line)</span><textarea class="inp" name={`tier_perks_${i}`} rows="4">{t.perks.join('\n')}</textarea></label>
+    <input type="hidden" name="tab" value={tab} />
+
+    {tab === 'general' && (
+      <section class="card stack">
+        <div class="g2">
+          <label class="fld"><span class="lbl">Company name</span><input class="inp" name="company_name" required value={s.company_name} /></label>
+          <label class="fld"><span class="lbl">Company number</span><input class="inp" name="company_number" required value={s.company_number} /></label>
+          <label class="fld"><span class="lbl">Support email (shown on the site and in emails)</span><input class="inp" type="email" name="support_email" required value={s.support_email} /></label>
         </div>
-      ))}</div>
-    </section>
-    <section class="card stack">
-      <h2 style="font-size:17px">COMMUNITY</h2>
-      <div class="g2">{['discord', 'twitch', 'tiktok', 'instagram'].map((k) => <label class="fld"><span class="lbl">{k}</span><input class="inp" name={k} value={s.socials?.[k]} /></label>)}</div>
-      <label class="fld"><span class="lbl">Stream schedule (one per line: Day | Time | Title)</span><textarea class="inp" name="schedule" rows="3">{(s.stream_schedule ?? []).map((x: any) => `${x.day} | ${x.time} | ${x.title}`).join('\n')}</textarea></label>
-    </section>
-    <button class="btn bp" style="align-self:flex-start">SAVE SETTINGS</button>
+      </section>
+    )}
+
+    {tab === 'legal' && (
+      <section class="card stack">
+        <div class="g2">
+          <label class="fld"><span class="lbl">Registered office (the law requires it on the site)</span><input class="inp" name="registered_address" required value={s.registered_address} /></label>
+          <label class="fld"><span class="lbl">Postal address (footers &amp; contact page)</span><input class="inp" name="postal_address" required value={s.postal_address} /></label>
+          <label class="fld"><span class="lbl">Postal entry address (free entry route)</span><input class="inp" name="postal_entry_address" required value={s.postal_entry_address} /></label>
+        </div>
+        <p class="mut" style="margin:0;font-size:14px">Policy pages: <a href="/competition-terms" target="_blank">Terms</a> · <a href="/privacy" target="_blank">Privacy</a> · <a href="/cookies" target="_blank">Cookies</a> · <a href="/policies/postal-entry" target="_blank">Postal entry</a> · <a href="/policies/responsible-play" target="_blank">Responsible play</a> · <a href="/policies/complaints" target="_blank">Complaints</a>. Their wording comes from Sprintlaw and is changed by your developer.</p>
+      </section>
+    )}
+
+    {tab === 'payments' && (
+      <>
+        <section class="card stack">
+          <h2 style="font-size:17px">CONNECTIONS</h2>
+          <ul class="integ">{integ.integrations.map((i: any) => (
+            <li><span class={`dot2 ${i.ok ? 'on' : ''}`} aria-hidden="true"></span><b>{i.name}</b><span class={i.ok ? 'ok' : 'bad'}>{i.ok ? 'Connected' : 'Not set up'}</span><span class="mut">{i.detail}</span></li>
+          ))}</ul>
+          <p class="mut" style="margin:0;font-size:13px">Keys are added on the server (Forge), never here.</p>
+        </section>
+        <section class="card stack">
+          <h2 style="font-size:17px">CHECKOUT</h2>
+          <div class="g3">
+            <label class="fld"><span class="lbl">Basket hold (minutes)</span><input class="inp" type="number" min="1" max="120" name="hold" value={s.basket_hold_minutes} /><span class="mut" style="font-size:13px">How long tickets are reserved while someone pays.</span></label>
+            <label class="fld"><span class="lbl">Card fee (%)</span><input class="inp" type="number" step="0.01" min="0" max="20" name="card_fee_percent" value={s.card_fee_percent ?? 0} /><span class="mut" style="font-size:13px">Your Cashflows rate, for profit figures in reports.</span></label>
+            <label class="fld"><span class="lbl">Card fee per payment (£)</span><input class="inp" type="number" step="0.01" min="0" max="5" name="card_fee_fixed" value={pounds(s.card_fee_fixed_pence)} /></label>
+          </div>
+        </section>
+      </>
+    )}
+
+    {tab === 'credit' && (
+      <>
+        <section class="card stack">
+          <h2 style="font-size:17px">SITE CREDIT</h2>
+          <div class="g3">
+            <label class="fld"><span class="lbl">Prize credit expires after (days, 0 = never)</span><input class="inp" type="number" min="0" max="365" name="expiry" value={s.credit_expiry_days ?? 28} /></label>
+            <label class="fld"><span class="lbl">Winner photo credit (£)</span><input class="inp" type="number" step="0.01" min="0" name="photo_credit" value={pounds(s.winner_photo_credit_pence)} /></label>
+            <label class="fld"><span class="lbl">Winner video credit (£)</span><input class="inp" type="number" step="0.01" min="0" name="video_credit" value={pounds(s.winner_video_credit_pence ?? 300)} /></label>
+          </div>
+        </section>
+        <section class="card stack">
+          <h2 style="font-size:17px">VAULT CLEARANCE (LOYALTY TIERS)</h2>
+          <label class="fld" style="max-width:260px"><span class="lbl">Points per £1 spent</span><input class="inp" type="number" min="0" name="points_per_pound" value={s.points_per_pound} /></label>
+          <div class="g3">{s.tiers.map((t: any, i: number) => (
+            <div class="stack" style="gap:8px"><span class="lbl">{t.name.toUpperCase()}</span>
+              <label class="fld"><span class="mut" style="font-size:13px">Points to unlock</span><input class="inp" type="number" min="0" name={`tier_points_${i}`} value={t.points} /></label>
+              <label class="fld"><span class="mut" style="font-size:13px">Bonus credit on unlock (£)</span><input class="inp" type="number" step="0.01" min="0" name={`tier_bonus_${i}`} value={pounds(t.bonus_pence)} /></label>
+              <label class="fld"><span class="mut" style="font-size:13px">Perks (one per line)</span><textarea class="inp" name={`tier_perks_${i}`} rows="4">{t.perks.join('\n')}</textarea></label>
+            </div>
+          ))}</div>
+        </section>
+      </>
+    )}
+
+    {tab === 'play' && (
+      <section class="card stack">
+        <label class="fld" style="max-width:360px"><span class="lbl">Credit card limit per player per month (£, all drops)</span><input class="inp" type="number" min="0" step="1" name="credit_cap" value={(s.credit_card_monthly_cap_pence ?? 25000) / 100} /><span class="mut" style="font-size:13px">Once reached, the player can only pay by debit card that month.</span></label>
+        <h2 style="font-size:16px;margin-top:6px">FIXED RULES (AS AGREED WITH SPRINTLAW)</h2>
+        <ul class="rules">
+          <li>Players must be 18 or over and live in the UK.</li>
+          <li>Safe (instant-win) drops can only be paid by debit card.</li>
+          <li>Players set their own monthly spend limit. Lowering it applies at once; raising or removing it waits 24 hours.</li>
+          <li>Breaks of 24 hours, 3, 7 or 30 days; self-exclusion for 6 months, 1 or 5 years (can't be ended early).</li>
+          <li>One attempt at the skill question per entry; wrong answers aren't entered or refunded.</li>
+        </ul>
+        <p class="mut" style="margin:0;font-size:13px">Changing these needs your developer and Sprintlaw, as they're written into the terms. See the <a href="/admin/reports?type=compliance">Responsible play report</a> for who is using them.</p>
+      </section>
+    )}
+
+    {tab === 'marketing' && (
+      <section class="card stack">
+        <h2 style="font-size:17px">SOCIAL LINKS</h2>
+        <div class="g2">{['discord', 'twitch', 'tiktok', 'instagram'].map((k) => <label class="fld"><span class="lbl">{k}</span><input class="inp" type="url" name={k} value={s.socials?.[k]} placeholder="https://…" /></label>)}</div>
+        <span class="mut" style="font-size:13px">Leave one empty to hide its button.</span>
+        <label class="fld"><span class="lbl">Stream schedule (one per line: Day | Time | Title)</span><textarea class="inp" name="schedule" rows="3">{(s.stream_schedule ?? []).map((x: any) => `${x.day} | ${x.time} | ${x.title}`).join('\n')}</textarea></label>
+        <p class="mut" style="margin:0;font-size:13px">The announcement bar, homepage banners and FAQs are under <a href="/admin/content">Content &amp; categories</a>. Discount codes are under <a href="/admin/promos">Promotions</a>.</p>
+      </section>
+    )}
+
+    {tab === 'launch' && (
+      <>
+        <section class="card stack" id="prelaunch">
+          <h2 style="font-size:17px">PRE-LAUNCH</h2>
+          <label class="check"><input type="checkbox" name="prelaunch_mode" checked={!!s.prelaunch_mode} /><span><b>Pre-launch mode.</b> Visitors only see the <a href="/launch" target="_blank" rel="noopener">sign-up page</a> (and the policies). Staff still see the whole site. Turn off on launch day.</span></label>
+          <label class="fld" style="max-width:320px"><span class="lbl">Launch date &amp; time (UK, optional)</span><input class="inp" type="datetime-local" name="launch_at" value={s.launch_at ? toLocalInput(s.launch_at) : ''} /><span class="mut" style="font-size:13px">Shows a countdown on the sign-up page.</span></label>
+          <div class="fld"><span class="lbl">Preview link (full site while pre-launch mode is on)</span>
+            <div class="row" style="flex-wrap:nowrap"><input class="inp" readonly value={previewLink} onclick="this.select()" aria-label="Preview link" /><button type="button" class="btn btn-sm bo" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='COPIED'">COPY</button></div>
+            <span class="mut" style="font-size:13px">Anyone with this link can browse the whole site for 30 days, without an account. They can't see admin. <button class="link" name="intent" value="rotate_preview" formnovalidate>Make a new link</button> (the old one stops working).</span>
+          </div>
+          <a href="/admin/waitlist">View sign-ups →</a>
+        </section>
+        <section class="card stack" id="maintenance">
+          <h2 style="font-size:17px">MAINTENANCE MODE</h2>
+          <label class="check"><input type="checkbox" name="maintenance_mode" checked={!!s.maintenance_mode} /><span><b>Take the site offline.</b> Visitors see a "back soon" page and checkout is closed. Staff can still use the site and admin.</span></label>
+          <label class="fld"><span class="lbl">Message to show</span><input class="inp" name="maintenance_message" maxlength="300" value={s.maintenance_message} /></label>
+        </section>
+      </>
+    )}
+
+    <button class="btn bp" style="align-self:flex-start">SAVE</button>
   </form>
 </Admin>
+<style>
+  .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line-2)}
+  .tabs a{padding:10px 14px;font-family:var(--f-label);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs a.on{color:var(--teal);border-bottom-color:var(--teal)}
+  .integ{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  .integ li{display:grid;grid-template-columns:12px 240px 110px 1fr;gap:12px;align-items:center}
+  @media (max-width:760px){.integ li{grid-template-columns:12px 1fr;}.integ li .mut{grid-column:2}}
+  .dot2{width:10px;height:10px;border-radius:50%;background:var(--red)}.dot2.on{background:var(--green)}
+  .rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--sub)}
+</style>

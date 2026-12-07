@@ -626,6 +626,20 @@ class AdminController extends Controller
         return ['settings' => Setting::allPublic()];
     }
 
+    /** Which outside services are set up (yes/no only: never the keys themselves). */
+    public function integrations()
+    {
+        $cf = config('services.cashflows');
+        return ['integrations' => [
+            ['name' => 'Cashflows payments', 'ok' => config('services.payment_gateway') === 'cashflows' && ! empty($cf['configuration_id']) && ! empty($cf['api_key']),
+                'detail' => config('services.payment_gateway') !== 'cashflows' ? 'Test payments only (no real card payments)' : (! empty($cf['live']) ? 'Live: real card payments' : 'Cashflows sandbox (test cards)')],
+            ['name' => 'Cashflows debit-only page', 'ok' => ! empty($cf['debit_configuration_id']), 'detail' => 'Needed for Safe drops and players over the credit card limit'],
+            ['name' => 'Emails (Resend)', 'ok' => config('mail.default') === 'resend' && ! empty(config('services.resend.key')), 'detail' => 'Order, winner and password emails'],
+            ['name' => 'Omnisend', 'ok' => ! empty(config('services.omnisend.key')), 'detail' => 'Marketing emails/SMS and sign-up syncing'],
+            ['name' => 'Verity draw engine', 'ok' => ! empty(config('verity.seed_key')), 'detail' => 'Verifiable draws and instant wins'],
+        ]];
+    }
+
     public function updateSettings(Request $r)
     {
         // Managers may only change the announcement bar; everything else is owner-only.
@@ -661,6 +675,8 @@ class AdminController extends Controller
             'settings.socials' => 'sometimes|array',
             'settings.socials.*' => 'nullable|url:https|max:255', // https links only (no javascript: hrefs)
             'settings.prelaunch_mode' => 'sometimes|boolean',
+            'settings.maintenance_mode' => 'sometimes|boolean',
+            'settings.maintenance_message' => 'sometimes|nullable|string|max:300',
             'settings.announcement_active' => 'sometimes|boolean',
             'settings.announcement_text' => 'sometimes|nullable|string|max:160',
             'settings.announcement_link' => ['sometimes', 'nullable', 'string', 'max:300', 'regex:#^(/|https://)#'],

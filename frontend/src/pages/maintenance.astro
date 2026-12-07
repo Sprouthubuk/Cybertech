@@ -1,0 +1,20 @@
+---
+// Shown to visitors while maintenance mode is on (admin > Site settings > Pre-launch & maintenance).
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+const s = Astro.locals.settings ?? {};
+Astro.response.status = 503;
+Astro.response.headers.set('Retry-After', '900');
+---
+<Base title="Back soon" motion={false}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main id="main" class="gbg" style="min-height:100vh;display:grid;place-items:center;padding:24px">
+    <div class="card ch stack" style="max-width:480px;text-align:center;align-items:center;gap:16px">
+      <Logo href="/" />
+      <span class="lbl ok"><span class="dot pulse"></span> SYSTEM UPGRADE IN PROGRESS</span>
+      <h1 style="font-size:32px;text-transform:uppercase">Back soon</h1>
+      <p class="sub" style="margin:0">{s.maintenance_message || 'We\'re making some upgrades. Back very soon.'}</p>
+      <p class="mut" style="margin:0;font-size:14px">Your account, entries and credit are safe. Questions? <a href={`mailto:${s.support_email ?? 'support@cybertechvaults.co.uk'}`}>{s.support_email ?? 'support@cybertechvaults.co.uk'}</a></p>
+    </div>
+  </main>
+</Base>

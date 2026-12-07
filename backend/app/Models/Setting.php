@@ -50,6 +50,8 @@ class Setting extends Model
         'announcement_tone' => 'promo', // promo (teal) or info (neutral)
         'prelaunch_mode' => false, // on = visitors see only the pre-launch sign-up page (admins still see everything)
         'launch_at' => null,       // optional launch date/time (ISO) for the countdown on the pre-launch page
+        'maintenance_mode' => false, // on = visitors see a 'back soon' page and checkout is closed (admins still see everything)
+        'maintenance_message' => 'We\'re making some upgrades. Back very soon.',
     ];
 
     /** Settings loaded once per request (the cache store itself may be the database). */

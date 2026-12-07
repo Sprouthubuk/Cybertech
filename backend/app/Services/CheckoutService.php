@@ -120,6 +120,9 @@ class CheckoutService
 
     public function checkout(User $user, array $items, ?string $code, bool $useWallet, bool $agreed, array $attribution = []): array
     {
+        if (Setting::get('maintenance_mode')) {
+            throw ValidationException::withMessages(['payment' => 'Checkout is closed while we make some upgrades. Please try again shortly.']);
+        }
         if (! $agreed) {
             throw ValidationException::withMessages(['agree' => 'Please confirm you are 18+ and accept the terms.']);
         }

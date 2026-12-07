@@ -33,7 +33,7 @@ class AdminPermissions
         'GET dashboard' => 'view', 'GET competitions' => 'view', 'GET competitions/{competition}' => 'view', 'GET draws' => 'view',
         'GET competitions/{competition}/draw/status' => 'view', 'GET orders' => 'view', 'GET players' => 'view', 'GET players/{user}' => 'view',
         'GET wallet' => 'view', 'GET claims' => 'view', 'GET messages' => 'view', 'GET settings' => 'view', 'GET content' => 'view',
-        'GET discount-codes' => 'view', 'GET me' => 'view',
+        'GET discount-codes' => 'view', 'GET me' => 'view', 'GET integrations' => 'settings',
         'GET reports' => 'reports', 'GET report-types' => 'reports', 'GET reports/{type}' => 'reports', 'GET reports/{type}/export/{table}' => 'reports',
         'POST uploads' => 'drops', 'POST competitions' => 'drops', 'PUT competitions/{competition}' => 'drops', 'DELETE competitions/{competition}' => 'drops',
         'POST competitions/{competition}/instant-wins' => 'drops',
