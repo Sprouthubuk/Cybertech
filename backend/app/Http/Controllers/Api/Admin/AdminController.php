@@ -628,6 +628,11 @@ class AdminController extends Controller
 
     public function updateSettings(Request $r)
     {
+        // Managers may only change the announcement bar; everything else is owner-only.
+        if (! \App\Support\AdminPermissions::can($r->user(), 'settings')) {
+            $other = collect(array_keys((array) $r->input('settings', [])))->reject(fn ($k) => str_starts_with($k, 'announcement_'));
+            abort_if($other->isNotEmpty(), 403, 'Only an owner can change site settings.');
+        }
         // Every setting must have a rule: validate() only returns fields it has rules for.
         $data = $r->validate([
             'settings' => 'required|array',

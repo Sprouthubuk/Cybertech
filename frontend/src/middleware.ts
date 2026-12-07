@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { rememberSource } from './lib/source';
+import { can, pageAbility } from './lib/adminAccess';
 import { api, requestContext, TOKEN_COOKIE } from './lib/api';
 
 // Times are shown and entered in UK time whatever the server's clock is set to.
@@ -84,6 +85,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       if (p.startsWith('/admin') && p !== '/admin/login') {
         if (!locals.user) return redirect('/admin/login');
         if (!locals.user.is_admin) return redirect('/');
+        if (!can(locals.user, pageAbility(p))) return redirect('/admin?denied=1');
       }
       // Pre-launch mode (admin > Site settings): visitors only see the sign-up page and the policies.
       // Admins still see the whole site so it can be checked before launch.

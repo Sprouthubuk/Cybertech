@@ -12,6 +12,7 @@ const ICON: Record<string, string> = { critical: '!', warning: '▲', info: 'i' 
 ---
 <Admin title="Dashboard" active="home">
   <a slot="actions" href="/admin/competitions/new" class="btn bp">+ NEW DROP</a>
+  {Astro.url.searchParams.get('denied') && <div class="alert alert-warn chs" role="alert">Your staff role doesn't have access to that page. Ask an owner if you need it.</div>}
   <div class="between">
     <div class="row" role="group" aria-label="Period">{[['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']].map(([k, l]) => <a class={`chip ${period === k ? 'ok' : 'mut'}`} href={`?period=${k}`} aria-current={period === k ? 'true' : undefined}>{l}</a>)}</div>
     <a href="/admin/reports">Full reports →</a>

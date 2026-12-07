@@ -106,6 +106,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/content/{kind}/{id}', [\App\Http\Controllers\Api\Admin\ContentController::class, 'destroy'])->where(['kind' => 'categories|faqs|banners', 'id' => '[0-9]+']);
         Route::get('/preview-link', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'show']);
         Route::post('/preview-link/rotate', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'rotate']);
+        Route::get('/staff', [\App\Http\Controllers\Api\Admin\StaffController::class, 'index']);
+        Route::post('/staff', [\App\Http\Controllers\Api\Admin\StaffController::class, 'store']);
+        Route::post('/staff/{user}/invite', [\App\Http\Controllers\Api\Admin\StaffController::class, 'resend']);
+        Route::put('/staff/{user}', [\App\Http\Controllers\Api\Admin\StaffController::class, 'update']);
+        Route::delete('/staff/{user}', [\App\Http\Controllers\Api\Admin\StaffController::class, 'destroy']);
+        Route::get('/audit', [\App\Http\Controllers\Api\Admin\StaffController::class, 'audit']);
         Route::get('/waitlist', [\App\Http\Controllers\Api\Admin\WaitlistController::class, 'index']);
         Route::get('/waitlist/export', [\App\Http\Controllers\Api\Admin\WaitlistController::class, 'export']);
         Route::delete('/waitlist/{signup}', [\App\Http\Controllers\Api\Admin\WaitlistController::class, 'destroy']);

@@ -1,0 +1,44 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { adminApi } from '../../lib/admin';
+import { dateTime } from '../../lib/format';
+const A = adminApi(Astro);
+const q = Astro.url.searchParams;
+const page = Math.max(1, Number(q.get('page')) || 1);
+const user = q.get('user') ?? '';
+const search = q.get('q') ?? '';
+const [d, staff] = await Promise.all([A('/audit?' + new URLSearchParams({ page: String(page), ...(user ? { user } : {}), ...(search ? { q: search } : {}) })), A('/staff')]);
+const link = (o: Record<string, string>) => '?' + new URLSearchParams(Object.fromEntries(Object.entries({ user, q: search, ...o }).filter(([, v]) => v)));
+const show = (v: unknown) => (typeof v === 'object' ? JSON.stringify(v) : String(v));
+---
+<Admin title="Audit log" active="audit">
+  <p class="mut" style="margin:0">Every change made in admin, who made it and when, plus report exports and ID document views. Passwords and uploaded files are never stored here.</p>
+  <form method="get" class="card row" style="gap:10px">
+    <label class="fld"><span class="lbl">Staff member</span><select class="inp" name="user" style="min-width:200px"><option value="">Everyone</option>{staff.staff.map((s: any) => <option value={s.id} selected={String(s.id) === user}>{s.name}</option>)}</select></label>
+    <label class="fld" style="flex:1;min-width:200px"><span class="lbl">Search</span><input class="inp" name="q" value={search} placeholder="e.g. refunded, draw, VAULT20" /></label>
+    <button class="btn bo" style="align-self:flex-end">FILTER</button>
+  </form>
+  <div class="card scroll-x" tabindex="0" role="region" aria-label="Audit log"><table class="t" style="min-width:860px">
+    <thead><tr><th>WHEN</th><th>WHO</th><th>WHAT</th><th>ON</th><th>DETAILS</th></tr></thead>
+    <tbody>
+      {d.entries.map((e: any) => (
+        <tr>
+          <td class="mut" style="white-space:nowrap">{dateTime(e.at)}</td>
+          <td>{e.who}</td>
+          <td>{e.action}</td>
+          <td class="mut">{e.subject ?? '–'}</td>
+          <td>{e.details ? (
+            <details><summary class="mut" style="cursor:pointer">{Object.keys(e.details).length} field{Object.keys(e.details).length === 1 ? '' : 's'}</summary>
+              <dl class="dl">{Object.entries(e.details).map(([k, v]) => <><dt>{k}</dt><dd>{show(v)}</dd></>)}</dl></details>
+          ) : <span class="mut">–</span>}</td>
+        </tr>
+      ))}
+      {d.entries.length === 0 && <tr><td colspan="5" class="mut">Nothing recorded yet.</td></tr>}
+    </tbody>
+  </table></div>
+  {d.pages > 1 && <div class="row">{d.page > 1 && <a class="btn bo" href={link({ page: String(d.page - 1) })}>← NEWER</a>}<span class="mut">Page {d.page} of {d.pages}</span>{d.page < d.pages && <a class="btn bo" href={link({ page: String(d.page + 1) })}>OLDER →</a>}</div>}
+</Admin>
+<style>
+  .dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0 0;font-size:13px;max-width:520px}
+  .dl dt{color:var(--mut)}.dl dd{margin:0;word-break:break-word}
+</style>

@@ -21,8 +21,7 @@ const bool = (v: string | undefined) => v === 'on';
 const r = await adminAction(Astro, async (f, raw) => {
   const kind = f.kind;
   if (f.intent === 'announcement') {
-    const cur = (await A('/settings')).settings;
-    await A('/settings', { method: 'PUT', body: { settings: { ...cur, announcement_active: bool(f.announcement_active), announcement_text: f.announcement_text?.trim() ?? '', announcement_link: f.announcement_link?.trim() || '', announcement_tone: f.announcement_tone } } });
+    await A('/settings', { method: 'PUT', body: { settings: { announcement_active: bool(f.announcement_active), announcement_text: f.announcement_text?.trim() ?? '', announcement_link: f.announcement_link?.trim() || '', announcement_tone: f.announcement_tone } } });
     return 'Announcement bar saved. It shows on the site within a minute.';
   }
   if (f.intent === 'delete') { await A(`/content/${kind}/${f.id}`, { method: 'DELETE' }); return 'Deleted.'; }

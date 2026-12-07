@@ -12,7 +12,7 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    protected $guarded = ['id', 'is_admin', 'points', 'tier', 'wallet_pence'];
+    protected $guarded = ['id', 'is_admin', 'admin_role', 'points', 'tier', 'wallet_pence'];
 
     protected $hidden = ['password', 'remember_token'];
 

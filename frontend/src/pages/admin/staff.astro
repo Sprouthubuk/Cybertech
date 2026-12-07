@@ -1,0 +1,62 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Flash from '../../components/Flash.astro';
+import { adminApi, adminAction } from '../../lib/admin';
+import { date, dateTime } from '../../lib/format';
+const A = adminApi(Astro);
+const me = Astro.locals.user!;
+const r = await adminAction(Astro, async (f) => {
+  if (f.intent === 'add') {
+    const res = await A('/staff', { method: 'POST', body: { email: f.email, first_name: f.first_name, last_name: f.last_name, role: f.role } });
+    return res.invited ? `Added. ${f.first_name} has been emailed a link to choose their password.` : `${f.email} already had an account, so they now have staff access with that login.`;
+  }
+  if (f.intent === 'role') { await A(`/staff/${f.id}`, { method: 'PUT', body: { role: f.role } }); return 'Role changed.'; }
+  if (f.intent === 'invite') { await A(`/staff/${f.id}/invite`, { method: 'POST' }); return 'Invite email sent again.'; }
+  if (f.intent === 'remove') { await A(`/staff/${f.id}`, { method: 'DELETE' }); return 'Removed from staff. They have been signed out of admin.'; }
+});
+const d = await A('/staff');
+---
+<Admin title="Staff & roles" active="staff">
+  <Flash error={r.error} success={r.ok} />
+  <section class="card stack" style="gap:8px">
+    <h2 style="font-size:17px">WHAT EACH ROLE CAN DO</h2>
+    {d.roles.map((x: any) => <p style="margin:0"><b>{x.label}:</b> <span class="sub">{x.help}</span></p>)}
+    <p class="mut" style="margin:0;font-size:14px">Forfeits and redraws always need two different staff members (Owner or Manager). Every change anyone makes is kept in the <a href="/admin/audit">audit log</a>.</p>
+  </section>
+
+  <div class="card scroll-x" tabindex="0" role="region" aria-label="Staff"><table class="t" style="min-width:820px">
+    <thead><tr><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>ADDED</th><th>LAST CHANGE MADE</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>{d.staff.map((s: any) => (
+      <tr>
+        <td>{s.name}{s.id === me.id && <span class="chip mut" style="margin-left:6px">YOU</span>}</td>
+        <td>{s.email}</td>
+        <td>{s.id === me.id ? d.roles.find((x: any) => x.key === s.role)?.label : (
+          <form method="post" class="row" style="gap:6px;flex-wrap:nowrap"><input type="hidden" name="intent" value="role" /><input type="hidden" name="id" value={s.id} />
+            <select class="inp" name="role" aria-label={`Role for ${s.name}`} style="width:auto;min-height:36px">{d.roles.map((x: any) => <option value={x.key} selected={x.key === s.role}>{x.label}</option>)}</select>
+            <button class="btn btn-sm bo">SAVE</button></form>
+        )}</td>
+        <td class="mut">{date(s.added)}</td>
+        <td class="mut">{s.last_action ? dateTime(s.last_action) : 'Never'}</td>
+        <td>{s.id !== me.id && (
+          <form method="post" class="row" style="gap:12px;flex-wrap:nowrap"><input type="hidden" name="id" value={s.id} />
+            <button class="link" name="intent" value="invite">Re-send invite</button>
+            <button class="link bad" name="intent" value="remove" onclick={`return confirm('Remove ${s.name.replace(/'/g, '')} from staff? Their player account stays.')`}>Remove</button>
+          </form>
+        )}</td>
+      </tr>
+    ))}</tbody>
+  </table></div>
+
+  <form method="post" class="card stack" style="gap:12px">
+    <input type="hidden" name="intent" value="add" />
+    <h2 style="font-size:17px">ADD A STAFF MEMBER</h2>
+    <p class="mut" style="margin:0">They'll get an email with a link to choose their own password (it lasts 60 minutes; re-send it from here if it runs out). If the email already has a player account, that account gets staff access.</p>
+    <div class="row" style="gap:12px">
+      <label class="fld" style="flex:1;min-width:160px"><span class="lbl">First name</span><input class="inp" name="first_name" required maxlength="60" /></label>
+      <label class="fld" style="flex:1;min-width:160px"><span class="lbl">Last name</span><input class="inp" name="last_name" required maxlength="60" /></label>
+      <label class="fld" style="flex:2;min-width:220px"><span class="lbl">Email</span><input class="inp" type="email" name="email" required /></label>
+      <label class="fld" style="min-width:160px"><span class="lbl">Role</span><select class="inp" name="role">{d.roles.map((x: any) => <option value={x.key} selected={x.key === 'manager'}>{x.label}</option>)}</select></label>
+    </div>
+    <button class="btn bp" style="align-self:flex-start">ADD AND SEND INVITE</button>
+  </form>
+</Admin>

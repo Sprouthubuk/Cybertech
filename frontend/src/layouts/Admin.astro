@@ -4,13 +4,17 @@ import Logo from '../components/Logo.astro';
 interface Props { title: string; active: string }
 const { title, active } = Astro.props;
 const u = Astro.locals.user!;
-const groups: [string, [string, string, string][]][] = [
+import { can, pageAbility } from '../lib/adminAccess';
+const ROLE: Record<string, string> = { owner: 'Owner', manager: 'Manager', support: 'Support' };
+const all: [string, [string, string, string][]][] = [
   ['OVERVIEW', [['home', '/admin', 'Dashboard'], ['reports', '/admin/reports', 'Reports']]],
   ['COMPETITIONS', [['comps', '/admin/competitions', 'All drops'], ['new', '/admin/competitions/new', 'New drop'], ['draws', '/admin/draws', 'Draws']]],
   ['PLAYERS', [['orders', '/admin/orders', 'Orders'], ['players', '/admin/players', 'Players'], ['winners', '/admin/winners', 'Winners & photos'], ['wallet', '/admin/wallet', 'Wallet ledger'], ['messages', '/admin/messages', 'Inbox'], ['waitlist', '/admin/waitlist', 'Pre-launch list']]],
   ['SITE CONTENT', [['content', '/admin/content', 'Content & categories']]],
-  ['SETTINGS', [['promos', '/admin/promos', 'Promotions'], ['settings', '/admin/settings', 'Site settings']]],
+  ['SETTINGS', [['promos', '/admin/promos', 'Promotions'], ['settings', '/admin/settings', 'Site settings'], ['staff', '/admin/staff', 'Staff & roles'], ['audit', '/admin/audit', 'Audit log']]],
 ];
+// Only show what this person's role can open.
+const groups = all.map(([g, items]) => [g, items.filter(([, href]) => can(u, pageAbility(href)))] as [string, [string, string, string][]]).filter(([, items]) => items.length);
 ---
 <Base title={`${title} · Control Room`} motion={false}>
   <div class="shell">
@@ -21,7 +25,7 @@ const groups: [string, [string, string, string][]][] = [
           <nav aria-label={g}><span>{g}</span>{items.map(([k, href, label]) => <a href={href} class={k === active ? 'on' : ''} aria-current={k === active ? 'page' : undefined}>{label}</a>)}</nav>
         ))}
       </div>
-      <div class="who"><div style="color:var(--ink);font-weight:600">{u.name}</div><div><a href="/">View site</a> · <form method="post" action="/logout" style="display:inline"><button class="link">Sign out</button></form></div></div>
+      <div class="who"><div style="color:var(--ink);font-weight:600">{u.name}</div><div class="mut" style="font-size:12px">{ROLE[u.admin_role ?? 'owner'] ?? 'Staff'}</div><div><a href="/">View site</a> · <form method="post" action="/logout" style="display:inline"><button class="link">Sign out</button></form></div></div>
     </aside>
     <main class="main">
       <div class="top"><h1 class="d" style="font-size:28px">{title}</h1><slot name="actions" /></div>
