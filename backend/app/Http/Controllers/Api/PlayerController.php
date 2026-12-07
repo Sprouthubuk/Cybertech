@@ -172,21 +172,35 @@ class PlayerController extends Controller
         return ['ok' => true];
     }
 
-    /** Responsible play: limits can be lowered immediately; raising one waits 24 hours is left to support. */
+    /** Responsible play: a lower limit applies at once; raising or removing one waits 24 hours. */
     public function playLimits(Request $r)
     {
         $u = $r->user();
         $data = $r->validate([
-            'monthly_limit_pence' => 'nullable|integer|min:0',
+            'monthly_limit_pence' => 'nullable|integer|min:0|max:100000000',
+            'remove_limit' => 'sometimes|boolean',
+            'cancel_pending_limit' => 'sometimes|boolean',
             'cooling_off_hours' => 'nullable|integer|in:24,72,168,720',
             'self_exclude_months' => 'nullable|integer|in:6,12,60',
         ]);
-        if (array_key_exists('monthly_limit_pence', $data)) {
-            $new = $data['monthly_limit_pence'];
-            if ($u->monthly_limit_pence !== null && ($new === null || $new > $u->monthly_limit_pence)) {
-                throw ValidationException::withMessages(['monthly_limit_pence' => 'To raise or remove a limit, contact support. Increases take effect after 24 hours.']);
+        $u->applyPendingLimit();
+        if ($r->boolean('cancel_pending_limit')) {
+            $u->pending_limit_pence = null;
+            $u->pending_limit_at = null;
+        } elseif ($r->boolean('remove_limit') || array_key_exists('monthly_limit_pence', $data)) {
+            $new = $r->boolean('remove_limit') ? null : $data['monthly_limit_pence'];
+            $current = $u->monthly_limit_pence;
+            $isLower = $current === null ? $new !== null : ($new !== null && $new <= $current);
+            if ($isLower) {
+                // Tighter (or first) limit: applies straight away and cancels any increase still waiting.
+                $u->monthly_limit_pence = $new;
+                $u->pending_limit_pence = null;
+                $u->pending_limit_at = null;
+            } elseif ($current !== null) {
+                // Raising or removing: waits 24 hours, and the old limit keeps applying until then.
+                $u->pending_limit_pence = $new;
+                $u->pending_limit_at = now()->addHours(\App\Models\User::LIMIT_INCREASE_DELAY_HOURS);
             }
-            $u->monthly_limit_pence = $new;
         }
         if (! empty($data['cooling_off_hours'])) {
             $u->cooling_off_until = now()->addHours($data['cooling_off_hours']);

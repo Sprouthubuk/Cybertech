@@ -73,6 +73,7 @@ button.link{background:none;border:0;color:var(--teal);cursor:pointer;padding:0;
 .alert-err{border-color:#6B2E2E;background:rgba(255,90,90,.08);color:#FFB3B3}
 .alert-ok{border-color:#1E4A33;background:rgba(59,240,122,.08);color:#B8F5CC}
 .alert-info{border-color:#1E5A55;background:rgba(0,244,200,.06);color:#BFF5EA}
+.alert-warn{border-color:#5A4A1E;background:rgba(255,190,60,.08);color:#FFE2A8}
 
 table.t{width:100%;border-collapse:collapse;font-size:15px}
 .t th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-family:var(--f-label);font-weight:700;font-size:13px;letter-spacing:.14em;color:var(--mut);white-space:nowrap}

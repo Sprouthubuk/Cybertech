@@ -1,6 +1,6 @@
 ---
-interface Props { name: string; question: string | null | undefined; options: string[] | undefined; label?: string; color?: string; selected?: string | number | null }
-const { name, question, options = [], label = 'SKILL QUESTION · REQUIRED TO ENTER', color = 'var(--teal)', selected = null } = Astro.props;
+interface Props { name: string; question: string | null | undefined; options: string[] | undefined; label?: string; color?: string; selected?: string | number | null; free?: boolean }
+const { name, question, options = [], label = 'SKILL QUESTION · REQUIRED TO ENTER', color = 'var(--teal)', selected = null, free = false } = Astro.props;
 const letters = 'ABCDEF';
 ---
 <fieldset class="skill chs" style="margin:0">
@@ -12,5 +12,5 @@ const letters = 'ABCDEF';
       <label><input type="radio" name={name} value={i} required checked={selected !== null && String(selected) === String(i)} /><span>{letters[i]}) {o}</span></label>
     ))}
   </div>
-  <span class="mut" style="font-size:13px">Your answer must be correct for your entry to be valid.</span>
+  <span class="mut" style="font-size:13px">One attempt only. An incorrect answer means the entry is not entered into the draw{free ? '' : ' and is not refunded'}.</span>
 </fieldset>

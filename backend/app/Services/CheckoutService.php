@@ -155,6 +155,7 @@ class CheckoutService
                 throw ValidationException::withMessages(['use_wallet' => 'Site credit has to be used with a card payment for at least one ticket.']);
             }
 
+            $user->applyPendingLimit();
             if ($user->monthly_limit_pence !== null && $user->spentThisMonthPence() + $q['subtotal_pence'] > $user->monthly_limit_pence) {
                 throw ValidationException::withMessages(['limit' => 'This order would take you over your monthly spend limit.']);
             }

@@ -29,6 +29,7 @@ class User extends Authenticatable
             'sms_consent_at' => 'datetime',
             'two_factor_enabled' => 'boolean',
             'cooling_off_until' => 'datetime',
+            'pending_limit_at' => 'datetime',
             'self_excluded_until' => 'datetime',
             'suspended_at' => 'datetime',
             'delivery_address' => 'array',
@@ -58,5 +59,16 @@ class User extends Authenticatable
         return (int) $this->orders()->where('status', 'paid')
             ->where('paid_at', '>=', now()->startOfMonth())
             ->sum('subtotal_pence');
+    }
+
+    /** Hours a raised or removed monthly spend limit waits before it applies. */
+    public const LIMIT_INCREASE_DELAY_HOURS = 24;
+
+    /** Apply a raised/removed spend limit once its 24-hour wait is over. Safe to call any time. */
+    public function applyPendingLimit(): void
+    {
+        if ($this->pending_limit_at && $this->pending_limit_at->isPast()) {
+            $this->forceFill(['monthly_limit_pence' => $this->pending_limit_pence, 'pending_limit_pence' => null, 'pending_limit_at' => null])->save();
+        }
     }
 }

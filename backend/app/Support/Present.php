@@ -157,6 +157,7 @@ class Present
 
     public static function user(User $u): array
     {
+        $u->applyPendingLimit();
         return [
             'id' => $u->id,
             'name' => $u->name,
@@ -172,6 +173,8 @@ class Present
             'wallet_pence' => $u->wallet_pence,
             'tier' => TierService::progress($u),
             'monthly_limit_pence' => $u->monthly_limit_pence,
+            'pending_limit_pence' => $u->pending_limit_at ? $u->pending_limit_pence : null,
+            'pending_limit_at' => $u->pending_limit_at?->toIso8601String(),
             'spent_this_month_pence' => $u->spentThisMonthPence(),
             'cooling_off_until' => $u->cooling_off_until?->toIso8601String(),
             'self_excluded_until' => $u->self_excluded_until?->toIso8601String(),

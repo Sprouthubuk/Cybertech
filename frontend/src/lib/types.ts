@@ -2,7 +2,7 @@ export interface Tier { tier: string; tier_name: string; points: number; next_ti
 export interface User {
   id: number; name: string; first_name: string | null; last_name: string | null; username: string | null; email: string; phone: string | null;
   date_of_birth: string | null; is_admin: boolean; marketing_opt_in: boolean; sms_opt_in?: boolean; wallet_pence: number; tier: Tier;
-  monthly_limit_pence: number | null; spent_this_month_pence: number; cooling_off_until: string | null; self_excluded_until: string | null;
+  monthly_limit_pence: number | null; pending_limit_pence?: number | null; pending_limit_at?: string | null; spent_this_month_pence: number; cooling_off_until: string | null; self_excluded_until: string | null;
   discord_handle: string | null; delivery_address: Record<string, string> | null;
 }
 export interface Bundle { qty: number; price_pence: number; save_percent: number }

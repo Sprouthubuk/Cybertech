@@ -78,13 +78,14 @@ const holdMins = s.basket_hold_minutes ?? 10;
 
         <section class="card ch stack" style="gap:14px">
           <div class="between"><h2 style="font-size:20px;letter-spacing:.06em">SKILL QUESTIONS</h2><span class="mut" style="font-size:13px">One per competition · answer correctly for a valid entry</span></div>
+          <div class="alert alert-warn chs" role="note"><b>Check your answers before you pay.</b> You get one attempt: your answer applies to every entry you're buying in that competition and can't be changed after payment. Entries with an incorrect answer are not entered into the draw and are not refunded.</div>
           {quote.lines.map((l: any) => (
             <>
               <SkillQuestion name={`answer_${l.competition.id}`} question={l.competition.skill_question} options={l.competition.skill_options} label={l.competition.title.toUpperCase()} color={typeColor[l.competition.type]} selected={answers[l.competition.id] ?? null} />
               {errors[`items.${quote.lines.indexOf(l)}.skill_answer`] && <span class="err">{errors[`items.${quote.lines.indexOf(l)}.skill_answer`]}</span>}
             </>
           ))}
-          <label class="check"><input type="checkbox" name="agree" required checked={agree} /><span>I confirm I am 18 or over, a UK resident, and I accept the <a href="/policies/terms" target="_blank">terms &amp; conditions</a>.</span></label>
+          <label class="check"><input type="checkbox" name="agree" required checked={agree} /><span>I confirm I am 18 or over, a UK resident, I understand that incorrect answers are not entered into the draw or refunded, and I accept the <a href="/policies/terms" target="_blank">terms &amp; conditions</a>.</span></label>
           {errors.agree && <span class="err">{errors.agree}</span>}
         </section>
       </div>

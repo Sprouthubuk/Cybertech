@@ -10,6 +10,8 @@ if (request.method === 'POST') {
   const f = Object.fromEntries((await request.formData()).entries()) as Record<string, string>;
   const body: Record<string, any> = {};
   if (f.action === 'limit') body.monthly_limit_pence = Math.round(Number(f.limit) * 100);
+  if (f.action === 'remove') body.remove_limit = true;
+  if (f.action === 'cancel') body.cancel_pending_limit = true;
   if (f.action === 'cool') body.cooling_off_hours = Number(f.hours);
   if (f.action === 'exclude') body.self_exclude_months = Number(f.months);
   try {
@@ -23,14 +25,17 @@ const u = locals.user!;
 const used = u.monthly_limit_pence ? Math.min(100, Math.round((u.spent_this_month_pence / u.monthly_limit_pence) * 100)) : 0;
 ---
 <Account title="Responsible play" active="play-safe">
-  <div><span class="lbl ac">PLAY SAFE</span><h1 style="font-size:32px">Responsible play</h1><p class="sub" style="margin:4px 0 0">Stay in control. Limits apply straight away. To raise a limit, contact support; increases take effect after 24 hours.</p></div>
+  <div><span class="lbl ac">PLAY SAFE</span><h1 style="font-size:32px">Responsible play</h1><p class="sub" style="margin:4px 0 0">Stay in control. A lower limit applies straight away. Raising or removing a limit takes effect after 24 hours.</p></div>
   <Flash error={error} success={ok} />
   <form method="post" class="card ch stack">
-    <input type="hidden" name="action" value="limit" />
     <h2 style="font-size:20px">MONTHLY SPEND LIMIT</h2>
     <div class="sub">You've spent {money(u.spent_this_month_pence)}{u.monthly_limit_pence !== null ? ` of your ${money(u.monthly_limit_pence)} monthly limit` : ' this month (no limit set)'}.</div>
     {u.monthly_limit_pence !== null && <div class="bar"><i style={`width:${used}%`}></i></div>}
-    <div class="row"><label class="visually-hidden" for="lim">Monthly limit in pounds</label><span class="d" style="font-size:20px">£</span><input id="lim" class="inp" name="limit" type="number" min="0" step="1" style="max-width:180px" value={u.monthly_limit_pence !== null ? u.monthly_limit_pence / 100 : ''} required /><button class="btn bp">SET LIMIT</button></div>
+    {u.pending_limit_at && (
+      <div class="alert alert-info chs">{u.pending_limit_pence != null ? `Your new limit of ${money(u.pending_limit_pence)}` : 'Removing your limit'} takes effect {dateTime(u.pending_limit_at)}. Until then your current limit still applies.
+        <button class="link" name="action" value="cancel" formnovalidate style="margin-left:6px">Cancel this change</button></div>
+    )}
+    <div class="row"><label class="visually-hidden" for="lim">Monthly limit in pounds</label><span class="d" style="font-size:20px">£</span><input id="lim" class="inp" name="limit" type="number" min="0" step="1" style="max-width:180px" value={u.monthly_limit_pence !== null ? u.monthly_limit_pence / 100 : ''} required /><button class="btn bp" name="action" value="limit">SET LIMIT</button>{u.monthly_limit_pence !== null && !u.pending_limit_at && <button class="btn bo" name="action" value="remove" formnovalidate>REMOVE LIMIT</button>}</div>
   </form>
   <form method="post" class="card ch stack">
     <input type="hidden" name="action" value="cool" />
