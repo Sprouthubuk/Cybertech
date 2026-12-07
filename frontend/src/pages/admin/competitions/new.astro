@@ -18,11 +18,12 @@ if (Astro.request.method === 'POST') {
     if (e instanceof ApiError) { errors = e.errors; error = e.first; } else error = 'Could not save.';
   }
 }
+const categories = (await adminApi(Astro)('/content')).categories;
 ---
 <Admin title="New drop" active="new">
   <Flash error={error} />
   <form method="post" class="stack" enctype="multipart/form-data">
-    <CompetitionForm c={values} errors={errors} />
+    <CompetitionForm categories={categories} c={values} errors={errors} />
     <button class="btn bp" style="align-self:flex-start">CREATE DROP</button>
   </form>
 </Admin>

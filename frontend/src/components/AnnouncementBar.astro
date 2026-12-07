@@ -1,0 +1,19 @@
+---
+// Optional bar across the top of every page, set in admin > Content.
+const s = Astro.locals.settings ?? {};
+const on = s.announcement_active && (s.announcement_text ?? '').trim();
+const link: string = s.announcement_link ?? '';
+const tone = s.announcement_tone === 'info' ? 'info' : 'promo';
+---
+{on && (
+  <div class={`annc ${tone}`} role="region" aria-label="Announcement">
+    {link ? <a href={link}>{s.announcement_text} <span aria-hidden="true">→</span></a> : <span>{s.announcement_text}</span>}
+  </div>
+)}
+<style>
+  .annc{text-align:center;padding:9px 16px;font-family:var(--f-label);font-weight:700;letter-spacing:.06em;font-size:14px}
+  .annc.promo{background:var(--teal);color:#050708}
+  .annc.info{background:#141B1E;color:var(--fg, #E6F2F0);border-bottom:1px solid var(--line)}
+  .annc a{color:inherit;text-decoration:none}
+  .annc a:hover{text-decoration:underline}
+</style>

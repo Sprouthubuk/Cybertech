@@ -232,6 +232,7 @@ class AdminController extends Controller
             'skill_answer' => 'required|integer|min:0',
             'cash_alternative_pence' => 'nullable|integer|min:0',
             'prize_cost_pence' => 'nullable|integer|min:0',
+            'category_id' => 'nullable|integer|exists:categories,id',
             'instant_win_range' => 'nullable|integer|min:1',
             'draw_method' => 'nullable|string|max:60',
             'stream_url' => 'nullable|string|max:500',
@@ -655,6 +656,10 @@ class AdminController extends Controller
             'settings.socials' => 'sometimes|array',
             'settings.socials.*' => 'nullable|url:https|max:255', // https links only (no javascript: hrefs)
             'settings.prelaunch_mode' => 'sometimes|boolean',
+            'settings.announcement_active' => 'sometimes|boolean',
+            'settings.announcement_text' => 'sometimes|nullable|string|max:160',
+            'settings.announcement_link' => ['sometimes', 'nullable', 'string', 'max:300', 'regex:#^(/|https://)#'],
+            'settings.announcement_tone' => 'sometimes|in:promo,info',
             'settings.credit_card_monthly_cap_pence' => 'sometimes|integer|min:0|max:10000000',
             'settings.card_fee_percent' => 'sometimes|numeric|min:0|max:20',
             'settings.card_fee_fixed_pence' => 'sometimes|integer|min:0|max:500',

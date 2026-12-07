@@ -26,6 +26,7 @@ const r = await adminAction(Astro, async (f, raw) => {
 });
 if ('response' in r && r.response) return r.response;
 const { competition: c } = await A(`/competitions/${id}`);
+const categories = (await adminApi(Astro)('/content')).categories;
 ---
 <Admin title={c.title} active="comps">
   <div slot="actions" class="row">{c.status === 'draft' ? <span class="mut">Draft: publish to view the live page</span> : <a href={`/competitions/${c.slug}`} target="_blank" rel="noopener" class="btn bo">VIEW LIVE PAGE</a>}</div>
@@ -37,7 +38,7 @@ const { competition: c } = await A(`/competitions/${id}`);
     <div class="card"><span class="lbl">DRAW</span><b>{c.draw?.drawn_at ? 'Drawn' : c.draw ? 'Seed committed' : 'Not prepared'}</b><a href="/admin/draws">Draw room →</a></div>
   </div>
   <form method="post" class="stack" enctype="multipart/form-data">
-    <CompetitionForm c={c} errors={errors} />
+    <CompetitionForm categories={categories} c={c} errors={errors} />
     <button class="btn bp" style="align-self:flex-start">SAVE CHANGES</button>
   </form>
   <div class="g2">

@@ -32,6 +32,7 @@ class Competition extends Model
     public function tickets(): HasMany { return $this->hasMany(Ticket::class); }
     public function instantWins(): HasMany { return $this->hasMany(InstantWin::class); }
     public function draw(): HasOne { return $this->hasOne(Draw::class); }
+    public function category(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(Category::class); }
 
     public function isPaid(): bool { return $this->type !== 'free'; }
 

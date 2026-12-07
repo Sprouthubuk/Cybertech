@@ -4,9 +4,13 @@ import PageHead from '../../components/PageHead.astro';
 import CompetitionCard from '../../components/CompetitionCard.astro';
 import { api } from '../../lib/api';
 import type { Competition } from '../../lib/types';
+import { siteContent } from '../../lib/content';
 const type = Astro.url.searchParams.get('type') ?? '';
 const sort = Astro.url.searchParams.get('sort') ?? 'ending';
-const qs = new URLSearchParams({ ...(type ? { type } : {}), sort });
+const category = Astro.url.searchParams.get('category') ?? '';
+const qs = new URLSearchParams({ ...(type ? { type } : {}), ...(category ? { category } : {}), sort });
+const cats = (await siteContent()).categories.filter((c) => c.live_count > 0 || c.slug === category);
+const catLink = (slug: string) => '/competitions?' + new URLSearchParams({ ...(type ? { type } : {}), ...(slug ? { category: slug } : {}), sort });
 const { competitions } = await api<{ competitions: Competition[] }>('/competitions?' + qs, { token: Astro.locals.token });
 const filters = [['', 'All drops'], ['vault', 'The Vault'], ['safe', 'The Safe'], ['rapid', 'Rapid Extraction'], ['free', 'Free entry']];
 const heads: Record<string, [string, string]> = {
@@ -22,10 +26,11 @@ const heads: Record<string, [string, string]> = {
     <PageHead kicker="COMPETITIONS" title={heads[type]?.[0] ?? 'ALL DROPS'} sub={heads[type]?.[1]} />
     <div class="between bar-f" style="margin-bottom:20px">
       <nav class="row chips" aria-label="Filter drops">
-        {filters.map(([k, l]) => <a href={`/competitions?${new URLSearchParams({ ...(k ? { type: k } : {}), sort })}`} class={`btn btn-sm ${k === type ? 'bt' : 'bo'}`} aria-current={k === type ? 'page' : undefined}>{l}</a>)}
+        {filters.map(([k, l]) => <a href={`/competitions?${new URLSearchParams({ ...(k ? { type: k } : {}), ...(category ? { category } : {}), sort })}`} class={`btn btn-sm ${k === type ? 'bt' : 'bo'}`} aria-current={k === type ? 'page' : undefined}>{l}</a>)}
       </nav>
       <form method="get" class="row sortf">
         {type && <input type="hidden" name="type" value={type} />}
+        {category && <input type="hidden" name="category" value={category} />}
         <label class="lbl" for="sort">SORT</label>
         <select id="sort" name="sort" class="inp" style="width:auto;min-height:40px" onchange="this.form.submit()">
           <option value="ending" selected={sort === 'ending'}>Ending soon</option>
@@ -34,6 +39,13 @@ const heads: Record<string, [string, string]> = {
         </select>
       </form>
     </div>
+    {cats.length > 0 && (
+      <nav class="row" aria-label="Filter by category" style="margin:-8px 0 20px;gap:8px">
+        <span class="lbl">CATEGORY</span>
+        <a href={catLink('')} class={`chip ${category ? 'mut' : 'ok'}`} aria-current={!category ? 'page' : undefined}>All</a>
+        {cats.map((c) => <a href={catLink(c.slug)} class={`chip ${category === c.slug ? 'ok' : 'mut'}`} aria-current={category === c.slug ? 'page' : undefined}>{c.name}</a>)}
+      </nav>
+    )}
     {competitions.length ? (
       <div class="grid-auto cgrid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))">{competitions.map((c) => <CompetitionCard c={c} />)}</div>
     ) : (

@@ -51,7 +51,7 @@ export function competitionPayload(f: Record<string, string>) {
     gallery: (f.gallery ?? '').split('\n').map((s) => s.trim()).filter(Boolean),
     specs: (f.specs ?? '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [k, ...v] = l.split(':'); return { k: k.trim().toUpperCase(), v: v.join(':').trim() }; }),
     price_pence: toPence(f.price) ?? 0, max_tickets: toInt(f.max_tickets), max_per_user: toInt(f.max_per_user), bundles,
-    cash_alternative_pence: toPence(f.cash_alternative), prize_cost_pence: toPence(f.prize_cost), instant_win_range: toInt(f.instant_win_range), sort: toInt(f.sort) ?? 0,
+    cash_alternative_pence: toPence(f.cash_alternative), prize_cost_pence: toPence(f.prize_cost), category_id: toInt(f.category_id), instant_win_range: toInt(f.instant_win_range), sort: toInt(f.sort) ?? 0,
     opens_at: toIso(f.opens_at), closes_at: toIso(f.closes_at), draw_at: toIso(f.draw_at),
     early_access_hours: toInt(f.early_access_hours) ?? 0, draw_method: f.draw_method || 'Live stream', stream_url: f.stream_url || null,
     gold_only: f.gold_only === 'on', featured: f.featured === 'on',

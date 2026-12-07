@@ -19,6 +19,8 @@ class Present
         $out = [
             'id' => $c->id,
             'type' => $c->type,
+            'category' => $c->relationLoaded('category') && $c->category ? ['name' => $c->category->name, 'slug' => $c->category->slug] : null,
+            'category_id' => $c->category_id,
             'slug' => $c->slug,
             'title' => $c->title,
             'subtitle' => $c->subtitle,

@@ -1,0 +1,146 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Flash from '../../components/Flash.astro';
+import { adminApi, adminAction } from '../../lib/admin';
+import { api } from '../../lib/api';
+import { toLocalInput, fromLocalInput, num } from '../../lib/format';
+
+const A = adminApi(Astro);
+const token = Astro.locals.token;
+const tab = ['announcement', 'categories', 'banners', 'faqs'].includes(Astro.url.searchParams.get('tab') ?? '') ? Astro.url.searchParams.get('tab')! : 'announcement';
+
+const upload = async (raw: FormData): Promise<string | null> => {
+  const file = raw.get('image_file');
+  if (!(file instanceof File) || file.size === 0) return null;
+  const form = new FormData();
+  form.append('image', file, file.name);
+  return (await api<{ url: string }>('/admin/uploads', { token, form })).url;
+};
+const bool = (v: string | undefined) => v === 'on';
+
+const r = await adminAction(Astro, async (f, raw) => {
+  const kind = f.kind;
+  if (f.intent === 'announcement') {
+    const cur = (await A('/settings')).settings;
+    await A('/settings', { method: 'PUT', body: { settings: { ...cur, announcement_active: bool(f.announcement_active), announcement_text: f.announcement_text?.trim() ?? '', announcement_link: f.announcement_link?.trim() || '', announcement_tone: f.announcement_tone } } });
+    return 'Announcement bar saved. It shows on the site within a minute.';
+  }
+  if (f.intent === 'delete') { await A(`/content/${kind}/${f.id}`, { method: 'DELETE' }); return 'Deleted.'; }
+  const body: Record<string, unknown> =
+    kind === 'categories' ? { name: f.name, sort: f.sort ? Number(f.sort) : null, active: bool(f.active) }
+    : kind === 'faqs' ? { question: f.question, answer: f.answer, sort: f.sort ? Number(f.sort) : null, active: bool(f.active) }
+    : { title: f.title, subtitle: f.subtitle || null, image_url: (await upload(raw)) ?? (f.image_url || null), link_url: f.link_url || null, button_text: f.button_text || null,
+        sort: f.sort ? Number(f.sort) : null, active: bool(f.active), starts_at: f.starts_at ? fromLocalInput(f.starts_at) : null, ends_at: f.ends_at ? fromLocalInput(f.ends_at) : null };
+  if (f.id) await A(`/content/${kind}/${f.id}`, { method: 'PUT', body });
+  else await A(`/content/${kind}`, { method: 'POST', body });
+  return f.id ? 'Saved.' : 'Added.';
+});
+const d = await A('/content');
+const s = (await A('/settings')).settings;
+const TABS: [string, string][] = [['announcement', 'Announcement bar'], ['categories', 'Categories'], ['banners', 'Homepage banners'], ['faqs', 'FAQs']];
+---
+<Admin title="Content" active="content">
+  <nav class="tabs" aria-label="Content">{TABS.map(([k, l]) => <a href={`?tab=${k}`} class={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>
+  <Flash error={r.error} success={r.ok} />
+
+  {tab === 'announcement' && (
+    <form method="post" class="card stack">
+      <input type="hidden" name="intent" value="announcement" />
+      <p class="mut" style="margin:0">A strip across the top of every page, for news or an offer (e.g. "Vault Drop #15 is live: 20% off with VAULT20").</p>
+      <label class="check"><input type="checkbox" name="announcement_active" checked={!!s.announcement_active} /><span>Show the announcement bar</span></label>
+      <label class="fld"><span class="lbl">Text (max 160 characters)</span><input class="inp" name="announcement_text" maxlength="160" value={s.announcement_text} /></label>
+      <label class="fld"><span class="lbl">Link (optional, e.g. /competitions/vault-drop-15 or https://…)</span><input class="inp" name="announcement_link" value={s.announcement_link} /></label>
+      <label class="fld" style="max-width:240px"><span class="lbl">Style</span><select class="inp" name="announcement_tone"><option value="promo" selected={s.announcement_tone !== 'info'}>Teal (offer)</option><option value="info" selected={s.announcement_tone === 'info'}>Dark (notice)</option></select></label>
+      <button class="btn bp" style="align-self:flex-start">SAVE</button>
+    </form>
+  )}
+
+  {tab === 'categories' && (
+    <>
+      <p class="mut" style="margin:0">Players can filter drops by category on the competitions page (only categories with live drops are shown). Choose a drop's category when you edit it.</p>
+      <div class="card scroll-x" tabindex="0" role="region" aria-label="Categories"><table class="t" style="min-width:640px"><thead><tr><th>NAME</th><th>ORDER</th><th>SHOWN</th><th>DROPS</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+        {d.categories.map((c: any) => (
+          <tr><td colspan="5"><form method="post" class="row" style="gap:10px;flex-wrap:nowrap">
+            <input type="hidden" name="kind" value="categories" /><input type="hidden" name="id" value={c.id} />
+            <input class="inp" name="name" value={c.name} required aria-label="Name" style="max-width:260px" />
+            <input class="inp" name="sort" type="number" min="0" value={c.sort} aria-label="Order" style="width:80px" />
+            <label class="check"><input type="checkbox" name="active" checked={c.active} /><span>Shown</span></label>
+            <span class="mut" style="min-width:70px">{num(c.competitions_count)} drops</span>
+            <button class="btn btn-sm bo">SAVE</button>
+            <button class="link bad" name="intent" value="delete" formnovalidate onclick="return confirm('Delete this category? Its drops stay, just without a category.')">Delete</button>
+          </form></td></tr>
+        ))}
+      </tbody></table></div>
+      <form method="post" class="card row" style="gap:10px">
+        <input type="hidden" name="kind" value="categories" />
+        <label class="fld" style="flex:1;min-width:200px"><span class="lbl">New category</span><input class="inp" name="name" required placeholder="e.g. VR & Simulators" /></label>
+        <input type="hidden" name="active" value="on" />
+        <button class="btn bp" style="align-self:flex-end">ADD CATEGORY</button>
+      </form>
+    </>
+  )}
+
+  {tab === 'banners' && (
+    <>
+      <p class="mut" style="margin:0">Promo banners shown at the top of the homepage, in order. Give them start and end dates to run them for an offer. Images are resized automatically; landscape around 1600×600 works best.</p>
+      {[...d.banners, null].map((b: any) => (
+        <form method="post" enctype="multipart/form-data" class="card stack" style="gap:10px">
+          <input type="hidden" name="kind" value="banners" />{b && <input type="hidden" name="id" value={b.id} />}
+          <h2 style="font-size:16px">{b ? b.title.toUpperCase() : 'ADD A BANNER'}</h2>
+          <div class="bgrid">
+            <div class="stack" style="gap:10px">
+              <label class="fld"><span class="lbl">Title</span><input class="inp" name="title" required maxlength="120" value={b?.title} /></label>
+              <label class="fld"><span class="lbl">Subtitle (optional)</span><input class="inp" name="subtitle" maxlength="255" value={b?.subtitle} /></label>
+              <div class="row" style="gap:10px">
+                <label class="fld" style="flex:2;min-width:200px"><span class="lbl">Link (optional)</span><input class="inp" name="link_url" value={b?.link_url} placeholder="/competitions/…" /></label>
+                <label class="fld" style="flex:1;min-width:140px"><span class="lbl">Button text</span><input class="inp" name="button_text" maxlength="40" value={b?.button_text} placeholder="ENTER NOW" /></label>
+              </div>
+              <div class="row" style="gap:10px">
+                <label class="fld"><span class="lbl">Starts (optional)</span><input class="inp" type="datetime-local" name="starts_at" value={b?.starts_at ? toLocalInput(b.starts_at) : ''} /></label>
+                <label class="fld"><span class="lbl">Ends (optional)</span><input class="inp" type="datetime-local" name="ends_at" value={b?.ends_at ? toLocalInput(b.ends_at) : ''} /></label>
+                <label class="fld" style="width:90px"><span class="lbl">Order</span><input class="inp" type="number" min="0" name="sort" value={b?.sort} /></label>
+              </div>
+            </div>
+            <div class="stack" style="gap:10px">
+              {b?.image_url ? <img src={b.image_url} alt="" style="width:100%;aspect-ratio:16/6;object-fit:cover;border:1px solid var(--line)" /> : <div class="mut ph">No image</div>}
+              <input type="hidden" name="image_url" value={b?.image_url} />
+              <label class="fld"><span class="lbl">{b?.image_url ? 'Replace image' : 'Image'}</span><input class="inp" type="file" name="image_file" accept="image/jpeg,image/png,image/webp" /></label>
+            </div>
+          </div>
+          <div class="row" style="gap:12px">
+            <label class="check"><input type="checkbox" name="active" checked={b ? b.active : true} /><span>Switched on</span></label>
+            <button class="btn btn-sm bp">{b ? 'SAVE' : 'ADD BANNER'}</button>
+            {b && <button class="link bad" name="intent" value="delete" formnovalidate onclick="return confirm('Delete this banner?')">Delete</button>}
+          </div>
+        </form>
+      ))}
+    </>
+  )}
+
+  {tab === 'faqs' && (
+    <>
+      <p class="mut" style="margin:0">Shown on the How it works page, in order. You can write {'{credit_days}'} or {'{points_per_pound}'} and the current setting is filled in.</p>
+      {[...d.faqs, null].map((q: any) => (
+        <form method="post" class="card stack" style="gap:10px">
+          <input type="hidden" name="kind" value="faqs" />{q && <input type="hidden" name="id" value={q.id} />}
+          <label class="fld"><span class="lbl">{q ? 'Question' : 'New question'}</span><input class="inp" name="question" required maxlength="255" value={q?.question} /></label>
+          <label class="fld"><span class="lbl">Answer</span><textarea class="inp" name="answer" required rows="4" maxlength="5000">{q?.answer}</textarea></label>
+          <div class="row" style="gap:12px">
+            <label class="fld" style="width:90px"><span class="lbl">Order</span><input class="inp" type="number" min="0" name="sort" value={q?.sort} /></label>
+            <label class="check" style="align-self:flex-end"><input type="checkbox" name="active" checked={q ? q.active : true} /><span>Shown</span></label>
+            <button class="btn btn-sm bp" style="align-self:flex-end">{q ? 'SAVE' : 'ADD FAQ'}</button>
+            {q && <button class="link bad" style="align-self:flex-end" name="intent" value="delete" formnovalidate onclick="return confirm('Delete this FAQ?')">Delete</button>}
+          </div>
+        </form>
+      ))}
+    </>
+  )}
+</Admin>
+<style>
+  .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line-2)}
+  .tabs a{padding:10px 14px;font-family:var(--f-label);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs a.on{color:var(--teal);border-bottom-color:var(--teal)}
+  .bgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+  @media (max-width:900px){.bgrid{grid-template-columns:1fr}}
+  .ph{aspect-ratio:16/6;display:grid;place-items:center;border:1px dashed var(--line)}
+</style>

@@ -5,6 +5,7 @@ import BundlePicker from '../components/BundlePicker.astro';
 import { api } from '../lib/api';
 import { money, moneyShort, num, short } from '../lib/format';
 import type { Competition } from '../lib/types';
+import { siteContent } from '../lib/content';
 
 // Both calls at once rather than one after the other.
 const [home, winners] = await Promise.all([
@@ -12,6 +13,7 @@ const [home, winners] = await Promise.all([
   api<{ featured: any[]; winners: any[] }>('/winners'),
 ]);
 const s = Astro.locals.settings;
+const banners = (await siteContent()).banners;
 const { vault, safe, free, rapid } = home;
 const latestMain = winners.winners.find((w) => w.source === 'main');
 const featuredPhoto = winners.featured[0];
@@ -29,6 +31,17 @@ const rapidBundles = rapid[0]?.bundles ?? [];
   <link slot="head" rel="preload" as="image" href="/images/vault-door-round.webp" fetchpriority="high" />
   <div class="wrap" style="padding-bottom:0">
     <div class="tagline"><span>UNLOCK <span class="ac">THE VAULT</span></span><span aria-hidden="true" class="sep"></span><span>UPGRADE YOUR GAME</span></div>
+    {banners.length > 0 && (
+      <section class={`promos n${Math.min(banners.length, 3)}`} aria-label="Offers">
+        {banners.map((b) => {
+          const inner = (<>
+            {b.image_url && <img decoding="async" src={b.image_url} alt="" loading="lazy" />}
+            <span class="pcopy"><b class="d">{b.title}</b>{b.subtitle && <span class="sub">{b.subtitle}</span>}{b.link_url && <span class="btn btn-sm bp" aria-hidden="true">{b.button_text || 'VIEW'}</span>}</span>
+          </>);
+          return b.link_url ? <a class="promo ch" href={b.link_url}>{inner}</a> : <div class="promo ch">{inner}</div>;
+        })}
+      </section>
+    )}
 
     {vault && (
       <section id="vault" class="hero ch">
@@ -199,6 +212,14 @@ const rapidBundles = rapid[0]?.bundles ?? [];
 <style>
   .tagline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 20px;margin-bottom:24px;font-family:var(--f-display);font-weight:600;font-size:22px;letter-spacing:.14em;color:var(--mut)}
   .sep{width:1px;height:22px;background:var(--line)}
+  .promos{display:grid;gap:16px;margin:0 0 28px}
+  .promos.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.promos.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (max-width:880px){.promos.n2,.promos.n3{grid-template-columns:1fr}}
+  .promo{position:relative;display:block;min-height:150px;border:1px solid var(--line);background:linear-gradient(135deg,#0E1518,#081012);overflow:hidden;color:inherit;text-decoration:none}
+  .promo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+  .promo .pcopy{position:relative;display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:22px 24px;background:linear-gradient(90deg,rgba(5,7,8,.85),rgba(5,7,8,0))}
+  .promo b{font-size:24px;text-transform:uppercase;letter-spacing:.03em}
+  .promo:hover img{opacity:.7}
   .hero{position:relative;background:linear-gradient(135deg,#0E1518 0%,#081012 60%,#06100F 100%);border:1px solid var(--line);padding:40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:40px;align-items:center;overflow:hidden}
   .hero-glow{position:absolute;inset:0;background:radial-gradient(600px 400px at 25% 50%,rgba(0,244,200,.14),transparent 70%);pointer-events:none}
   .hero-art{position:relative;display:flex;align-items:center;min-height:460px}

@@ -30,6 +30,7 @@ Route::get('/media/{folder}/{file}', function (string $folder, string $file) {
 })->where(['folder' => 'winner-photos|prize-images', 'file' => '[A-Za-z0-9._-]+']);
 Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:contact');
 Route::post('/preview/check', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'check'])->middleware('throttle:30,1');
+Route::get('/content', [PublicController::class, 'content']);
 Route::post('/waitlist', [\App\Http\Controllers\Api\WaitlistController::class, 'store'])->middleware('throttle:waitlist');
 Route::post('/payments/cashflows/webhook', CashflowsWebhookController::class);
 
@@ -99,6 +100,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/settings', [AdminController::class, 'settings']);
         Route::put('/settings', [AdminController::class, 'updateSettings']);
         Route::get('/messages', [AdminController::class, 'messages']);
+        Route::get('/content', [\App\Http\Controllers\Api\Admin\ContentController::class, 'index']);
+        Route::post('/content/{kind}', [\App\Http\Controllers\Api\Admin\ContentController::class, 'store'])->where('kind', 'categories|faqs|banners');
+        Route::put('/content/{kind}/{id}', [\App\Http\Controllers\Api\Admin\ContentController::class, 'update'])->where(['kind' => 'categories|faqs|banners', 'id' => '[0-9]+']);
+        Route::delete('/content/{kind}/{id}', [\App\Http\Controllers\Api\Admin\ContentController::class, 'destroy'])->where(['kind' => 'categories|faqs|banners', 'id' => '[0-9]+']);
         Route::get('/preview-link', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'show']);
         Route::post('/preview-link/rotate', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'rotate']);
         Route::get('/waitlist', [\App\Http\Controllers\Api\Admin\WaitlistController::class, 'index']);

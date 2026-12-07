@@ -1,7 +1,7 @@
 ---
 import { typeLabel, toLocalInput } from '../lib/format';
-interface Props { c?: any; errors?: Record<string, string> }
-const { c = {}, errors = {} } = Astro.props;
+interface Props { c?: any; errors?: Record<string, string>; categories?: { id: number; name: string }[] }
+const { c = {}, errors = {}, categories = [] } = Astro.props;
 const local = toLocalInput;
 const bundles = (c.bundles ?? []).filter((b: any) => b.qty !== 1);
 while (bundles.length < 3) bundles.push({ qty: '', price_pence: '' });
@@ -16,6 +16,7 @@ const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
     <h2 style="font-size:17px">DROP DETAILS</h2>
     <div class="g3">
       <label class="fld"><span class="lbl">Type</span><select name="type" class="inp">{['vault', 'safe', 'rapid', 'free'].map((t) => <option value={t} selected={c.type === t}>{typeLabel[t]}</option>)}</select></label>
+      <label class="fld"><span class="lbl">Category</span><select name="category_id" class="inp"><option value="">None</option>{categories.map((k) => <option value={k.id} selected={Number(c.category_id) === k.id}>{k.name}</option>)}</select></label>
       <label class="fld"><span class="lbl">Status</span><select name="status" class="inp">{['draft', 'live', 'closed', 'drawn'].map((t) => <option value={t} selected={(c.status ?? 'draft') === t}>{t}</option>)}</select></label>
       <label class="fld"><span class="lbl">Slug (URL)</span><input name="slug" class="inp" value={c.slug} placeholder="auto from title" /></label>
     </div>
