@@ -5,6 +5,7 @@ import { adminApi, adminAction } from '../../lib/admin';
 import { toLocalInput, fromLocalInput } from '../../lib/format';
 const A = adminApi(Astro);
 const r = await adminAction(Astro, async (f) => {
+  if (f.intent === 'rotate_preview') { await A('/preview-link/rotate', { method: 'POST' }); return 'New preview link made. The old one no longer works.'; }
   const cur = (await A('/settings')).settings;
   const p = (v: string) => Math.round(Number(v) * 100);
   const tiers = cur.tiers.map((t: any, i: number) => ({ ...t, points: Number(f[`tier_points_${i}`]), bonus_pence: p(f[`tier_bonus_${i}`]), perks: f[`tier_perks_${i}`].split('\n').map((x: string) => x.trim()).filter(Boolean) }));
@@ -20,6 +21,7 @@ const r = await adminAction(Astro, async (f) => {
   return 'Settings saved. The public site picks them up within a minute.';
 });
 const s = (await A('/settings')).settings;
+const previewLink = new URL('/preview?key=' + (await A('/preview-link')).token, Astro.site ?? Astro.url).toString();
 const pounds = (p: number) => (p / 100).toFixed(2);
 ---
 <Admin title="Site settings" active="settings">
@@ -29,6 +31,10 @@ const pounds = (p: number) => (p / 100).toFixed(2);
       <h2 style="font-size:17px">PRE-LAUNCH</h2>
       <label class="check"><input type="checkbox" name="prelaunch_mode" checked={!!s.prelaunch_mode} /><span><b>Pre-launch mode.</b> Visitors only see the <a href="/launch" target="_blank" rel="noopener">sign-up page</a> (and the policies). Admins still see the whole site. Turn off on launch day.</span></label>
       <label class="fld" style="max-width:320px"><span class="lbl">Launch date &amp; time (UK, optional)</span><input class="inp" type="datetime-local" name="launch_at" value={s.launch_at ? toLocalInput(s.launch_at) : ''} /><span class="mut" style="font-size:13px">Shows a countdown on the sign-up page. Leave empty for no countdown.</span></label>
+      <div class="fld"><span class="lbl">Preview link (full site while pre-launch mode is on)</span>
+        <div class="row" style="flex-wrap:nowrap"><input class="inp" readonly value={previewLink} onclick="this.select()" aria-label="Preview link" /><button type="button" class="btn btn-sm bo" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='COPIED'">COPY</button></div>
+        <span class="mut" style="font-size:13px">Anyone with this link can browse the whole site for 30 days, without an account. They can't see admin. If it gets passed around, make a new one: <button class="link" name="intent" value="rotate_preview" formnovalidate>make a new link</button> (the old one stops working).</span>
+      </div>
       <a href="/admin/waitlist">View sign-ups →</a>
     </section>
     <section class="card stack">

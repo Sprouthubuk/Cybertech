@@ -125,7 +125,7 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
             <form method="post" id="enter" class="card ch stack" style="gap:14px">
               <input type="hidden" name="competition_id" value={c.id} />
               <SkillQuestion name="skill_answer" question={c.skill_question} options={c.skill_options} color="var(--green)" free />
-              <label class="check"><input type="checkbox" name="agree" required /><span>I confirm I am 18 or over and accept the <a href="/policies/terms">terms</a>. One free entry per account.</span></label>
+              <label class="check"><input type="checkbox" name="agree" required /><span>I confirm I am 18 or over and accept the <a href="/competition-terms">terms</a>. One free entry per account.</span></label>
               <button class="btn btn-lg bg" disabled={!!c.block}>{user ? 'CLAIM MY FREE TICKET' : 'LOG IN TO CLAIM FREE TICKET'}</button>
               <span class="mut" style="font-size:13px">{instant.length} instant site-credit drops are hidden in this draw. Credit is added to your wallet automatically.</span>
             </form>

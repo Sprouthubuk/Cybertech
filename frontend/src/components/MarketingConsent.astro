@@ -15,7 +15,7 @@ const brandId = (import.meta.env.OMNISEND_BRAND_ID as string | undefined) || pro
 const user = Astro.locals.user as { email?: string } | null;
 ---
 <div class="ck" data-cookie-banner hidden role="region" aria-label="Cookie choices">
-  <p><b>Cookies.</b> We use essential cookies to run the site. With your OK we'll also use marketing cookies (Omnisend) to see which drops you look at and send you more relevant emails and offers. <a href="/policies/cookies">Cookie policy</a></p>
+  <p><b>Cookies.</b> We use essential cookies to run the site. With your OK we'll also use marketing cookies (Omnisend) to see which drops you look at and send you more relevant emails and offers. <a href="/cookies">Cookie policy</a></p>
   <div class="ck-b">
     <button type="button" class="btn btn-sm bo" data-consent="essential">ESSENTIAL ONLY</button>
     <button type="button" class="btn btn-sm bp" data-consent="marketing">ACCEPT ALL</button>

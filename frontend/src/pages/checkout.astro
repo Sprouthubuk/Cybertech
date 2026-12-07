@@ -85,7 +85,7 @@ const holdMins = s.basket_hold_minutes ?? 10;
               {errors[`items.${quote.lines.indexOf(l)}.skill_answer`] && <span class="err">{errors[`items.${quote.lines.indexOf(l)}.skill_answer`]}</span>}
             </>
           ))}
-          <label class="check"><input type="checkbox" name="agree" required checked={agree} /><span>I confirm I am 18 or over, a UK resident, I understand that incorrect answers are not entered into the draw or refunded, and I accept the <a href="/policies/terms" target="_blank">terms &amp; conditions</a>.</span></label>
+          <label class="check"><input type="checkbox" name="agree" required checked={agree} /><span>I confirm I am 18 or over, a UK resident, I understand that incorrect answers are not entered into the draw or refunded, and I accept the <a href="/competition-terms" target="_blank">terms &amp; conditions</a>.</span></label>
           {errors.agree && <span class="err">{errors.agree}</span>}
         </section>
       </div>

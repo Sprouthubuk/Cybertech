@@ -4,7 +4,20 @@ import { api, requestContext, TOKEN_COOKIE } from './lib/api';
 // Times are shown and entered in UK time whatever the server's clock is set to.
 process.env.TZ = process.env.TZ || 'Europe/London';
 
-const PRELAUNCH_OPEN = ['/launch', '/policies', '/contact', '/admin', '/logout', '/robots.txt', '/sitemap.xml', '/404', '/500'];
+const PRELAUNCH_OPEN = ['/launch', '/preview', '/competition-terms', '/privacy', '/cookies', '/policies', '/contact', '/admin', '/logout', '/robots.txt', '/sitemap.xml', '/404', '/500'];
+
+// Preview link check results, cached briefly so a preview visitor doesn't cost an API call per page.
+const previewCache = new Map<string, { ok: boolean; at: number }>();
+async function previewOk(token: string | undefined): Promise<boolean> {
+  if (!token || token.length !== 40) return false;
+  const hit = previewCache.get(token);
+  if (hit && Date.now() - hit.at < 60_000) return hit.ok;
+  let ok = false;
+  try { ok = !!(await api('/preview/check', { body: { token } })).ok; } catch {}
+  if (previewCache.size > 200) previewCache.clear();
+  previewCache.set(token, { ok, at: Date.now() });
+  return ok;
+}
 
 let settingsCache: { at: number; data: any } | null = null;
 
@@ -72,7 +85,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       }
       // Pre-launch mode (admin > Site settings): visitors only see the sign-up page and the policies.
       // Admins still see the whole site so it can be checked before launch.
-      if (locals.settings?.prelaunch_mode && !locals.user?.is_admin && !PRELAUNCH_OPEN.some((x) => p === x || p.startsWith(x + '/'))) {
+      if (locals.settings?.prelaunch_mode && !locals.user?.is_admin && !PRELAUNCH_OPEN.some((x) => p === x || p.startsWith(x + '/'))
+        && !(await previewOk(cookies.get('ctv_preview')?.value))) {
         return redirect('/launch', 302);
       }
     } else {

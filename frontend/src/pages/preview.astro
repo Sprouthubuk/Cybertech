@@ -1,0 +1,28 @@
+---
+// Opening a valid preview link lets this browser see the whole site while pre-launch mode is on (30 days,
+// or until a new link is made in admin).
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+import { api } from '../lib/api';
+const key = Astro.url.searchParams.get('key') ?? '';
+let ok = false;
+if (key.length === 40) {
+  try { ok = !!(await api('/preview/check', { body: { token: key } })).ok; } catch {}
+}
+if (ok) {
+  Astro.cookies.set('ctv_preview', key, { path: '/', httpOnly: true, sameSite: 'lax', secure: import.meta.env.PROD, maxAge: 60 * 60 * 24 * 30 });
+  return Astro.redirect('/', 302);
+}
+Astro.response.status = 403;
+---
+<Base title="Preview link expired" motion={false}>
+  <main id="main" class="gbg" style="min-height:100vh;display:grid;place-items:center;padding:24px">
+    <div class="card ch stack" style="max-width:460px;text-align:center;align-items:center;gap:14px">
+      <Logo href="/launch" />
+      <h1 style="font-size:28px;text-transform:uppercase">Preview link not valid</h1>
+      <p class="sub" style="margin:0">This preview link has expired or been replaced. Ask the CyberTech Vaults team for a new one.</p>
+      <a class="btn bp" href="/launch">GO TO THE SIGN-UP PAGE</a>
+    </div>
+  </main>
+</Base>
+<meta slot="head" name="robots" content="noindex" />

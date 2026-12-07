@@ -29,6 +29,7 @@ Route::get('/media/{folder}/{file}', function (string $folder, string $file) {
     return $disk->response($path, null, ['Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'"]);
 })->where(['folder' => 'winner-photos|prize-images', 'file' => '[A-Za-z0-9._-]+']);
 Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:contact');
+Route::post('/preview/check', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'check'])->middleware('throttle:30,1');
 Route::post('/waitlist', [\App\Http\Controllers\Api\WaitlistController::class, 'store'])->middleware('throttle:waitlist');
 Route::post('/payments/cashflows/webhook', CashflowsWebhookController::class);
 
@@ -95,6 +96,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/settings', [AdminController::class, 'settings']);
         Route::put('/settings', [AdminController::class, 'updateSettings']);
         Route::get('/messages', [AdminController::class, 'messages']);
+        Route::get('/preview-link', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'show']);
+        Route::post('/preview-link/rotate', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'rotate']);
         Route::get('/waitlist', [\App\Http\Controllers\Api\Admin\WaitlistController::class, 'index']);
         Route::get('/waitlist/export', [\App\Http\Controllers\Api\Admin\WaitlistController::class, 'export']);
         Route::delete('/waitlist/{signup}', [\App\Http\Controllers\Api\Admin\WaitlistController::class, 'destroy']);
