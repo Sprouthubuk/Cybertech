@@ -22,7 +22,7 @@ class StaffController extends Controller
             'roles' => collect(AdminPermissions::ROLES)->map(fn ($l, $k) => ['key' => $k, 'label' => $l, 'help' => AdminPermissions::ROLE_HELP[$k]])->values(),
             'staff' => User::query()->where('is_admin', true)->orderBy('created_at')->get()->map(fn (User $u) => [
                 'id' => $u->id, 'name' => trim($u->first_name.' '.$u->last_name) ?: $u->name, 'email' => $u->email,
-                'role' => AdminPermissions::role($u), 'added' => $u->created_at?->toIso8601String(), 'last_action' => $last[$u->id] ?? null,
+                'role' => AdminPermissions::role($u), 'two_factor' => \App\Support\TwoFactor::enabled($u), 'added' => $u->created_at?->toIso8601String(), 'last_action' => $last[$u->id] ?? null,
             ]),
         ];
     }
@@ -58,7 +58,7 @@ class StaffController extends Controller
 
     private function invite(User $u, User $by): void
     {
-        $token = Password::broker()->createToken($u);
+        $token = Password::broker('staff_invites')->createToken($u);
         $role = \App\Support\AdminPermissions::ROLES[\App\Support\AdminPermissions::role($u)] ?? 'staff';
         \App\Support\Mail::safely(fn () => $u->notify(new \App\Notifications\StaffInvite($token, strtolower($role), trim($by->first_name.' '.$by->last_name) ?: 'An owner')));
     }
@@ -83,7 +83,17 @@ class StaffController extends Controller
         return ['ok' => true];
     }
 
-    public function audit(Request $r)
+    /** For a staff member who has lost their phone: they set two-factor up again at their next sign-in. */
+    public function resetTwoFactor(Request $r, User $user)
+    {
+        abort_unless($user->is_admin, 404);
+        if ($user->id === $r->user()->id) throw ValidationException::withMessages(['staff' => 'Use your own recovery codes instead.']);
+        \App\Http\Controllers\Api\TwoFactorController::clear($user);
+        $user->tokens()->delete();
+        return ['ok' => true];
+    }
+
+        public function audit(Request $r)
     {
         $q = DB::table('admin_audit')->leftJoin('users', 'users.id', '=', 'admin_audit.user_id')
             ->select('admin_audit.*', 'users.email', 'users.first_name', 'users.last_name')

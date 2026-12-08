@@ -586,6 +586,15 @@ class AdminController extends Controller
         return Storage::disk('local')->response($claim->id_document_path, null, ['Cache-Control' => 'no-store']);
     }
 
+    /** Delete a winner's ID document once it has been checked (data minimisation). */
+    public function deleteIdDocument(PrizeClaim $claim)
+    {
+        abort_unless($claim->id_document_path, 404);
+        Storage::disk('local')->delete($claim->id_document_path);
+        $claim->forceFill(['id_document_path' => null])->save();
+        return ['ok' => true];
+    }
+
     public function markRefunded(string $reference)
     {
         $order = Order::query()->where('reference', $reference)->firstOrFail();

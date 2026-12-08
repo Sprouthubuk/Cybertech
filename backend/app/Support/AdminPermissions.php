@@ -20,12 +20,12 @@ class AdminPermissions
     public const ROLE_HELP = [
         'owner' => 'Everything, including site settings, staff and the audit log.',
         'manager' => 'Drops, draws, claims, refunds, promotions, content and reports. Not settings or staff.',
-        'support' => 'Orders, players, inbox, prize claim updates and postal entries. No money tools, draws or settings.',
+        'support' => 'Fulfilment: orders, players, inbox, prize claims and delivery, winner ID checks (view and delete) and photo approvals, postal entries. No draws, credit top-ups, refunds or settings.',
     ];
 
     private const ABILITIES = [
         'manager' => ['view', 'reports', 'drops', 'draws', 'postal', 'claims', 'claims.id', 'players.manage', 'refunds', 'promos', 'content', 'waitlist', 'preview', 'announcement'],
-        'support' => ['view', 'postal', 'claims'],
+        'support' => ['view', 'postal', 'claims', 'claims.id'],
     ];
 
     /** "METHOD route-uri" (without the api/admin/ prefix) => ability. */
@@ -41,7 +41,7 @@ class AdminPermissions
         'POST competitions/{competition}/draw/prepare' => 'draws', 'POST competitions/{competition}/draw/run' => 'draws', 'POST competitions/{competition}/draw/replay' => 'draws',
         'POST claims/{claim}/forfeit' => 'draws', 'POST claims/{claim}/forfeit/approve' => 'draws', 'DELETE claims/{claim}/forfeit' => 'draws',
         'POST players/{user}/wallet' => 'players.manage', 'POST players/{user}/suspend' => 'players.manage',
-        'PUT claims/{claim}' => 'claims', 'POST claims/{claim}/photo' => 'claims', 'GET claims/{claim}/id-document' => 'claims.id',
+        'PUT claims/{claim}' => 'claims', 'POST claims/{claim}/photo' => 'claims', 'GET claims/{claim}/id-document' => 'claims.id', 'DELETE claims/{claim}/id-document' => 'claims.id',
         'POST orders/{reference}/refunded' => 'refunds',
         'POST discount-codes' => 'promos', 'PUT discount-codes/{code}' => 'promos',
         'PUT settings' => 'announcement', // full settings need 'settings' (owner); checked again in the controller

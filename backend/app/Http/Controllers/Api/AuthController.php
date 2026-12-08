@@ -83,6 +83,10 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => 'Those details don\'t match an account.']);
         }
+        if (\App\Support\TwoFactor::enabled($user)) {
+            // Password was right; now the code from their authenticator app.
+            return ['two_factor' => true, 'challenge' => \App\Http\Controllers\Api\TwoFactorController::challengeFor($user)];
+        }
         return ['token' => $user->createToken('web')->plainTextToken, 'user' => Present::user($user)];
     }
 
@@ -97,13 +101,18 @@ class AuthController extends Controller
     public function reset(Request $r)
     {
         $data = $r->validate(['token' => 'required', 'email' => 'required|email', 'password' => 'required|string|min:8|confirmed']);
-        $status = Password::reset(
+        $reset = fn (string $broker) => Password::broker($broker)->reset(
             ['email' => strtolower($data['email']), 'token' => $data['token'], 'password' => $data['password'], 'password_confirmation' => $r->input('password_confirmation')],
             function (User $user, string $password) {
                 $user->forceFill(['password' => $password])->save();
                 $user->tokens()->delete(); // sign out everywhere
             }
         );
+        $status = $reset('users');
+        // Staff invite links last longer (3 days) than normal reset links.
+        if ($status === Password::INVALID_TOKEN && User::query()->where('email', strtolower($data['email']))->where('is_admin', true)->exists()) {
+            $status = $reset('staff_invites');
+        }
         if ($status !== Password::PASSWORD_RESET) throw ValidationException::withMessages(['email' => 'This reset link is invalid or has expired.']);
         return ['ok' => true];
     }

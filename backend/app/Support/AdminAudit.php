@@ -16,7 +16,7 @@ class AdminAudit
         'POST competitions/{competition}/draw/run' => 'Ran a draw', 'POST competitions/{competition}/draw/replay' => 'Set a draw replay link',
         'POST claims/{claim}/forfeit' => 'Requested a forfeit', 'POST claims/{claim}/forfeit/approve' => 'Approved a forfeit', 'DELETE claims/{claim}/forfeit' => 'Cancelled a forfeit',
         'POST players/{user}/wallet' => 'Adjusted a player\'s credit', 'POST players/{user}/suspend' => 'Suspended or restored a player',
-        'PUT claims/{claim}' => 'Updated a prize claim', 'POST claims/{claim}/photo' => 'Reviewed a winner photo', 'GET claims/{claim}/id-document' => 'Viewed an ID document',
+        'PUT claims/{claim}' => 'Updated a prize claim', 'POST claims/{claim}/photo' => 'Reviewed a winner photo', 'GET claims/{claim}/id-document' => 'Viewed an ID document', 'DELETE claims/{claim}/id-document' => 'Deleted an ID document', 'POST staff/{user}/reset-two-factor' => 'Reset a staff member\'s two-factor sign-in',
         'POST orders/{reference}/refunded' => 'Marked an order refunded', 'POST discount-codes' => 'Created a discount code', 'PUT discount-codes/{code}' => 'Edited a discount code',
         'PUT settings' => 'Changed site settings', 'POST content/{kind}' => 'Added content', 'PUT content/{kind}/{id}' => 'Edited content', 'DELETE content/{kind}/{id}' => 'Deleted content',
         'GET waitlist/export' => 'Exported the pre-launch list', 'DELETE waitlist/{signup}' => 'Removed a pre-launch sign-up', 'GET reports/{type}/export/{table}' => 'Exported a report',

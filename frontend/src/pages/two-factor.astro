@@ -1,0 +1,41 @@
+---
+// Second sign-in step for accounts with two-factor on (all staff).
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+import Flash from '../components/Flash.astro';
+import { api, ApiError, TOKEN_COOKIE } from '../lib/api';
+let state: { c: string; a: boolean; n: string } | null = null;
+try { state = JSON.parse(Astro.cookies.get('ctv_2fa')?.value ?? 'null'); } catch {}
+if (!state?.c) return Astro.redirect('/login');
+const useRecovery = Astro.url.searchParams.get('recovery') === '1';
+let error = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  try {
+    const res = await api('/auth/two-factor', { body: useRecovery ? { challenge: state.c, recovery_code: String(f.get('recovery_code') ?? '') } : { challenge: state.c, code: String(f.get('code') ?? '') } });
+    Astro.cookies.delete('ctv_2fa', { path: '/' });
+    Astro.cookies.set(TOKEN_COOKIE, res.token, { path: '/', httpOnly: true, sameSite: 'lax', secure: import.meta.env.PROD, maxAge: 60 * 60 * 24 * 30 });
+    return Astro.redirect(state.a ? (res.user.is_admin ? '/admin' : '/') : state.n || (res.user.is_admin ? '/admin' : '/account'));
+  } catch (e) {
+    error = e instanceof ApiError ? e.first : 'Something went wrong. Please try again.';
+    if (/sign in again|too long/i.test(error)) Astro.cookies.delete('ctv_2fa', { path: '/' });
+  }
+}
+---
+<Base title="Two-factor sign-in" motion={false}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main id="main" class="gbg" style="min-height:100vh;display:grid;place-items:center;padding:24px">
+    <form method="post" class="card ch stack" style="max-width:420px;width:100%;gap:14px">
+      <Logo href="/" />
+      <h1 style="font-size:26px;text-transform:uppercase">{useRecovery ? 'Use a recovery code' : 'Enter your code'}</h1>
+      <p class="sub" style="margin:0">{useRecovery ? 'Type one of the recovery codes you saved when you set up two-factor sign-in. Each works once.' : 'Open your authenticator app and type the 6-digit code for CyberTech Vaults.'}</p>
+      <Flash error={error || null} />
+      {useRecovery
+        ? <label class="fld"><span class="lbl">Recovery code</span><input class="inp" name="recovery_code" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHIJ" autofocus /></label>
+        : <label class="fld"><span class="lbl">6-digit code</span><input class="inp" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123456" autofocus style="font-size:22px;letter-spacing:.3em;text-align:center" /></label>}
+      <button class="btn btn-lg bp">VERIFY</button>
+      <span class="mut" style="font-size:14px">{useRecovery ? <a href="/two-factor">Use my authenticator app instead</a> : <>Lost your phone? <a href="/two-factor?recovery=1">Use a recovery code</a>, or ask an owner to reset your two-factor sign-in.</>}</span>
+      <a href="/login" class="mut" style="font-size:13px">Cancel and start again</a>
+    </form>
+  </main>
+</Base>

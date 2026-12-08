@@ -21,7 +21,8 @@ class StaffInvite extends Notification
             ->line("{$this->invitedBy} has given you {$this->role} access to the CyberTech Vaults admin.")
             ->line('Choose a password to get started:')
             ->action('Set your password', $url)
-            ->line('This link expires in 60 minutes. If it has expired, use "Forgot password" on the login page with this email address.')
+            ->line('This link lasts 3 days. If it has expired, ask for a new invite or use "Forgot password" on the login page.')
+            ->line('Staff accounts use two-factor sign-in: after choosing your password you\'ll scan a QR code with an authenticator app (such as Google Authenticator or Microsoft Authenticator).')
             ->line('Then sign in at '.$front.'/admin/login');
     }
 }

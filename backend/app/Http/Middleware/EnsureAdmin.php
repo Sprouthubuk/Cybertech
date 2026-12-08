@@ -13,6 +13,10 @@ class EnsureAdmin
     {
         $user = $request->user();
         abort_unless($user?->is_admin, 403, 'Admins only.');
+        // Staff must have two-factor sign-in on before using any admin tool.
+        if (config('services.require_staff_2fa') && ! \App\Support\TwoFactor::enabled($user)) {
+            abort(403, 'Turn on two-factor sign-in to use admin.');
+        }
         abort_unless(AdminPermissions::can($user, AdminPermissions::abilityFor($request)), 403, 'Your staff role doesn\'t allow this.');
 
         $response = $next($request);

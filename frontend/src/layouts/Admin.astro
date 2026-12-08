@@ -11,7 +11,7 @@ const all: [string, [string, string, string][]][] = [
   ['COMPETITIONS', [['comps', '/admin/competitions', 'All drops'], ['new', '/admin/competitions/new', 'New drop'], ['draws', '/admin/draws', 'Draws']]],
   ['PLAYERS', [['orders', '/admin/orders', 'Orders'], ['players', '/admin/players', 'Players'], ['winners', '/admin/winners', 'Winners & photos'], ['wallet', '/admin/wallet', 'Wallet ledger'], ['messages', '/admin/messages', 'Inbox'], ['waitlist', '/admin/waitlist', 'Pre-launch list']]],
   ['SITE CONTENT', [['content', '/admin/content', 'Content & categories']]],
-  ['SETTINGS', [['promos', '/admin/promos', 'Promotions'], ['settings', '/admin/settings', 'Site settings'], ['staff', '/admin/staff', 'Staff & roles'], ['audit', '/admin/audit', 'Audit log']]],
+  ['SETTINGS', [['promos', '/admin/promos', 'Promotions'], ['settings', '/admin/settings', 'Site settings'], ['staff', '/admin/staff', 'Staff & roles'], ['audit', '/admin/audit', 'Audit log'], ['security', '/admin/security', 'My sign-in security']]],
 ];
 // Only show what this person's role can open.
 const groups = all.map(([g, items]) => [g, items.filter(([, href]) => can(u, pageAbility(href)))] as [string, [string, string, string][]]).filter(([, items]) => items.length);

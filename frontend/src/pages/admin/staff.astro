@@ -12,6 +12,7 @@ const r = await adminAction(Astro, async (f) => {
   }
   if (f.intent === 'role') { await A(`/staff/${f.id}`, { method: 'PUT', body: { role: f.role } }); return 'Role changed.'; }
   if (f.intent === 'invite') { await A(`/staff/${f.id}/invite`, { method: 'POST' }); return 'Invite email sent again.'; }
+  if (f.intent === 'reset2fa') { await A(`/staff/${f.id}/reset-two-factor`, { method: 'POST' }); return 'Two-factor sign-in reset. They\'ll set it up again next time they sign in.'; }
   if (f.intent === 'remove') { await A(`/staff/${f.id}`, { method: 'DELETE' }); return 'Removed from staff. They have been signed out of admin.'; }
 });
 const d = await A('/staff');
@@ -25,7 +26,7 @@ const d = await A('/staff');
   </section>
 
   <div class="card scroll-x" tabindex="0" role="region" aria-label="Staff"><table class="t" style="min-width:820px">
-    <thead><tr><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>ADDED</th><th>LAST CHANGE MADE</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+    <thead><tr><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>2FA</th><th>ADDED</th><th>LAST CHANGE MADE</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>{d.staff.map((s: any) => (
       <tr>
         <td>{s.name}{s.id === me.id && <span class="chip mut" style="margin-left:6px">YOU</span>}</td>
@@ -35,11 +36,13 @@ const d = await A('/staff');
             <select class="inp" name="role" aria-label={`Role for ${s.name}`} style="width:auto;min-height:36px">{d.roles.map((x: any) => <option value={x.key} selected={x.key === s.role}>{x.label}</option>)}</select>
             <button class="btn btn-sm bo">SAVE</button></form>
         )}</td>
+        <td>{s.two_factor ? <span class="ok">On</span> : <span class="mut">Not set up yet</span>}</td>
         <td class="mut">{date(s.added)}</td>
         <td class="mut">{s.last_action ? dateTime(s.last_action) : 'Never'}</td>
         <td>{s.id !== me.id && (
           <form method="post" class="row" style="gap:12px;flex-wrap:nowrap"><input type="hidden" name="id" value={s.id} />
             <button class="link" name="intent" value="invite">Re-send invite</button>
+            {s.two_factor && <button class="link" name="intent" value="reset2fa" onclick="return confirm('Reset their two-factor sign-in? Only do this if they have lost their phone.')">Reset 2FA</button>}
             <button class="link bad" name="intent" value="remove" onclick={`return confirm('Remove ${s.name.replace(/'/g, '')} from staff? Their player account stays.')`}>Remove</button>
           </form>
         )}</td>
@@ -50,7 +53,7 @@ const d = await A('/staff');
   <form method="post" class="card stack" style="gap:12px">
     <input type="hidden" name="intent" value="add" />
     <h2 style="font-size:17px">ADD A STAFF MEMBER</h2>
-    <p class="mut" style="margin:0">They'll get an email with a link to choose their own password (it lasts 60 minutes; re-send it from here if it runs out). If the email already has a player account, that account gets staff access.</p>
+    <p class="mut" style="margin:0">They'll get an email with a link to choose their own password (it lasts 3 days; re-send it from here if it runs out). At their first sign-in they set up two-factor sign-in with an authenticator app. If the email already has a player account, that account gets staff access.</p>
     <div class="row" style="gap:12px">
       <label class="fld" style="flex:1;min-width:160px"><span class="lbl">First name</span><input class="inp" name="first_name" required maxlength="60" /></label>
       <label class="fld" style="flex:1;min-width:160px"><span class="lbl">Last name</span><input class="inp" name="last_name" required maxlength="60" /></label>

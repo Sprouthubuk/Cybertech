@@ -171,6 +171,7 @@ class Present
             'date_of_birth' => $u->date_of_birth?->format('d/m/Y'),
             'is_admin' => $u->is_admin,
             'admin_role' => \App\Support\AdminPermissions::role($u),
+            'two_factor_enabled' => \App\Support\TwoFactor::enabled($u),
             'permissions' => \App\Support\AdminPermissions::abilities($u),
             'marketing_opt_in' => $u->marketing_opt_in,
             'sms_opt_in' => (bool) $u->sms_opt_in,

@@ -1,0 +1,87 @@
+---
+// Two-factor sign-in setup. Staff are sent here until it's on.
+import Admin from '../../layouts/Admin.astro';
+import Flash from '../../components/Flash.astro';
+import { api, ApiError } from '../../lib/api';
+const token = Astro.locals.token;
+const u = Astro.locals.user!;
+let error = '', ok = '';
+let setup: { qr_svg: string; secret: string } | null = null;
+let codes: string[] | null = null;
+if (Astro.request.method === 'POST') {
+  const f = Object.fromEntries([...(await Astro.request.formData()).entries()].map(([k, v]) => [k, String(v)]));
+  try {
+    if (f.step === 'start') setup = await api('/account/two-factor/setup', { token, body: { password: f.password } });
+    if (f.step === 'confirm') { codes = (await api('/account/two-factor/confirm', { token, body: { code: f.code } })).recovery_codes; ok = 'Two-factor sign-in is on.'; }
+    if (f.step === 'codes') { codes = (await api('/account/two-factor/recovery-codes', { token, body: { code: f.code } })).recovery_codes; ok = 'New recovery codes made. The old ones no longer work.'; }
+  } catch (e) {
+    error = e instanceof ApiError ? e.first : 'Something went wrong. Please try again.';
+    if (f.step === 'confirm') setup = null;
+  }
+}
+const status = await api('/account/two-factor', { token });
+const forced = !status.enabled;
+---
+<Admin title="Sign-in security" active="security">
+  <Flash error={error || null} success={ok || null} />
+  {forced && !codes && <div class="alert alert-warn chs">Staff accounts need two-factor sign-in. Set it up below to use the rest of admin. It takes about a minute.</div>}
+
+  {codes && (
+    <section class="card stack" style="gap:12px">
+      <h2 style="font-size:18px">SAVE YOUR RECOVERY CODES</h2>
+      <p class="sub" style="margin:0">If you lose your phone, each of these lets you sign in once. Keep them somewhere safe (a password manager is ideal). They won't be shown again.</p>
+      <ol class="codes">{codes.map((c) => <li><code>{c}</code></li>)}</ol>
+      <div class="row"><button type="button" class="btn btn-sm bo" data-copy={codes.join('\n')}>COPY CODES</button><a class="btn btn-sm bp" href="/admin">I'VE SAVED THEM, GO TO ADMIN</a></div>
+    </section>
+  )}
+
+  {!status.enabled && !codes && !setup && (
+    <form method="post" class="card stack" style="gap:12px;max-width:560px">
+      <input type="hidden" name="step" value="start" />
+      <h2 style="font-size:18px">TURN ON TWO-FACTOR SIGN-IN</h2>
+      <ol class="steps">
+        <li>Install an authenticator app on your phone if you don't have one: Google Authenticator, Microsoft Authenticator or 1Password all work.</li>
+        <li>Confirm your password below to get a QR code.</li>
+        <li>Scan it in the app, then type the 6-digit code it shows.</li>
+      </ol>
+      <label class="fld"><span class="lbl">Your password</span><input class="inp" type="password" name="password" required autocomplete="current-password" /></label>
+      <button class="btn bp" style="align-self:flex-start">CONTINUE</button>
+    </form>
+  )}
+
+  {setup && (
+    <form method="post" class="card stack" style="gap:14px;max-width:560px">
+      <input type="hidden" name="step" value="confirm" />
+      <h2 style="font-size:18px">SCAN THIS WITH YOUR AUTHENTICATOR APP</h2>
+      <div class="qr" set:html={setup.qr_svg} role="img" aria-label="QR code for your authenticator app" />
+      <p class="mut" style="margin:0;font-size:14px">Can't scan? Add an account in the app by hand with this key: <code class="key">{setup.secret}</code></p>
+      <label class="fld"><span class="lbl">6-digit code from the app</span><input class="inp" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" style="font-size:22px;letter-spacing:.3em;max-width:220px" /></label>
+      <button class="btn bp" style="align-self:flex-start">TURN ON</button>
+    </form>
+  )}
+
+  {status.enabled && !codes && (
+    <section class="card stack" style="gap:12px;max-width:560px">
+      <h2 style="font-size:18px">TWO-FACTOR SIGN-IN IS ON <span class="ok">✓</span></h2>
+      <p class="sub" style="margin:0">You have {status.recovery_codes_left} recovery code{status.recovery_codes_left === 1 ? '' : 's'} left. Lost your phone? Sign in with a recovery code, then ask an owner to reset your two-factor sign-in so you can set it up on your new phone.</p>
+      <form method="post" class="row" style="gap:10px;align-items:flex-end">
+        <input type="hidden" name="step" value="codes" />
+        <label class="fld"><span class="lbl">Code from your app</span><input class="inp" name="code" required inputmode="numeric" maxlength="7" placeholder="123456" style="max-width:160px" /></label>
+        <button class="btn btn-sm bo">MAKE NEW RECOVERY CODES</button>
+      </form>
+    </section>
+  )}
+</Admin>
+<script>
+  document.querySelector<HTMLButtonElement>('[data-copy]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'COPIED'; } catch {}
+  });
+</script>
+<style>
+  .qr{background:#fff;padding:12px;width:244px;line-height:0}
+  .qr :global(svg){width:220px;height:220px}
+  .key{font-size:14px;letter-spacing:.05em;display:inline-block}
+  .codes{display:grid;grid-template-columns:repeat(2,max-content);gap:8px 32px;margin:0;padding-left:22px;font-size:17px}
+  .steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--sub)}
+</style>

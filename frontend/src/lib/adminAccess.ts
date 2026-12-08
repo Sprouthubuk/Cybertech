@@ -13,6 +13,7 @@ const PAGES: [RegExp, string][] = [
 ];
 
 export function pageAbility(path: string): string {
+  if (path.startsWith('/admin/security')) return 'view';
   return PAGES.find(([re]) => re.test(path))?.[1] ?? 'view';
 }
 

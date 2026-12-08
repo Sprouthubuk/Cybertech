@@ -2,6 +2,9 @@
 
 return [
 
+    // Staff accounts must use two-factor sign-in (turned off only in the automated tests).
+    'require_staff_2fa' => env('REQUIRE_STAFF_2FA', true),
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

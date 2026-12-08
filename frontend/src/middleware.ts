@@ -6,7 +6,7 @@ import { api, requestContext, TOKEN_COOKIE } from './lib/api';
 // Times are shown and entered in UK time whatever the server's clock is set to.
 process.env.TZ = process.env.TZ || 'Europe/London';
 
-const PRELAUNCH_OPEN = ['/launch', '/preview', '/forgot-password', '/reset-password', '/competition-terms', '/privacy', '/cookies', '/policies', '/contact', '/admin', '/logout', '/robots.txt', '/sitemap.xml', '/404', '/500'];
+const PRELAUNCH_OPEN = ['/launch', '/preview', '/two-factor', '/login', '/forgot-password', '/reset-password', '/competition-terms', '/privacy', '/cookies', '/policies', '/contact', '/admin', '/logout', '/robots.txt', '/sitemap.xml', '/404', '/500'];
 
 // Preview link check results, cached briefly so a preview visitor doesn't cost an API call per page.
 const previewCache = new Map<string, { ok: boolean; at: number }>();
@@ -85,7 +85,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       if (p.startsWith('/admin') && p !== '/admin/login') {
         if (!locals.user) return redirect('/admin/login');
         if (!locals.user.is_admin) return redirect('/');
-        if (!can(locals.user, pageAbility(p))) return redirect('/admin?denied=1');
+        // Staff must turn on two-factor sign-in before anything else.
+        if (!locals.user.two_factor_enabled && p !== '/admin/security') return redirect('/admin/security');
+        if (p !== '/admin/security' && !can(locals.user, pageAbility(p))) return redirect('/admin?denied=1');
       }
       // Maintenance mode: everyone but staff sees the "back soon" page (admin and sign-in stay reachable).
       if (locals.settings?.maintenance_mode && !locals.user?.is_admin && !['/admin', '/logout', '/maintenance'].some((x) => p === x || p.startsWith(x + '/'))) {

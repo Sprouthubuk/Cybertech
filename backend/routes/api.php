@@ -37,12 +37,23 @@ Route::post('/payments/cashflows/webhook', CashflowsWebhookController::class);
 // Auth
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/auth/two-factor', [\App\Http\Controllers\Api\TwoFactorController::class, 'challenge'])->middleware('throttle:10,1');
 Route::post('/auth/forgot-password', [AuthController::class, 'forgot'])->middleware('throttle:password');
 Route::post('/auth/reset-password', [AuthController::class, 'reset'])->middleware('throttle:password');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
+
+    Route::get('/account/two-factor', [\App\Http\Controllers\Api\TwoFactorController::class, 'status']);
+
+    Route::post('/account/two-factor/setup', [\App\Http\Controllers\Api\TwoFactorController::class, 'setup'])->middleware('throttle:10,1');
+
+    Route::post('/account/two-factor/confirm', [\App\Http\Controllers\Api\TwoFactorController::class, 'confirm'])->middleware('throttle:10,1');
+
+    Route::post('/account/two-factor/recovery-codes', [\App\Http\Controllers\Api\TwoFactorController::class, 'newRecoveryCodes'])->middleware('throttle:10,1');
+
+    Route::delete('/account/two-factor', [\App\Http\Controllers\Api\TwoFactorController::class, 'disable'])->middleware('throttle:10,1');
 
     Route::get('/account', [PlayerController::class, 'overview']);
     Route::get('/account/tickets', [PlayerController::class, 'tickets']);
@@ -107,6 +118,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/content/{kind}/{id}', [\App\Http\Controllers\Api\Admin\ContentController::class, 'destroy'])->where(['kind' => 'categories|faqs|banners', 'id' => '[0-9]+']);
         Route::get('/preview-link', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'show']);
         Route::post('/preview-link/rotate', [\App\Http\Controllers\Api\Admin\PreviewController::class, 'rotate']);
+        Route::post('/staff/{user}/reset-two-factor', [\App\Http\Controllers\Api\Admin\StaffController::class, 'resetTwoFactor']);
+        Route::delete('/claims/{claim}/id-document', [AdminController::class, 'deleteIdDocument']);
         Route::get('/staff', [\App\Http\Controllers\Api\Admin\StaffController::class, 'index']);
         Route::post('/staff', [\App\Http\Controllers\Api\Admin\StaffController::class, 'store']);
         Route::post('/staff/{user}/invite', [\App\Http\Controllers\Api\Admin\StaffController::class, 'resend']);

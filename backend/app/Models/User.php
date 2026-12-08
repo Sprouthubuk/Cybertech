@@ -14,7 +14,7 @@ class User extends Authenticatable
 
     protected $guarded = ['id', 'is_admin', 'admin_role', 'points', 'tier', 'wallet_pence'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     protected function casts(): array
     {
@@ -28,6 +28,9 @@ class User extends Authenticatable
             'email_consent_at' => 'datetime',
             'sms_consent_at' => 'datetime',
             'two_factor_enabled' => 'boolean',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
             'cooling_off_until' => 'datetime',
             'pending_limit_at' => 'datetime',
             'self_excluded_until' => 'datetime',
