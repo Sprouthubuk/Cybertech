@@ -177,6 +177,13 @@ const user = locals.user!;
         kicker.className = 'lbl ok';
         title.textContent = win.prize_name;
         sub.textContent = win.prize_type === 'credit' ? 'Credit has been added to your wallet.' : 'Claim your prize from My Wins.';
+        // Show the new credit straight away in the wallet in the header.
+        const wallet = document.querySelector<HTMLElement>('[data-wallet]');
+        if (win.prize_type === 'credit' && wallet && win.value_pence) {
+          const now = Math.round(parseFloat((wallet.textContent || '0').replace(/[^0-9.]/g, '')) * 100) || 0;
+          wallet.textContent = '£' + ((now + win.value_pence) / 100).toFixed(2);
+          wallet.closest('.wallet')?.classList.add('bump');
+        }
         if (win.image_url) { img.src = win.image_url; img.hidden = false; }
       } else {
         safe.className = 'safe door-locked';
@@ -226,6 +233,8 @@ const user = locals.user!;
   .burst{position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(0,244,200,.8),transparent 65%);opacity:0;pointer-events:none}
   .burst.go{animation:burst 1.2s ease-out both}
   @keyframes burst{from{opacity:.9;transform:scale(.3)}to{opacity:0;transform:scale(2.2)}}
+  .wallet.bump{animation:bump .9s ease-out}
+  @keyframes bump{30%{transform:scale(1.12);box-shadow:0 0 24px rgba(0,244,200,.6)}100%{transform:none}}
   .result{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:24px 28px;background:rgba(5,7,8,.94);border:1px solid var(--teal);max-width:420px}
   .result img{max-height:140px;object-fit:contain}
   .result.reveal{animation:rev .7s cubic-bezier(.2,.8,.2,1) both}
