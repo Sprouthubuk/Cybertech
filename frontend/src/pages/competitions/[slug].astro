@@ -137,7 +137,7 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
           <>
             <div class="lbl" id="enter">SELECT {c.type === 'vault' ? 'TICKETS' : 'ENTRIES'} · {money(c.price_pence)} EACH</div>
             <BundlePicker c={c} cta={c.type === 'vault' ? 'BREACH THE VAULT' : isSafe ? 'BREACH THE SAFE' : 'OVERRIDE DROP'} />
-            <p class="mut" style="margin:0;font-size:14px">18+ only.{c.max_per_user ? ` Max ${c.max_per_user} entries per person.` : ''} You'll answer the skill question at checkout. {earlyClose} No purchase necessary: <a href="/policies/postal-entry">free postal entry</a> available, see <a href="?tab=draw#info">Draw info</a>.{user && user.wallet_pence > 0 ? ` Wallet balance (${money(user.wallet_pence)}) can be applied at checkout.` : ''}</p>
+            <p class="mut" style="margin:0;font-size:14px">18+ only.{c.max_per_user ? ` Max ${c.max_per_user} entries per person.` : ''}{isSafe ? ' Debit cards only: Safe drops have instant wins, so credit cards are not accepted.' : ''} You'll answer the skill question at checkout. {earlyClose} No purchase necessary: <a href="/policies/postal-entry">free postal entry</a> available, see <a href="?tab=draw#info">Draw info</a>.{user && user.wallet_pence > 0 ? ` Wallet balance (${money(user.wallet_pence)}) can be applied at checkout.` : ''}</p>
           </>
         )}
       </div>
