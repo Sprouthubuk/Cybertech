@@ -15,6 +15,7 @@ case "$1" in
       set -e
       git -C $ROOT archive HEAD backend tools | tar x -C $W
       cd $W/backend
+      mkdir -p tests/Unit
       cp .env.example .env
       cp -r $ROOT/backend/vendor ./vendor
       composer install --no-interaction --no-progress --no-scripts > $W/composer.log 2>&1
