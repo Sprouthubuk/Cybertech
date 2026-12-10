@@ -88,6 +88,10 @@ class EntryService
         if ($win->prize_type === 'credit') {
             // All prize credit (free draw = promo, Safe = safe) expires after credit_expiry_days (28).
             $this->wallet->adjust($user, (int) $prize['value_pence'], 'instant_win', 'Instant win: '.$win->prize_name, $ticket, $comp->type === 'free' ? WalletService::PROMO : WalletService::SAFE);
+            // Paid entries hear about it in their order email; postal and free entries have no order, so email now.
+            if ($ticket->is_postal || $comp->type === 'free') {
+                DB::afterCommit(fn () => Mail::safely(fn () => $user->notify(new \App\Notifications\PostalInstantWin($ticket, $win->prize_name))));
+            }
         } else {
             $claim = PrizeClaim::create([
                 'user_id' => $user->id, 'competition_id' => $comp->id, 'ticket_id' => $ticket->id,
