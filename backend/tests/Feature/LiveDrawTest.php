@@ -16,7 +16,7 @@ class LiveDrawTest extends TestCase
     {
         return Competition::create([
             'type' => 'vault', 'slug' => 'live-test', 'title' => 'Live test', 'prize_name' => 'Test Rig', 'price_pence' => 100,
-            'max_tickets' => 100, 'status' => 'live', 'closes_at' => now()->addDay(), 'draw_at' => now()->addDay(),
+            'max_tickets' => 100, 'status' => 'live', 'published_at' => now()->subDays(4), 'closes_at' => now()->addDay(), 'draw_at' => now()->addDay(),
             'skill_question' => 'Q?', 'skill_options' => ['A', 'B'], 'skill_answer' => 0, 'bundles' => [],
         ]);
     }

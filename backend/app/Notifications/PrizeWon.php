@@ -18,7 +18,7 @@ class PrizeWon extends Notification
             ->subject('Breach confirmed: you\'ve won '.$this->claim->prize_name)
             ->greeting('You\'ve won, '.($notifiable->first_name ?: $notifiable->username).'!')
             ->line('Your code '.$this->claim->ticket?->code.' has won **'.$this->claim->prize_name.'**.')
-            ->line('Confirm your delivery address and upload photo ID so we can release your prize.')
+            ->line('To claim it, confirm a delivery address in Great Britain and upload photo ID (passport or driving licence) matching the name and date of birth on your account **within 14 days**. Prizes not claimed within 14 days are forfeited.')
             ->action('Claim my prize', rtrim(config('services.frontend_url'), '/').'/account/wins')
             ->line('Upload a winner or unboxing photo once it arrives and earn bonus site credit.');
     }

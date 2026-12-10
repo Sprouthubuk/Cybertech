@@ -57,6 +57,8 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
 const BOARD_FIRST = 12;
 const canEnter = !c.block && !(isFree && alreadyClaimed);
 const fromPrice = isFree ? 'FREE' : money(c.price_pence);
+// Terms 9.3: wherever site credit is a prize, say it expires and needs a paid ticket.
+const creditNote = `Site credit prizes expire ${s.credit_expiry_days || 28} days after they're added, have no cash value and can only be used alongside at least one ticket paid by card.`;
 // Terms 7.2: a drop can't close early within 3 days of first being published.
 const earlyCloseAt = c.earliest_close_at && new Date(c.earliest_close_at) > new Date() ? dateTime(c.earliest_close_at) : null;
 const earlyClose = `A drop can't close early within 3 days of first being published${earlyCloseAt ? `, so this one won't close before ${earlyCloseAt} even if it sells out` : ''}.`;
@@ -130,7 +132,7 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
               <SkillQuestion name="skill_answer" question={c.skill_question} options={c.skill_options} color="var(--green)" free />
               <label class="check"><input type="checkbox" name="agree" required /><span>I confirm I am 18 or over and resident in Great Britain, and I accept the <a href="/competition-terms" target="_blank">competition terms</a>. One free entry per account.</span></label>
               <button class="btn btn-lg bg" disabled={!!c.block}>{user ? 'CLAIM MY FREE TICKET' : 'LOG IN TO CLAIM FREE TICKET'}</button>
-              <span class="mut" style="font-size:13px">{instant.length} instant site-credit drops are hidden in this draw. Credit is added to your wallet automatically.</span>
+              <span class="mut" style="font-size:13px">{instant.length} instant site-credit drops are hidden in this draw. Credit is added to your wallet automatically. {creditNote}</span>
             </form>
           )
         ) : (
@@ -178,6 +180,7 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
           {instant.length > 0 && (
             <>
               <div class="between" style="margin:8px 0 14px"><h2 style="font-size:20px;letter-spacing:.06em">INSTANT-WIN BOARD</h2><span class="mut" style="font-size:14px">Breached prizes show the winning code.</span></div>
+              {instant.some((w) => w.prize_type === 'credit') && <p class="mut" style="margin:-6px 0 14px;font-size:14px">{creditNote}</p>}
               <div class="board">
                 {instant.slice(0, BOARD_FIRST).map((w) => <Prize w={w} />)}
               </div>

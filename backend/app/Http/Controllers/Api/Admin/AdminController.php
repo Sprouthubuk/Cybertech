@@ -131,6 +131,17 @@ class AdminController extends Controller
         $add('critical', Order::query()->where('status', 'refund_due')->count(), 'card refunds needed (paid after the order expired)', '/admin/orders?status=refund_due');
         $add('critical', Competition::query()->where('type', '!=', 'free')->whereIn('status', ['live', 'closed'])->whereNotNull('draw_at')->where('draw_at', '<', now()->subHour())
             ->whereDoesntHave('draw', fn ($q) => $q->whereNotNull('drawn_at'))->count(), 'draws overdue by more than an hour', '/admin/draws');
+        // Terms 7.2: a sold-out drop is drawn within 24 hours of selling out, with the new time announced.
+        $soldOut = Competition::query()->whereIn('status', ['live', 'closed'])->whereNotNull('max_tickets')->where('type', '!=', 'free')
+            ->whereDoesntHave('draw', fn ($q) => $q->whereNotNull('drawn_at'))->withCount('tickets')->withMax('tickets', 'created_at')->get()
+            ->filter(function ($c) {
+                if ($c->tickets_count < $c->max_tickets) return false;
+                $deadline = \Illuminate\Support\Carbon::parse($c->tickets_max_created_at)->addDay();
+                $earliest = $c->earliestCloseAt();
+                if ($earliest && $earliest->gt($deadline)) $deadline = $earliest->copy()->addDay();
+                return ! $c->draw_at || $c->draw_at->gt($deadline);
+            });
+        $add('critical', $soldOut->count(), 'sold-out drops need their draw time moved forward (within 24 hours of selling out). Entrants are emailed when you change it', '/admin/competitions?status=live');
         $add('warning', PrizeClaim::query()->whereNotNull('forfeit_requested_at')->whereNull('forfeited_at')->count(), 'forfeits waiting for a second admin to approve', '/admin/draws');
         $add('warning', PrizeClaim::query()->where('status', 'pending')->count(), 'prize claims to verify', '/admin/winners');
         $add('warning', \App\Models\ContactMessage::query()->whereNull('handled_at')->count(), 'unanswered messages', '/admin/messages');
@@ -244,6 +255,7 @@ class AdminController extends Controller
     public function storeCompetition(Request $r)
     {
         $data = $r->validate($this->competitionRules());
+        $this->checkGoldOnly($data);
         $data['slug'] = $data['slug'] ?? Str::slug($data['title']).'-'.Str::lower(Str::random(4));
         $data['early_access_hours'] = $data['early_access_hours'] ?? 0;
         $c = DB::transaction(function () use ($data) {
@@ -259,6 +271,8 @@ class AdminController extends Controller
     public function updateCompetition(Request $r, Competition $competition)
     {
         $data = $r->validate($this->competitionRules($competition));
+        $this->checkGoldOnly($data + ['type' => $competition->type]);
+        $oldDrawAt = $competition->draw_at;
         if ($competition->tickets()->exists() && isset($data['max_tickets']) && $data['max_tickets'] < $competition->tickets()->max('number')) {
             throw ValidationException::withMessages(['max_tickets' => 'Max tickets cannot be lower than tickets already issued.']);
         }
@@ -293,8 +307,31 @@ class AdminController extends Controller
             $competition->update($data);
             $this->publishIfLive($competition);
         });
+        // Terms 7.2 and 7.7: when a published drop's draw time changes, email everyone who has entered.
+        if ($competition->published_at && $competition->draw_at && (! $oldDrawAt || ! $oldDrawAt->eq($competition->draw_at))
+            && ! $competition->draw?->drawn_at) {
+            $this->tellEntrantsNewDrawTime($competition);
+        }
 
         return ['competition' => Present::competition($competition->loadCount('tickets'), null, true)];
+    }
+
+    /** Terms 10.5: Gold member draws are free to enter, one entry per Gold member. */
+    private function checkGoldOnly(array $data): void
+    {
+        if (! empty($data['gold_only']) && ($data['type'] ?? null) !== 'free') {
+            throw ValidationException::withMessages(['gold_only' => 'Gold member draws must be free to enter (competition terms 10.5). Make it a free draw (Launch Special type), or untick Gold-only.']);
+        }
+    }
+
+    private function tellEntrantsNewDrawTime(Competition $c): void
+    {
+        $soldOut = $c->max_tickets && $c->tickets()->count() >= $c->max_tickets;
+        \App\Models\User::query()->whereIn('id', $c->tickets()->select('user_id'))->whereNull('closed_at')->chunkById(500, function ($users) use ($c, $soldOut) {
+            foreach ($users as $u) {
+                \App\Support\Mail::safely(fn () => $u->notify(new \App\Notifications\DrawTimeChanged($c, $soldOut)));
+            }
+        });
     }
 
     /** A drop goes on sale through Verity: its seed commitment and instant-win table are fixed now. */

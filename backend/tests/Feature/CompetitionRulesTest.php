@@ -38,7 +38,8 @@ class CompetitionRulesTest extends TestCase
         return Competition::create($o + [
             'type' => 'vault', 'slug' => 'c-'.uniqid(), 'title' => 'Test Vault', 'price_pence' => 349, 'max_tickets' => 2000,
             'bundles' => [['qty' => 3, 'price_pence' => 999], ['qty' => 5, 'price_pence' => 1649], ['qty' => 10, 'price_pence' => 3199]],
-            'status' => 'live', 'opens_at' => now()->subDay(), 'closes_at' => now()->addDays(3),
+            // Published over 3 days ago, so the no-early-close rule (terms 7.2) doesn't block test draws.
+            'status' => 'live', 'published_at' => now()->subDays(4), 'opens_at' => now()->subDays(4), 'closes_at' => now()->addDays(3),
             'skill_question' => 'Q?', 'skill_options' => ['A', 'B', 'C'], 'skill_answer' => 0,
         ]);
     }
@@ -76,7 +77,7 @@ class CompetitionRulesTest extends TestCase
         $c = $this->comp();
         $u = $this->player();
         $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1]], 'agree' => true, 'allocate_now' => true])->assertStatus(422)->assertJsonValidationErrors('items.0.skill_answer');
-        $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => 0]], 'agree' => false])->assertStatus(422)->assertJsonValidationErrors('agree');
+        $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => 0]], 'agree' => false, 'allocate_now' => true])->assertStatus(422)->assertJsonValidationErrors('agree');
     }
 
     public function test_paid_order_issues_random_unique_encrypted_tickets(): void

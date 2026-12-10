@@ -56,7 +56,8 @@ class WalletService
                 $restored = $type === 'refund' && $source ? $this->restoreLots($user, $source, $amountPence) : 0;
                 $row += [
                     'credit_type' => $creditType,
-                    'expires_at' => self::expiryFor($creditType),
+                    // Terms 9.2(b): all site credit expires (28 days by default); only money refunded to the wallet doesn't.
+                    'expires_at' => $type === 'refund' ? null : self::expiryFor($creditType ?? self::PROMO),
                     'remaining_pence' => $amountPence - $restored,
                 ];
             } else {

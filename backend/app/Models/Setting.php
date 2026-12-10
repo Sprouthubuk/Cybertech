@@ -34,7 +34,7 @@ class Setting extends Model
         'tiers' => [
             ['key' => 'bronze', 'name' => 'Bronze', 'points' => 0, 'bonus_pence' => 0, 'perks' => ['Free Launch Special entry', 'Draw alerts', 'Discord access']],
             ['key' => 'silver', 'name' => 'Silver', 'points' => 2500, 'bonus_pence' => 200, 'perks' => ['Everything in Bronze', '+£2.00 site credit on unlock', '24h early access to The Vault and The Safe']],
-            ['key' => 'gold', 'name' => 'Gold', 'points' => 10000, 'bonus_pence' => 500, 'perks' => ['Everything in Silver', '+£5.00 site credit on unlock', '24h early access to The Vault and The Safe', 'Exclusive Gold-only drops', 'VIP Discord channel']],
+            ['key' => 'gold', 'name' => 'Gold', 'points' => 10000, 'bonus_pence' => 500, 'perks' => ['Everything in Silver', '+£5.00 site credit on unlock', '24h early access to The Vault and The Safe', 'Free Gold member draws', 'VIP Discord channel']],
         ],
         'stream_schedule' => [
             ['day' => 'Friday', 'time' => '20:00', 'title' => 'Vault Drop draw + Safe weekly draw'],

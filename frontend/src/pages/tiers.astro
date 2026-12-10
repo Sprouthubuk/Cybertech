@@ -31,6 +31,7 @@ const early = (await api('/competitions?type=vault', { token: Astro.locals.token
         </div>
       ))}
     </div>
+    <p class="mut" style="margin:14px 0 0;font-size:14px;text-align:center">Site credit awarded when you unlock a tier expires {s.credit_expiry_days || 28} days after it's added, has no cash value and can only be used alongside at least one ticket paid by card. Tier status is permanent once reached.</p>
     <section class="card ch early">
       <div class="stack" style="gap:8px;flex:1 1 420px">
         <span class="lbl ac">EARLY ACCESS</span>
