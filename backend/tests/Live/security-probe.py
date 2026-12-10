@@ -109,7 +109,20 @@ def web(method, path, data=None, origin=WEB):
         else: COOK.pop(k, None)
     return code, hdrs, body
 import urllib.parse as up
-web('POST', '/login', up.urlencode({'email': ae, 'password': ap}).encode())
+# Staff must use two-factor sign-in: give the probe admin a known authenticator secret and sign in with a code.
+import base64, hashlib, hmac, struct
+def totp(secret):
+    key = base64.b32decode(secret); counter = struct.pack('>Q', int(time.time()) // 30)
+    h = hmac.new(key, counter, hashlib.sha1).digest(); o = h[-1] & 15
+    return str((struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 1000000).zfill(6)
+SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'
+php(f'$u=App\\Models\\User::where("email","{ae}")->first(); $u->forceFill(["two_factor_secret"=>"{SECRET}","two_factor_confirmed_at"=>now(),"two_factor_last_step"=>null])->save();')
+s2, h2, _ = web('POST', '/login', up.urlencode({'email': ae, 'password': ap}).encode())
+check('staff sign-in asks for a two-factor code', h2.get('Location', '') == '/two-factor', h2.get('Location', ''))
+s2, h2, _ = web('POST', '/two-factor', up.urlencode({'code': '000000'}).encode())
+check('wrong two-factor code refused', s2 == 200 and 'ctv_token' not in COOK, str(s2))
+s2, h2, _ = web('POST', '/two-factor', up.urlencode({'code': totp(SECRET)}).encode())
+check('right two-factor code signs in', 'ctv_token' in COOK or s2 in (302, 303), str(s2))
 leaks = []
 for p in ['/admin/messages', '/admin/winners', '/admin/players', '/admin/orders']:
     s, _, html = web('GET', p)
@@ -136,7 +149,13 @@ def multipart(fname, content, ctype):
     body = (f'--{bnd}\r\nContent-Disposition: form-data; name="photo"; filename="{fname}"\r\nContent-Type: {ctype}\r\n\r\n').encode() + content + f'\r\n--{bnd}--\r\n'.encode()
     return body, f'multipart/form-data; boundary={bnd}'
 php(f'App\\Models\\PrizeClaim::find({claim_a})->forceFill(["status"=>"delivered"])->save();')
-png = subprocess.run(['python3', '-c', 'import io,sys;from PIL import Image;b=io.BytesIO();Image.new("RGB",(200,200),"teal").save(b,"PNG");sys.stdout.buffer.write(b.getvalue())'], capture_output=True).stdout
+def make_png(w=200, h=200, rgb=(0, 128, 128)):
+    # A real 200x200 PNG without needing Pillow on the machine running the probe.
+    import zlib, struct
+    raw = b''.join(b'\x00' + bytes(rgb) * w for _ in range(h))
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+png = make_png()
 cases = [('shell.php.jpg', b'<?php echo 1; ?>', 'image/jpeg', False), ('x.svg', b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'image/svg+xml', False),
          ('big.jpg', b'\xff\xd8' + b'0' * (11 * 1024 * 1024), 'image/jpeg', False), ('../../../public/evil.png', png, 'image/png', True)]
 for fname, content, ct, should in cases:
