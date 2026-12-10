@@ -18,12 +18,14 @@ let answers: Record<number, string> = {};
 let code = '';
 let useWallet = (locals.user?.wallet_pence ?? 0) > 0;
 let agree = false;
+let allocateNow = false;
 
 if (request.method === 'POST') {
   const f = await request.formData();
   code = String(f.get('discount_code') ?? '').trim();
   useWallet = f.get('use_wallet') === 'on';
   agree = f.get('agree') === 'on';
+  allocateNow = f.get('allocate_now') === 'on';
   for (const l of lines) {
     const a = f.get(`answer_${l.id}`);
     if (a !== null) answers[l.id] = String(a);
@@ -37,6 +39,7 @@ if (request.method === 'POST') {
           discount_code: code || null,
           use_wallet: useWallet,
           agree,
+          allocate_now: allocateNow,
           ...readSource(cookies),
         },
       });
@@ -87,8 +90,11 @@ const holdMins = s.basket_hold_minutes ?? 10;
               {errors[`items.${quote.lines.indexOf(l)}.skill_answer`] && <span class="err">{errors[`items.${quote.lines.indexOf(l)}.skill_answer`]}</span>}
             </>
           ))}
-          <label class="check"><input type="checkbox" name="agree" required checked={agree} /><span>I confirm I am 18 or over, a UK resident, I understand that incorrect answers are not entered into the draw or refunded, and I accept the <a href="/competition-terms" target="_blank">terms &amp; conditions</a>.</span></label>
+          <label class="check"><input type="checkbox" name="agree" required checked={agree} /><span>I confirm I am 18 or over and resident in Great Britain, I have checked my answers and understand that incorrect answers are not entered into the draw or refunded, and I accept the <a href="/competition-terms" target="_blank">competition terms &amp; conditions</a>.</span></label>
           {errors.agree && <span class="err">{errors.agree}</span>}
+          <label class="check"><input type="checkbox" name="allocate_now" required checked={allocateNow} /><span>I ask you to allocate my tickets straight away and understand that once allocated I cannot cancel my entry.</span></label>
+          {errors.allocate_now && <span class="err">{errors.allocate_now}</span>}
+          <p class="mut" style="margin:0;font-size:14px"><b style="color:var(--ink)">Free postal entry:</b> no purchase is necessary. You can enter any of these drops for free by post, with exactly the same chance of winning. <a href="/policies/postal-entry" target="_blank">How to enter by post</a>.</p>
         </section>
       </div>
 

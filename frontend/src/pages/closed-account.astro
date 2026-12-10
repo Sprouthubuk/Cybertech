@@ -1,0 +1,15 @@
+---
+import Site from '../layouts/Site.astro';
+const support = Astro.locals.settings?.support_email ?? 'support@cybertechvaults.co.uk';
+---
+<Site title="Account closed">
+  <meta slot="head" name="robots" content="noindex" />
+  <div class="wrap" style="max-width:720px">
+    <section class="card ch stack" style="gap:12px">
+      <span class="lbl ac">ACCOUNT CLOSED</span>
+      <h1 style="font-size:32px">Your account is closed</h1>
+      <p class="sub" style="margin:0">You've been signed out and we've stopped all marketing. Entries you'd already made stay in their draws, and we'll email you if you win.</p>
+      <p class="sub" style="margin:0">If you have any questions, email <a href={`mailto:${support}`}>{support}</a>. If you're worried about your spending, free and confidential help is available from <a href="https://citizensadvice.org.uk" target="_blank" rel="noopener">Citizens Advice</a>, <a href="https://gamcare.org.uk" target="_blank" rel="noopener">GamCare</a> (0808 8020 133) and <a href="https://samaritans.org" target="_blank" rel="noopener">Samaritans</a> (116 123).</p>
+    </section>
+  </div>
+</Site>

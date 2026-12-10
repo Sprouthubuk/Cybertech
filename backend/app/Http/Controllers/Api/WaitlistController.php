@@ -29,7 +29,7 @@ class WaitlistController extends Controller
             'source' => 'nullable|string|max:60',
             'campaign' => 'nullable|string|max:80',
         ], [
-            'adult.accepted' => 'Please confirm you are 18 or over and live in the UK.',
+            'adult.accepted' => 'Please confirm you are 18 or over and live in Great Britain.',
             'phone.required_if_accepted' => 'Enter your mobile number to get text alerts.',
             'email.email' => 'Enter a valid email address.',
         ]);

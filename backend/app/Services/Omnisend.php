@@ -143,6 +143,7 @@ class Omnisend
     public static function suppressed(User $u): bool
     {
         return (bool) $u->suspended_at
+            || (bool) $u->closed_at
             || ($u->self_excluded_until && $u->self_excluded_until->isFuture())
             || ($u->cooling_off_until && $u->cooling_off_until->isFuture());
     }

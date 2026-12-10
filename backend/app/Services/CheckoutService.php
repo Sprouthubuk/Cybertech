@@ -124,7 +124,7 @@ class CheckoutService
             throw ValidationException::withMessages(['payment' => 'Checkout is closed while we make some upgrades. Please try again shortly.']);
         }
         if (! $agreed) {
-            throw ValidationException::withMessages(['agree' => 'Please confirm you are 18+ and accept the terms.']);
+            throw ValidationException::withMessages(['agree' => 'Please confirm you are 18+, live in Great Britain and accept the terms.']);
         }
         if ($reason = $user->isBlockedFromPlay()) {
             throw ValidationException::withMessages(['account' => $reason]);

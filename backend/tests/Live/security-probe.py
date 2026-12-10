@@ -46,7 +46,7 @@ A, B = a['token'], b['token']
 comps = call('GET', '/competitions')[1]
 items = comps.get('competitions') or comps.get('data') or comps
 paid = next(c for c in items if c.get('price_pence', 0) > 0 and c.get('type') == 'safe')
-s, o = call('POST', '/checkout', A, {'items': [{'competition_id': paid['id'], 'quantity': 1, 'skill_answer': 0}], 'agree': True})
+s, o = call('POST', '/checkout', A, {'items': [{'competition_id': paid['id'], 'quantity': 1, 'skill_answer': 0}], 'agree': True, 'allocate_now': True})
 ref = o['order']['reference']
 call('POST', f'/orders/{ref}/confirm', A, {'status': 'success'})
 check('B cannot view A order', call('GET', f'/orders/{ref}', B)[0] == 404)

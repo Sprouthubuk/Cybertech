@@ -35,6 +35,7 @@ class Present
             'bundles' => self::bundles($c),
             'status' => $c->status,
             'opens_at' => $c->opens_at?->toIso8601String(),
+            'earliest_close_at' => $c->earliestCloseAt()?->toIso8601String(),
             'opens_for_you_at' => $opensFor?->toIso8601String(),
             'early_access_hours' => $c->early_access_hours,
             'gold_only' => $c->gold_only,
@@ -53,6 +54,9 @@ class Present
                 'max_per_user' => $c->max_per_user,
                 'skill_question' => $c->skill_question,
                 'skill_options' => $c->skill_options ?? [],
+                // Terms 6.4: the correct answer is published once the drop has closed, never before.
+                'skill_correct_answer' => in_array($c->status, ['closed', 'drawn'], true) || ($c->closes_at && $c->closes_at->isPast())
+                    ? (($c->skill_options ?? [])[$c->skill_answer] ?? null) : null,
                 'cash_alternative_pence' => $c->cash_alternative_pence,
                 'draw_method' => $c->draw_method,
                 'stream_url' => $c->stream_url,

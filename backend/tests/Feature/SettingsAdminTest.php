@@ -24,7 +24,7 @@ class SettingsAdminTest extends TestCase
         Setting::put('maintenance_mode', true);
         $c = Competition::create(['type' => 'rapid', 'slug' => 'r1', 'title' => 'Mouse', 'price_pence' => 99, 'max_tickets' => 100, 'status' => 'live',
             'opens_at' => now()->subDay(), 'closes_at' => now()->addDay(), 'skill_question' => 'Q?', 'skill_options' => ['A', 'B'], 'skill_answer' => 0]);
-        $this->actingAs($this->user(null))->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => 0]], 'agree' => true])
+        $this->actingAs($this->user(null))->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => 0]], 'agree' => true, 'allocate_now' => true])
             ->assertStatus(422)->assertJsonValidationErrors('payment');
     }
 

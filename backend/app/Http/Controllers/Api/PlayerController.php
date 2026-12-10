@@ -214,6 +214,31 @@ class PlayerController extends Controller
         return ['user' => Present::user($u)];
     }
 
+    /**
+     * The player closes their own account (terms 3.5 and 13.5). Entries already made stay in their draws; site credit
+     * is lost; marketing stops; they're signed out everywhere and can't sign back in. Staff accounts can't do this.
+     */
+    public function closeAccount(Request $r)
+    {
+        $u = $r->user();
+        $r->validate(['password' => 'required|string', 'confirm' => 'required|in:CLOSE'], ['confirm.in' => 'Type CLOSE to confirm.']);
+        if (! \Illuminate\Support\Facades\Hash::check($r->input('password'), $u->password)) {
+            throw ValidationException::withMessages(['password' => 'That password isn\'t right.']);
+        }
+        if ($u->is_admin) {
+            throw ValidationException::withMessages(['password' => 'Staff accounts are removed by an owner from Staff & roles.']);
+        }
+        $u->forceFill([
+            'closed_at' => now(),
+            'marketing_opt_in' => false, 'sms_opt_in' => false,
+            'email_consent_at' => now(), 'sms_consent_at' => now(),
+        ])->save();
+        app(Omnisend::class)->syncContact($u);
+        $u->tokens()->delete();
+
+        return ['ok' => true];
+    }
+
     public function checkout(Request $r, CheckoutService $checkout)
     {
         $data = $r->validate([
@@ -224,7 +249,8 @@ class PlayerController extends Controller
             'discount_code' => 'nullable|string',
             'use_wallet' => 'boolean',
             'agree' => 'boolean',
-        ]);
+            'allocate_now' => 'accepted',
+        ], ['allocate_now.accepted' => 'Please confirm you want your tickets allocated straight away.']);
         [$order, $redirect] = $checkout->checkout($r->user(), $data['items'], $data['discount_code'] ?? null, (bool) ($data['use_wallet'] ?? false), (bool) ($data['agree'] ?? false), \App\Support\Attribution::from($r));
 
         return ['order' => $this->order($order), 'redirect_url' => $redirect];
@@ -293,7 +319,7 @@ class PlayerController extends Controller
 
     public function freeEntry(Request $r, EntryService $entries)
     {
-        $data = $r->validate(['competition_id' => 'required|integer', 'skill_answer' => 'required|integer', 'agree' => 'accepted'], ['agree.accepted' => 'Please confirm you are 18+ and accept the terms.', 'skill_answer.required' => 'Answer the skill question to claim your ticket.']);
+        $data = $r->validate(['competition_id' => 'required|integer', 'skill_answer' => 'required|integer', 'agree' => 'accepted'], ['agree.accepted' => 'Please confirm you are 18+, live in Great Britain and accept the terms.', 'skill_answer.required' => 'Answer the skill question to claim your ticket.']);
         $u = $r->user();
         if ($reason = $u->isBlockedFromPlay()) {
             throw ValidationException::withMessages(['account' => $reason]);

@@ -64,6 +64,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/account/profile', [PlayerController::class, 'updateProfile'])->middleware('throttle:profile');
     Route::put('/account/password', [PlayerController::class, 'updatePassword'])->middleware('throttle:password');
     Route::put('/account/play-limits', [PlayerController::class, 'playLimits']);
+    Route::post('/account/close', [PlayerController::class, 'closeAccount'])->middleware('throttle:5,1');
 
     Route::post('/checkout', [PlayerController::class, 'checkout'])->middleware('throttle:checkout');
     Route::get('/orders/{reference}', [PlayerController::class, 'showOrder']);

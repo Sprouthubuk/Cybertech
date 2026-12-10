@@ -491,13 +491,13 @@ class AdminController extends Controller
             $q->where('tier', $tier);
         }
 
-        return ['players' => $q->limit(200)->get()->map(fn ($u) => ['id' => $u->id, 'username' => $u->username, 'name' => $u->name, 'email' => $u->email, 'tier' => $u->tier, 'points' => $u->points, 'wallet_pence' => $u->wallet_pence, 'tickets' => $u->tickets_count, 'spent_pence' => (int) $u->spent_pence, 'suspended' => (bool) $u->suspended_at, 'joined' => $u->created_at->toIso8601String()])];
+        return ['players' => $q->limit(200)->get()->map(fn ($u) => ['id' => $u->id, 'username' => $u->username, 'name' => $u->name, 'email' => $u->email, 'tier' => $u->tier, 'points' => $u->points, 'wallet_pence' => $u->wallet_pence, 'tickets' => $u->tickets_count, 'spent_pence' => (int) $u->spent_pence, 'suspended' => (bool) $u->suspended_at, 'closed' => (bool) $u->closed_at, 'joined' => $u->created_at->toIso8601String()])];
     }
 
     public function player(User $user)
     {
         return [
-            'player' => Present::user($user) + ['suspended' => (bool) $user->suspended_at, 'joined' => $user->created_at->toIso8601String()],
+            'player' => Present::user($user) + ['suspended' => (bool) $user->suspended_at, 'closed_at' => $user->closed_at?->toIso8601String(), 'joined' => $user->created_at->toIso8601String()],
             'orders' => $user->orders()->with('items.competition', 'user')->latest()->limit(20)->get()->map(fn ($o) => $this->orderRow($o)),
             'transactions' => $user->walletTransactions()->latest()->limit(20)->get(),
             'claims' => $user->claims()->with(['ticket', 'competition', 'user'])->latest()->get()->map(fn ($c) => Present::claim($c)),

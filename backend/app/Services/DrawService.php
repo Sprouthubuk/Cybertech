@@ -42,6 +42,12 @@ class DrawService
         if ($comp->draw?->drawn_at) {
             throw new RuntimeException('This competition has already been drawn.');
         }
+        // Terms 7.2: a drop can't close early within 3 days of first being published, even if it sells out.
+        $earliest = $comp->earliestCloseAt();
+        if ($earliest && $earliest->isFuture() && (! $comp->closes_at || $comp->closes_at->gt(now()))) {
+            $from = $comp->closes_at && $comp->closes_at->lt($earliest) ? $comp->closes_at : $earliest;
+            throw new RuntimeException('Drops can\'t close early within 3 days of first being published, so this one can\'t be drawn until '.$from->copy()->timezone('Europe/London')->format('D j M Y, g:ia').'.');
+        }
         // Don't close on someone who is on the payment page right now: their entries would be refused.
         $paying = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->where('order_items.competition_id', $comp->id)->where('orders.status', 'pending')

@@ -81,10 +81,10 @@ const rapidBundles = rapid[0]?.bundles ?? [];
           <p class="sub" style="margin:0">{free.subtitle}</p>
         </div>
         <div class="stack" style="gap:14px">
-          <div class="between lbl"><span>DRAW CLOSES IN</span><span style="color:var(--ink)">UNLIMITED ENTRIES</span></div>
+          <div class="between lbl"><span>DRAW CLOSES IN</span><span style="color:var(--ink)">UP TO {num(free.entry_limit ?? 0)} ENTRIES</span></div>
           <Countdown until={free.closes_at} tone="green" small />
           <a href={`/competitions/${free.slug}`} class="btn btn-lg bg">CLAIM FREE TICKET</a>
-          <span class="mut" style="font-size:13px;text-align:center">One free entry per account. 18+ only.</span>
+          <span class="mut" style="font-size:13px;text-align:center">One free entry per account. 18+ and GB residents only.</span>
         </div>
       </section>
     )}

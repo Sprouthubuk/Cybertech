@@ -6,79 +6,81 @@ const { slug } = Astro.props;
 const s = Astro.locals.settings;
 const expiryDays = s.credit_expiry_days ?? 28;
 type Section = [string, string];
-const pages: Record<string, { title: string; sections: Section[] }> = {
-  terms: {
-    title: 'Terms & conditions',
-    sections: [
-      ['1. The promoter', `Competitions are run by ${s.company_name} (company no. ${s.company_number}, registered office ${s.registered_address}) ("we", "us"). Contact: ${s.support_email} or by post to ${s.postal_address}.`],
-      ['2. Eligibility', 'Entrants must be 18 or over and resident in the United Kingdom. We may ask for proof of age and identity before releasing a prize. Employees of the promoter and their households may not enter.'],
-      ['3. How to enter', 'Paid entries are bought online. Every competition also offers a free postal entry route (see the Free postal entry rules), which is treated equally to paid entries.'],
-      ['4. Skill question', 'Every competition includes a multiple-choice skill question in line with section 14(3) of the Gambling Act 2005. Entries with an incorrect answer are not valid, are not entered into the draw or instant-win allocation, and are not refunded.'],
-      ['5. Ticket allocation & codes', 'Ticket numbers are allocated at random from the remaining pool once payment is confirmed. Each entry receives a unique encrypted code sealed to one ticket number. Instant-win numbers are fixed before a competition opens.'],
-      ['6. Instant wins (The Safe)', 'Each Safe entry is issued as a Security Keycard. Scratching the keycard reveals whether the code holds an instant prize. Site-credit prizes are added to your wallet automatically; physical prizes are claimed from your account.'],
-      ['7. Draws', 'Main draws take place live on stream on the published date, or earlier if every ticket sells. Draws run on RaffleLabs Verity: a fingerprint of the draw seed is published when the competition goes live, the winner is picked using a future public drand randomness round, and the seed is revealed afterwards so results can be independently checked on the verify page. Uncapped competitions are drawn when their countdown ends.'],
-      ['8. Site credit', `Site credit has no cash value, cannot be transferred or withdrawn, and can only be used on CyberTech Vaults. Site credit can only be used alongside a card payment for at least one ticket in the same order. Instant-win credit expires ${expiryDays} days after it is issued; the expiry date is shown in your wallet.`],
-      ['9. Vault Clearance', 'Points are earned on paid entries at the published rate. Tier bonuses are paid as site credit once per tier. Early-access windows and Gold-only drops are offered at our discretion. We may change the scheme with reasonable notice.'],
-      ['10. Prizes', 'Prizes are as described. Where hardware specifications are marked "to be confirmed", the final specification will be of equal or greater value. A cash alternative is offered where stated. Winners must claim within 30 days of being notified.'],
-      ['11. Responsible play', 'You can set spend limits, take a break or self-exclude from your account. We may limit or close accounts where we have concerns about wellbeing or misuse.'],
-      ['12. Liability & changes', '[To be confirmed by the promoter\'s solicitor before launch.]'],
-      ['13. Governing law', 'These terms are governed by the laws of Scotland. [To be confirmed by the promoter\'s solicitor.]'],
-    ],
-  },
+// The competition terms, privacy policy, cookie policy and website terms are Sprintlaw's final documents,
+// used word for word (tools/legal/build.py turns the Word files into these HTML files).
+import termsHtml from '../content/legal/competition-terms.html?raw';
+import privacyHtml from '../content/legal/privacy.html?raw';
+import cookiesHtml from '../content/legal/cookies.html?raw';
+import websiteTermsHtml from '../content/legal/website-terms.html?raw';
+const legal: Record<string, { title: string; html: string }> = {
+  terms: { title: 'Competition terms and conditions', html: termsHtml },
+  privacy: { title: 'Privacy policy', html: privacyHtml },
+  cookies: { title: 'Cookie policy', html: cookiesHtml },
+  'website-terms': { title: 'Website terms of use', html: websiteTermsHtml },
+};
+const postal = s.postal_entry_address ?? 'CyberTech Vaults, PO Box 312, SELBY, YO8 1FT';
+const support = s.support_email ?? 'support@cybertechvaults.co.uk';
+const mail = `<a href="mailto:${support}">${support}</a>`;
+// The guides below follow clauses 5, 13 and 18 of the competition terms. If those clauses change, update these too.
+const pages: Record<string, { title: string; intro?: string; sections: Section[] }> = {
   'postal-entry': {
     title: 'Free postal entry',
+    intro: 'You can enter any paid competition for free by post. Free postal entries are entered into the draw on exactly the same basis as paid entries: they are allocated a random ticket number from the same pool of numbers, they have the same chance of winning the main prize and the same chance of winning any instant win prize, and they count towards the same ticket caps.',
     sections: [
-      ['How to enter by post', `Send an unenclosed postcard (first or second class post) to: ${s.postal_entry_address}.`],
-      ['Include', 'Your full name, the email address on your CyberTech Vaults account, phone number, the name of the competition, and your answer to its skill question.'],
-      ['Rules', 'One entry per postcard. Postcards must arrive before the competition closes. Postal entries receive one ticket each, allocated at random, and are treated the same as paid entries. Illegible or incomplete postcards will not be entered.'],
+      ['1. You need an account', 'You must already have a CyberTech Vaults account before you send a postal entry, and be 18 or over and resident in Great Britain (England, Scotland or Wales).'],
+      ['2. Send a postcard or letter', `Send an unenclosed postcard, or a letter in an envelope, by ordinary first or second class post to: <b>${postal}</b>.`],
+      ['3. Include these details, written clearly', '<ul><li>Your full name</li><li>Your date of birth</li><li>Your residential address</li><li>The email address registered to your account</li><li>A contact telephone number</li><li>The name of the competition you are entering</li><li>Your answer to the skill question for that competition</li></ul>'],
+      ['4. Make sure it arrives in time', 'Your entry must be received by us no later than <b>48 hours before the closing time</b> of the competition shown on its page. You can post an entry from the moment a competition is published on the website, including during any early access period for Silver and Gold members.'],
+      ['One entry per postcard or letter', 'Each postcard or letter counts as one entry into one competition. To enter more than once, or to enter more than one competition, send a separate postcard or letter for each entry. Several entries in one envelope will be treated as a single entry. Postal entries are subject to the same per-person entry limits as paid entries, and we will not enter them beyond the per-person limit or beyond the ticket cap.'],
+      ['What happens next', 'We check the PO Box and load postal entries into the draw system on each working day. When your entry is loaded it is allocated a random ticket number in the same way as a paid entry, and the ticket number is added to your account. If the ticket number matches an instant win number, you win that instant win prize.'],
+      ['Entries we can’t accept', 'Postal entries that are received after the cut-off or after the competition has sold out, that are illegible or incomplete, that give an incorrect answer to the skill question, or that are not linked to a valid account will not be entered. Proof of posting is not proof of receipt. We do not accept hand-delivered entries, and we cannot return postal entries.'],
+      ['No purchase needed', 'You pay only the ordinary cost of postage. We do not charge anything for a postal entry and you do not need to buy anything.'],
+      ['Full rules', 'This is a guide to clause 5 of our <a href="/competition-terms#5-how-to-enter-free-postal-entry">competition terms and conditions</a>, which apply to every postal entry.'],
     ],
   },
   'responsible-play': {
     title: 'Responsible play',
+    intro: 'Our competitions are a form of entertainment and should not be seen as a way to make money or solve financial problems. Our player protections follow the principles of the DCMS Voluntary Code of Good Practice for Prize Draw Operators.',
     sections: [
-      ['Stay in control', 'Only spend what you can afford. Competitions are entertainment, not a way to make money.'],
-      ['Your tools', 'From My Vault > Responsible play you can set a monthly spend limit, take a break for 24 hours to 30 days, or self-exclude for 6 months or more.'],
-      ['Get support', 'BeGambleAware (begambleaware.org) and GamCare (gamcare.org.uk, 0808 8020 133) offer free, confidential help 24/7.'],
-    ],
-  },
-  privacy: {
-    title: 'Privacy policy',
-    sections: [
-      ['Who we are', `${s.company_name} is the data controller for personal data collected on this site. Contact: ${s.support_email}. We are registered with the Information Commissioner's Office (ICO) under registration number ZC323878.`],
-      ['What we collect', 'Account details (name, email, date of birth, username), order and entry history, delivery details and ID documents for prize claims, winner photos you choose to share, and technical data needed to run the site securely.'],
-      ['Why', 'To run competitions, verify age and identity, deliver prizes, meet legal obligations, prevent fraud and, if you opt in, send drop alerts.'],
-      ['Payments', `Card payments are processed by ${s.gateway}. We never see or store your full card number.`],
-      ['Sharing', 'With payment, hosting, email and delivery providers acting on our behalf. Winner usernames and codes are published on results pages.'],
-      ['Your rights', 'You can access, correct or delete your data, object to marketing, and complain to the ICO. [Retention periods to be confirmed.]'],
-    ],
-  },
-  cookies: {
-    title: 'Cookies',
-    sections: [
-      ['Essential cookies', 'We use a secure session cookie to keep you logged in and a basket cookie to remember your selections. These are required for the site to work.'],
-      ['Marketing cookies (only if you accept)', 'If you choose "Accept all", Omnisend (our email and SMS provider) sets cookies such as omnisendAnonymousID, omnisendSessionID and omnisendContactID to recognise your browser, record the pages and drops you view, and show sign-up forms. This lets us send more relevant emails and messages, for example a reminder about a drop you looked at. They last up to 1 year. If you choose "Essential only" they are never set.'],
-      ['Changing your choice', 'Use "Cookie settings" at the bottom of any page to change your choice at any time. Your choice is stored in a cookie called ctv_consent for 6 months.'],
-      ['Analytics', '[None at launch beyond the Omnisend page views above.]'],
+      ['Monthly spend limit', `You can set a monthly spend limit on your account, including a limit of £0, from <a href="/account/play-safe">Play safe</a> in your account or by emailing ${mail}. A request to lower a limit takes effect immediately. A request to raise or remove a limit takes effect after a 24-hour cooling-off period, during which your existing limit stays in place. You can cancel a pending increase at any time, and any request to lower your limit cancels a pending increase automatically. We may also set a limit on your account where we have concerns about your spending.`],
+      ['Take a break', 'You can take a break from your account for 24 hours, 3 days, 7 days or 30 days. During a break you will not be able to enter and we will not send you marketing.'],
+      ['Self-exclusion', 'You can self-exclude for 6 months, 1 year or 5 years. A self-exclusion cannot be reversed early. While you are self-excluded you will not be able to enter and we will not send you marketing.'],
+      ['Close your account', `You can close your account permanently from <a href="/account/settings#close">Settings</a> in your account or by emailing ${mail}. Entries already made stay in their draws and any site credit is lost.`],
+      ['Credit cards', `We do not accept credit card payments for Safe competitions or any other competition with instant win prizes: these use a debit-card-only payment page, and we tell you at checkout before you pay. We will not accept more than £250 in credit card payments from any one account in a calendar month across all competitions. If a payment would take you over that limit it will be declined and you will be asked to use another payment method.`],
+      ['Where to get help', 'If you are concerned about your spending, free and confidential help is available from <a href="https://citizensadvice.org.uk" target="_blank" rel="noopener">Citizens Advice</a> (citizensadvice.org.uk), <a href="https://gamcare.org.uk" target="_blank" rel="noopener">GamCare</a> (gamcare.org.uk, 0808 8020 133) and <a href="https://samaritans.org" target="_blank" rel="noopener">Samaritans</a> (samaritans.org, 116 123).'],
+      ['Full rules', 'This is a guide to clause 13 of our <a href="/competition-terms#13-payments-spend-limits-and-responsible-play">competition terms and conditions</a>.'],
     ],
   },
   complaints: {
     title: 'Complaints',
+    intro: 'If something has gone wrong, we want to put it right.',
     sections: [
-      ['How to complain', `Email ${s.support_email} with your order reference. We aim to respond within 5 working days and resolve complaints within 14 days.`],
+      ['How to complain', `Email ${mail} with the email address on your account and details of the issue. If you prefer, you can write to us at ${postal}.`],
+      ['What happens next', 'We will acknowledge your complaint within 5 working days and aim to give you a full response within 28 days.'],
+      ['If we can’t resolve it', 'We are not currently a member of an alternative dispute resolution scheme. If we cannot resolve your complaint, you can bring a claim in the courts. Our terms are governed by the law of England and Wales, and you can bring a claim in the courts of England and Wales. If you live in Scotland you can also bring a claim in the Scottish courts.'],
+      ['Complaints about your personal data', 'If you have a concern about how we have used your personal data, please contact us first and we will do our best to resolve it. You also have the right to complain to the Information Commissioner’s Office at <a href="https://ico.org.uk/make-a-complaint" target="_blank" rel="noopener">ico.org.uk/make-a-complaint</a> or on 0303 123 1113.'],
+      ['Full rules', 'This is a guide to clause 18 of our <a href="/competition-terms#18-complaints">competition terms and conditions</a>.'],
     ],
   },
 };
+const order = ['terms', 'postal-entry', 'responsible-play', 'complaints', 'website-terms', 'privacy', 'cookies'];
+const doc = legal[slug];
 const page = pages[slug];
-const links = Object.entries(pages).map(([k, v]) => [k, v.title]);
+const links = order.map((k) => [k, (legal[k] ?? pages[k]).title]);
 ---
-<Site title={page.title}>
+<Site title={(doc ?? page).title}>
   <div class="wrap pol">
     <nav class="card ch side" aria-label="Policies">{links.map(([k, t]) => <a href={policyUrl(k)} class={k === slug ? 'on' : ''}>{t}</a>)}</nav>
     <article class="card ch stack">
       <span class="lbl ac">POLICIES</span>
-      <h1 style="font-size:34px">{page.title}</h1>
-      {page.sections.map(([h, p]) => <section><h2 style="font-size:18px;margin-bottom:6px">{h}</h2><p class="sub" style="margin:0">{p}</p></section>)}
-      <p class="mut" style="font-size:13px">Last updated {new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}.</p>
+      <h1 style="font-size:34px">{(doc ?? page).title}</h1>
+      {doc ? <div class="legal" set:html={doc.html} /> : (
+        <>
+          {page.intro && <p class="sub lede" style="margin:0">{page.intro}</p>}
+          {page.sections.map(([h, p]) => <section><h2 style="font-size:18px;margin-bottom:6px">{h}</h2><div class="sub body" set:html={p} /></section>)}
+          <p class="mut" style="font-size:13px">Last updated December 2026.</p>
+        </>
+      )}
     </article>
   </div>
 </Site>
@@ -88,4 +90,23 @@ const links = Object.entries(pages).map(([k, v]) => [k, v.title]);
   .side a{padding:10px 12px;color:#C9D6D4;font-family:var(--f-label);font-weight:600;border-left:2px solid transparent}
   .side a.on{color:var(--teal);border-left-color:var(--teal)}
   @media (max-width:900px){.pol{grid-template-columns:1fr}}
+  .lede{font-size:17px;color:var(--ink)}
+  .body :global(ul){margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+  .body :global(a), .legal :global(a){color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+  .legal{color:#C9D6D4;font-size:16px;line-height:1.65;max-width:78ch}
+  .legal :global(h2){font-size:20px;color:var(--ink);margin:30px 0 10px;scroll-margin-top:100px}
+  .legal :global(h3){font-size:16px;color:var(--ink);margin:18px 0 6px}
+  .legal :global(p){margin:0 0 12px}
+  .legal :global(strong){color:var(--ink)}
+  .legal :global(blockquote){margin:0 0 12px;padding:0 0 0 22px;border:0}
+  .legal :global(blockquote p){margin:0 0 6px}
+  .legal :global(ul){margin:0 0 14px;padding-left:22px}
+  .legal :global(li){margin-bottom:6px}
+  .legal :global(li p){margin:0}
+  .legal :global(.tbl){overflow-x:auto;margin:6px 0 18px;border:1px solid var(--line-2)}
+  .legal :global(table){border-collapse:collapse;width:100%;font-size:14px;line-height:1.5}
+  .legal :global(th), .legal :global(td){text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line-3)}
+  .legal :global(th){background:rgba(255,255,255,.04);color:var(--ink)}
+  .legal :global(td p), .legal :global(th p){margin:0}
+  .legal :global(em){color:var(--dim)}
 </style>

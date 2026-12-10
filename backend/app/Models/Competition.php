@@ -26,7 +26,32 @@ class Competition extends Model
             'opens_at' => 'datetime',
             'closes_at' => 'datetime',
             'draw_at' => 'datetime',
+            'published_at' => 'datetime',
         ];
+    }
+
+    /** Days after a drop is first published before it may close early (competition terms 7.2). */
+    public const NO_EARLY_CLOSE_DAYS = 3;
+
+    protected static function booted(): void
+    {
+        // Remember when the drop first went live on the site.
+        static::saving(function (Competition $c) {
+            if ($c->status === 'live' && ! $c->published_at) {
+                $c->published_at = now();
+            }
+        });
+    }
+
+    /**
+     * The earliest the drop may close (and be drawn) before its closing time: 3 days after it was first published,
+     * or after it first opened for entries if that was later. Null when it hasn't been published.
+     */
+    public function earliestCloseAt(): ?Carbon
+    {
+        $from = collect([$this->published_at, $this->opens_at?->copy()->subHours((int) $this->early_access_hours)])->filter()->max();
+
+        return $from ? Carbon::instance($from)->copy()->addDays(self::NO_EARLY_CLOSE_DAYS) : null;
     }
 
     public function tickets(): HasMany { return $this->hasMany(Ticket::class); }

@@ -114,7 +114,7 @@ const socials = Object.entries((s.socials ?? {}) as Record<string, string>).filt
               <label class="fld" data-phone hidden={values.sms_opt_in !== 'on' && !errors.phone}><span class="lbl">UK mobile number</span><input class="inp" type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="07700 900123" value={values.phone} aria-invalid={errors.phone ? 'true' : undefined} />{errors.phone && <span class="err">{errors.phone}</span>}</label>
             </fieldset>
 
-            <label class="check"><input type="checkbox" name="adult" required checked={values.adult === 'on'} /><span>I'm 18 or over and live in the UK.</span></label>
+            <label class="check"><input type="checkbox" name="adult" required checked={values.adult === 'on'} /><span>I'm 18 or over and live in Great Britain (England, Scotland or Wales).</span></label>
             {errors.adult && <span class="err">{errors.adult}</span>}
 
             <input type="hidden" name="source" value={values.source} />
@@ -129,10 +129,10 @@ const socials = Object.entries((s.socials ?? {}) as Record<string, string>).filt
     </main>
 
     <footer class="pl-foot">
-      <span>18+ UK residents only. Play responsibly.</span>
+      <span>18+ and Great Britain residents only. Play responsibly.</span>
       <span>{s.postal_address ?? 'CyberTech Vaults, PO Box 312, Selby, YO8 1FT'}</span>
       <span>© {new Date().getFullYear()} {s.company_name ?? 'CyberTech Vaults Ltd'} · Company no. {s.company_number ?? 'SC906299'} · Registered office {s.registered_address ?? 'Clyde Offices, 48 West George Street, Glasgow, G2 1BP'}</span>
-      <span class="row" style="gap:16px"><a href="/privacy">Privacy</a><a href="/competition-terms">Terms</a><a href="/contact">Contact</a></span>
+      <span class="row" style="gap:16px"><a href="/competition-terms">Competition terms</a><a href="/website-terms">Website terms</a><a href="/privacy">Privacy</a><a href="/cookies">Cookies</a><a href="/contact">Contact</a></span>
     </footer>
   </div>
 </Base>

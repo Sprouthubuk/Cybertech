@@ -57,6 +57,9 @@ const alreadyClaimed = isFree && (c.my_tickets ?? 0) > 0;
 const BOARD_FIRST = 12;
 const canEnter = !c.block && !(isFree && alreadyClaimed);
 const fromPrice = isFree ? 'FREE' : money(c.price_pence);
+// Terms 7.2: a drop can't close early within 3 days of first being published.
+const earlyCloseAt = c.earliest_close_at && new Date(c.earliest_close_at) > new Date() ? dateTime(c.earliest_close_at) : null;
+const earlyClose = `A drop can't close early within 3 days of first being published${earlyCloseAt ? `, so this one won't close before ${earlyCloseAt} even if it sells out` : ''}.`;
 // Prize photos: the main image first, then the gallery (duplicates dropped).
 const photos: string[] = [...new Set([c.image_url ?? '/images/vault-door-square.webp', ...(c.gallery ?? [])].filter(Boolean))];
 const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}, photo ${i + 1} of ${photos.length}` : c.title);
@@ -125,7 +128,7 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
             <form method="post" id="enter" class="card ch stack" style="gap:14px">
               <input type="hidden" name="competition_id" value={c.id} />
               <SkillQuestion name="skill_answer" question={c.skill_question} options={c.skill_options} color="var(--green)" free />
-              <label class="check"><input type="checkbox" name="agree" required /><span>I confirm I am 18 or over and accept the <a href="/competition-terms">terms</a>. One free entry per account.</span></label>
+              <label class="check"><input type="checkbox" name="agree" required /><span>I confirm I am 18 or over and resident in Great Britain, and I accept the <a href="/competition-terms" target="_blank">competition terms</a>. One free entry per account.</span></label>
               <button class="btn btn-lg bg" disabled={!!c.block}>{user ? 'CLAIM MY FREE TICKET' : 'LOG IN TO CLAIM FREE TICKET'}</button>
               <span class="mut" style="font-size:13px">{instant.length} instant site-credit drops are hidden in this draw. Credit is added to your wallet automatically.</span>
             </form>
@@ -134,7 +137,7 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
           <>
             <div class="lbl" id="enter">SELECT {c.type === 'vault' ? 'TICKETS' : 'ENTRIES'} · {money(c.price_pence)} EACH</div>
             <BundlePicker c={c} cta={c.type === 'vault' ? 'BREACH THE VAULT' : isSafe ? 'BREACH THE SAFE' : 'OVERRIDE DROP'} />
-            <p class="mut" style="margin:0;font-size:14px">18+ only.{c.max_per_user ? ` Max ${c.max_per_user} entries per person.` : ''} You'll answer the skill question at checkout. Free postal entry available: see <a href="?tab=draw#info">Draw info</a>.{user && user.wallet_pence > 0 ? ` Wallet balance (${money(user.wallet_pence)}) can be applied at checkout.` : ''}</p>
+            <p class="mut" style="margin:0;font-size:14px">18+ only.{c.max_per_user ? ` Max ${c.max_per_user} entries per person.` : ''} You'll answer the skill question at checkout. {earlyClose} No purchase necessary: <a href="/policies/postal-entry">free postal entry</a> available, see <a href="?tab=draw#info">Draw info</a>.{user && user.wallet_pence > 0 ? ` Wallet balance (${money(user.wallet_pence)}) can be applied at checkout.` : ''}</p>
           </>
         )}
       </div>
@@ -192,10 +195,10 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
 
       {tab === 'draw' && (
         <div class="card ch info-grid" style="margin-top:20px">
-          <div><div class="d ac" style="font-size:17px">{c.draw_method ?? 'Live draw'}</div><div class="sub" style="font-size:15px">{isFree ? `One free entry per account, up to ${num(c.entry_limit)} entries in total. Drawn live on stream when the countdown ends, or earlier if every entry is claimed.` : `Drawn live on stream ${c.draw_at ? `on ${date(c.draw_at)}` : 'when the timer ends'}${c.max_tickets ? ` or when all ${num(c.max_tickets)} tickets sell, whichever comes first` : ''}.`}</div></div>
+          <div><div class="d ac" style="font-size:17px">{c.draw_method ?? 'Live draw'}</div><div class="sub" style="font-size:15px">{isFree ? `One free entry per account, up to ${num(c.entry_limit)} entries in total. Drawn live on stream when the countdown ends, or earlier if every entry is claimed.` : `Drawn live on stream ${c.draw_at ? `on ${date(c.draw_at)}` : 'when the timer ends'}${c.max_tickets ? ` or within 24 hours of all ${num(c.max_tickets)} tickets selling, whichever comes first` : ''}.`} {earlyClose} The draw goes ahead whatever the number of tickets sold.</div></div>
           <div><div class="d ac" style="font-size:17px">Verifiable result</div><div class="sub" style="font-size:15px">Drawn on RaffleLabs Verity. The seed behind this drop was locked in when it went live, and the winner comes from a public drand round nobody can know in advance. Anyone can re-check it afterwards. {c.draw?.verity_ref && <><a href={`/verify/${c.draw.verity_ref}`}>{c.draw.verity_ref}</a> · </>}{c.draw?.seed_hash && <>Fingerprint: <span class="code" style="word-break:break-all;font-size:13px">{c.draw.seed_hash}</span></>}</div></div>
-          <div><div class="d ac" style="font-size:17px">Free postal entry</div><div class="sub" style="font-size:15px">Send your name, email, the drop name and your answer to the skill question on an unenclosed postcard to {s.postal_entry_address}. One entry per postcard. <a href="/policies/postal-entry">Full rules</a>.</div></div>
-          <div><div class="d ac" style="font-size:17px">Skill question</div><div class="sub" style="font-size:15px">Every entry must answer a multiple-choice skill question correctly to be valid. Incorrect answers are not entered into the draw.</div></div>
+          <div><div class="d ac" style="font-size:17px">Free postal entry</div><div class="sub" style="font-size:15px">No purchase necessary. You can enter this drop for free by post, with exactly the same chance of winning{isSafe ? ', including the instant wins' : ''}. You need an account first. Send an unenclosed postcard, or a letter in an envelope, by first or second class post to <b>{s.postal_entry_address}</b> with your full name, date of birth, address, account email, phone number, the drop name and your answer to the skill question. It must arrive at least 48 hours before the drop closes. One entry per postcard or letter. <a href="/policies/postal-entry">Full rules</a>.</div></div>
+          <div><div class="d ac" style="font-size:17px">Skill question</div><div class="sub" style="font-size:15px">Every entry must answer a multiple-choice skill question correctly to be valid. Incorrect answers are not entered into the draw. {c.skill_correct_answer ? <>The correct answer to "{c.skill_question}" was <b>{c.skill_correct_answer}</b>.</> : 'We publish the correct answer here once the drop has closed.'}</div></div>
         </div>
       )}
     </section>

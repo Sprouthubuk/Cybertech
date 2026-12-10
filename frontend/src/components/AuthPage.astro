@@ -40,7 +40,7 @@ const isAdmin = Astro.url.pathname.startsWith('/admin');
           {mode === 'join' && (
             <>
               <label class="fld"><span class="lbl">Date of birth</span><input class="inp" type="text" name="date_of_birth" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="\d{2}/\d{2}/\d{4}" autocomplete="bday" required value={values.date_of_birth} data-dob />{errors.date_of_birth && <span class="err">{errors.date_of_birth}</span>}</label>
-              <label class="check"><input type="checkbox" name="agree" required checked={values.agree === 'on'} /><span>I confirm I am 18 or over and a UK resident, and I accept the <a href="/competition-terms">terms</a> and <a href="/privacy">privacy policy</a>.</span></label>
+              <label class="check"><input type="checkbox" name="agree" required checked={values.agree === 'on'} /><span>I confirm I am 18 or over and resident in Great Britain (England, Scotland or Wales), and I accept the <a href="/competition-terms" target="_blank">competition terms</a>, <a href="/website-terms" target="_blank">website terms</a> and <a href="/privacy" target="_blank">privacy policy</a>.</span></label>
               {errors.agree && <span class="err">{errors.agree}</span>}
               <fieldset class="optin">
                 <legend class="lbl">DROP ALERTS (OPTIONAL)</legend>

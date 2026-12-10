@@ -53,7 +53,7 @@ class CompetitionRulesTest extends TestCase
 
     private function buy(User $u, Competition $c, int $qty, int $answer = 0, bool $wallet = false)
     {
-        return $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => $qty, 'skill_answer' => $answer]], 'agree' => true, 'use_wallet' => $wallet]);
+        return $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => $qty, 'skill_answer' => $answer]], 'agree' => true, 'allocate_now' => true, 'use_wallet' => $wallet]);
     }
 
     private function pay(User $u, string $ref)
@@ -75,7 +75,7 @@ class CompetitionRulesTest extends TestCase
     {
         $c = $this->comp();
         $u = $this->player();
-        $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1]], 'agree' => true])->assertStatus(422)->assertJsonValidationErrors('items.0.skill_answer');
+        $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1]], 'agree' => true, 'allocate_now' => true])->assertStatus(422)->assertJsonValidationErrors('items.0.skill_answer');
         $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => 0]], 'agree' => false])->assertStatus(422)->assertJsonValidationErrors('agree');
     }
 
@@ -261,7 +261,7 @@ class CompetitionRulesTest extends TestCase
     {
         $c = $this->comp(['max_per_user' => 5, 'bundles' => []]);
         $u = $this->player();
-        $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 4, 'skill_answer' => 0], ['competition_id' => $c->id, 'quantity' => 4, 'skill_answer' => 0]], 'agree' => true])->assertStatus(422);
+        $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 4, 'skill_answer' => 0], ['competition_id' => $c->id, 'quantity' => 4, 'skill_answer' => 0]], 'agree' => true, 'allocate_now' => true])->assertStatus(422);
     }
 
     public function test_draw_runs_on_verity_and_is_publicly_verifiable(): void
@@ -427,7 +427,7 @@ class CompetitionRulesTest extends TestCase
     {
         $c = $this->comp();
         DiscountCode::create(['code' => 'ONCE', 'type' => 'percent', 'value' => 10, 'max_uses' => 1, 'used' => 0, 'active' => true, 'min_basket_pence' => 0]);
-        $send = fn ($u) => $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 3, 'skill_answer' => 0]], 'discount_code' => 'once', 'agree' => true]);
+        $send = fn ($u) => $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 3, 'skill_answer' => 0]], 'discount_code' => 'once', 'agree' => true, 'allocate_now' => true]);
         $first = $send($this->player())->assertOk();
         $this->assertSame(99, $first->json('order.discount_pence')); // 10% of 999, rounded down
         $send($this->player())->assertStatus(422)->assertJsonValidationErrors('discount_code');
@@ -437,9 +437,9 @@ class CompetitionRulesTest extends TestCase
     {
         $c = $this->comp(['max_tickets' => null]);
         $u = $this->player();
-        $this->actingAs($u)->postJson('/api/checkout', ['items' => array_fill(0, 51, ['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => 0]), 'agree' => true])
+        $this->actingAs($u)->postJson('/api/checkout', ['items' => array_fill(0, 51, ['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => 0]), 'agree' => true, 'allocate_now' => true])
             ->assertStatus(422)->assertJsonValidationErrors('items');
-        $r = $this->actingAs($u)->postJson('/api/checkout', ['items' => array_fill(0, 3, ['competition_id' => $c->id, 'quantity' => 500, 'skill_answer' => 0]), 'agree' => true])->assertOk();
+        $r = $this->actingAs($u)->postJson('/api/checkout', ['items' => array_fill(0, 3, ['competition_id' => $c->id, 'quantity' => 500, 'skill_answer' => 0]), 'agree' => true, 'allocate_now' => true])->assertOk();
         $this->assertSame(500 * 349, $r->json('order.subtotal_pence'));
     }
 

@@ -18,7 +18,7 @@ const p = d.player;
     <div class="card"><span class="lbl">TIER</span><b>{p.tier.tier_name}</b><span class="mut">{num(p.tier.points)} points</span></div>
     <div class="card"><span class="lbl">WALLET</span><b class="ac">{money(p.wallet_pence)}</b></div>
     <div class="card"><span class="lbl">SPENT THIS MONTH</span><b>{money(p.spent_this_month_pence)}</b><span class="mut">Limit: {p.monthly_limit_pence !== null ? money(p.monthly_limit_pence) : 'none'}</span></div>
-    <div class="card"><span class="lbl">STATUS</span><b class={p.suspended ? 'bad' : 'ok'}>{p.suspended ? 'Suspended' : 'Active'}</b><span class="mut">Joined {date(p.joined)}</span></div>
+    <div class="card"><span class="lbl">STATUS</span><b class={p.suspended || p.closed_at ? 'bad' : 'ok'}>{p.closed_at ? `Closed by player ${date(p.closed_at)}` : p.suspended ? 'Suspended' : 'Active'}</b><span class="mut">Joined {date(p.joined)}</span></div>
   </div>
   <div class="g2">
     <section class="card stack" style="gap:6px">

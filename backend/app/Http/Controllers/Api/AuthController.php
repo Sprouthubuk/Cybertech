@@ -83,6 +83,9 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => 'Those details don\'t match an account.']);
         }
+        if ($user->closed_at) {
+            throw ValidationException::withMessages(['email' => 'This account has been closed. If you want to talk to us about it, email '.\App\Models\Setting::get('support_email', 'support@cybertechvaults.co.uk').'.']);
+        }
         if (\App\Support\TwoFactor::enabled($user)) {
             // Password was right; now the code from their authenticator app.
             return ['two_factor' => true, 'challenge' => \App\Http\Controllers\Api\TwoFactorController::challengeFor($user)];

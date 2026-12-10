@@ -1,13 +1,22 @@
 ---
 import Account from '../../layouts/Account.astro';
 import Flash from '../../components/Flash.astro';
-import { api, ApiError } from '../../lib/api';
-const { locals, request, redirect } = Astro;
+import { api, ApiError, TOKEN_COOKIE } from '../../lib/api';
+const { locals, request, redirect, cookies } = Astro;
+let closeError: string | null = null;
 let error: string | null = null;
 let ok: string | null = Astro.url.searchParams.get('ok');
 if (request.method === 'POST') {
   const f = Object.fromEntries((await request.formData()).entries()) as Record<string, string>;
-  try {
+  if (f.action === 'close') {
+    try {
+      await api('/account/close', { token: locals.token, body: { password: f.close_password, confirm: (f.confirm ?? '').trim().toUpperCase() } });
+      cookies.delete(TOKEN_COOKIE, { path: '/' });
+      return redirect('/closed-account');
+    } catch (e) {
+      closeError = e instanceof ApiError ? e.first : 'Could not close your account. Please try again.';
+    }
+  } else try {
     if (f.action === 'password') {
       await api('/account/password', { method: 'PUT', token: locals.token, body: { current_password: f.current_password, password: f.password, password_confirmation: f.password_confirmation } });
       return redirect('/account/settings?ok=Password+updated');
@@ -56,5 +65,18 @@ const a = u.delivery_address ?? {};
     </div>
     <button class="btn bo" style="align-self:flex-start">UPDATE PASSWORD</button>
   </form>
+  {!u.is_admin && (
+    <form method="post" id="close" class="card ch stack" onsubmit="return confirm('Close your account permanently? You will be signed out and won\'t be able to sign back in.')">
+      <input type="hidden" name="action" value="close" />
+      <h2 style="font-size:20px">CLOSE YOUR ACCOUNT</h2>
+      <p class="sub" style="margin:0">You can close your account permanently at any time. Entries you've already made stay in their draws (we'll still contact you if you win), any site credit in your wallet is lost, and we'll stop all marketing. If you just want time away, you can <a href="/account/play-safe">take a break or self-exclude</a> instead. You can also close your account by emailing <a href={`mailto:${locals.settings?.support_email ?? 'support@cybertechvaults.co.uk'}`}>{locals.settings?.support_email ?? 'support@cybertechvaults.co.uk'}</a>.</p>
+      {closeError && <div class="alert alert-err chs">{closeError}</div>}
+      <div class="g2">
+        <label class="fld"><span class="lbl">Your password</span><input class="inp" type="password" name="close_password" autocomplete="current-password" required /></label>
+        <label class="fld"><span class="lbl">Type CLOSE to confirm</span><input class="inp" name="confirm" autocomplete="off" required pattern="[Cc][Ll][Oo][Ss][Ee]" placeholder="CLOSE" /></label>
+      </div>
+      <button class="btn bd" style="align-self:flex-start">CLOSE MY ACCOUNT</button>
+    </form>
+  )}
 </Account>
 <style>.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:640px){.g2{grid-template-columns:1fr}}</style>

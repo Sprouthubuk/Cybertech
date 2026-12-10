@@ -35,6 +35,7 @@ class User extends Authenticatable
             'pending_limit_at' => 'datetime',
             'self_excluded_until' => 'datetime',
             'suspended_at' => 'datetime',
+            'closed_at' => 'datetime',
             'delivery_address' => 'array',
         ];
     }
@@ -51,6 +52,7 @@ class User extends Authenticatable
 
     public function isBlockedFromPlay(): ?string
     {
+        if ($this->closed_at) return 'This account has been closed.';
         if ($this->suspended_at) return 'Your account is suspended. Please contact support.';
         if ($this->self_excluded_until && $this->self_excluded_until->isFuture()) return 'You are self-excluded until '.$this->self_excluded_until->format('j M Y').'.';
         if ($this->cooling_off_until && $this->cooling_off_until->isFuture()) return 'You are on a cooling-off break until '.$this->cooling_off_until->format('j M Y H:i').'.';

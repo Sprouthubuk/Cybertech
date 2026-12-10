@@ -48,6 +48,7 @@ const used = u.monthly_limit_pence ? Math.min(100, Math.round((u.spent_this_mont
     <h2 style="font-size:20px">SELF-EXCLUSION</h2>
     {u.self_excluded_until && new Date(u.self_excluded_until) > new Date() ? <div class="alert alert-info chs">Self-excluded until {dateTime(u.self_excluded_until)}.</div> : <div class="sub">Block yourself from playing for 6 months or longer. This can't be reversed early.</div>}
     <div class="row">{[[6, '6 months'], [12, '1 year'], [60, '5 years']].map(([m, l]) => <button class="btn btn-sm bd" name="months" value={m}>{l}</button>)}</div>
+    <span class="mut" style="font-size:14px">Want to leave for good? You can <a href="/account/settings#close">close your account</a> instead.</span>
   </form>
   <div class="card ch sub">Need to talk? <a href="https://www.begambleaware.org" target="_blank" rel="noopener">BeGambleAware</a> and <a href="https://www.gamcare.org.uk" target="_blank" rel="noopener">GamCare</a> offer free, confidential support.</div>
 </Account>

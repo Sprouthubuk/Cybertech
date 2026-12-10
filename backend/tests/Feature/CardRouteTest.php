@@ -73,7 +73,7 @@ class CardRouteTest extends TestCase
             'skill_question' => 'Q?', 'skill_options' => ['A', 'B', 'C'], 'skill_answer' => 0,
         ]);
         $u = $this->player();
-        $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => $c->skill_answer]], 'agree' => true])
+        $this->actingAs($u)->postJson('/api/checkout', ['items' => [['competition_id' => $c->id, 'quantity' => 1, 'skill_answer' => $c->skill_answer]], 'agree' => true, 'allocate_now' => true])
             ->assertStatus(422)->assertJsonValidationErrors('payment');
         $this->assertSame(0, Order::query()->where('user_id', $u->id)->count());
     }

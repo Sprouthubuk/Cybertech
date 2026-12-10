@@ -5,11 +5,11 @@ const s = Astro.locals.settings ?? {};
   <div class="in">
     <div class="stack brand" style="gap:12px">
       <img decoding="async" src="/images/logo-mark-white.webp" alt="CyberTech Vaults" width="44" height="56" />
-      <span class="mut" style="font-size:14px">CyberTech Vaults Ltd. UK prize competitions for gamers. 18+ only. Play responsibly.</span>
+      <span class="mut" style="font-size:14px">CyberTech Vaults Ltd. Prize competitions for gamers. 18+ and Great Britain residents only. Play responsibly.</span>
     </div>
     <nav aria-label="Competitions"><span>COMPETITIONS</span><a href="/competitions?type=vault">Vault Drops</a><a href="/competitions?type=safe">The Safe</a><a href="/competitions?type=rapid">Rapid Extraction</a><a href="/winners">Winners Archive</a><a href="/results">Draw results</a></nav>
-    <nav aria-label="Help"><span>HELP</span><a href="/how-it-works">How it works &amp; FAQs</a><a href="/policies/postal-entry">Free postal entry</a><a href="/contact">Contact us</a><a href="/results#verify">Verify a code</a></nav>
-    <nav aria-label="Legal"><span>PLAY SAFE</span><a href="/account/play-safe">Spend limits &amp; self-exclusion</a><a href="/policies/responsible-play">Responsible play</a><a href="/competition-terms">Terms &amp; conditions</a><a href="/privacy">Privacy policy</a><a href="/cookies">Cookies</a><a href="/cookies" data-cookie-settings>Cookie settings</a></nav>
+    <nav aria-label="Help"><span>HELP</span><a href="/how-it-works">How it works &amp; FAQs</a><a href="/policies/postal-entry">Free postal entry</a><a href="/contact">Contact us</a><a href="/policies/complaints">Complaints</a><a href="/results#verify">Verify a code</a></nav>
+    <nav aria-label="Legal"><span>PLAY SAFE</span><a href="/account/play-safe">Spend limits &amp; self-exclusion</a><a href="/policies/responsible-play">Responsible play</a><a href="/competition-terms">Competition terms</a><a href="/website-terms">Website terms</a><a href="/privacy">Privacy policy</a><a href="/cookies">Cookie policy</a><a href="/cookies" data-cookie-settings>Cookie settings</a></nav>
   </div>
   <div class="base">
     <span>© {new Date().getFullYear()} {s.company_name ?? 'CyberTech Vaults Ltd'} · {s.postal_address ?? 'CyberTech Vaults, PO Box 312, Selby, YO8 1FT'} · Company no. {s.company_number ?? 'SC906299'}, registered office {s.registered_address ?? 'Clyde Offices, 48 West George Street, Glasgow, G2 1BP'}</span>
