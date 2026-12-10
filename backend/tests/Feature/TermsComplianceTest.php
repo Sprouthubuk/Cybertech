@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\DrawService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -84,5 +85,35 @@ class TermsComplianceTest extends TestCase
         $this->assertSame(0, $u->tokens()->count());
         $this->assertNotNull($u->isBlockedFromPlay());
         $this->postJson('/api/auth/login', ['email' => $u->email, 'password' => 'secret123'])->assertStatus(422)->assertJsonValidationErrors('email');
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->create(['is_admin' => true, 'admin_role' => 'owner']);
+    }
+
+    public function test_gold_only_drops_must_be_free_draws(): void
+    {
+        $c = $this->comp(['status' => 'draft', 'opens_at' => null]);
+        $this->actingAs($this->admin())->putJson("/api/admin/competitions/{$c->id}", ['gold_only' => true])
+            ->assertStatus(422)->assertJsonValidationErrors('gold_only');
+    }
+
+    public function test_tier_bonus_credit_expires_like_other_site_credit(): void
+    {
+        $u = User::factory()->create();
+        $tx = app(\App\Services\WalletService::class)->adjust($u, 200, 'tier_bonus', 'Silver clearance unlocked');
+        $this->assertNotNull($tx->expires_at);
+        $this->assertEqualsWithDelta(now()->addDays(28)->timestamp, $tx->expires_at->timestamp, 5);
+    }
+
+    public function test_changing_the_draw_time_emails_entrants(): void
+    {
+        Notification::fake();
+        $c = $this->comp(['published_at' => now()->subDays(5), 'draw_at' => now()->addDays(5)]);
+        $u = User::factory()->create();
+        \App\Models\Ticket::query()->create(['competition_id' => $c->id, 'user_id' => $u->id, 'number' => 1, 'code' => 'CTV-TEST-0000-0001', 'is_valid' => true]);
+        $this->actingAs($this->admin())->putJson("/api/admin/competitions/{$c->id}", ['draw_at' => now()->addDay()->startOfMinute()->toIso8601String()])->assertOk();
+        Notification::assertSentTo($u, \App\Notifications\DrawTimeChanged::class);
     }
 }
