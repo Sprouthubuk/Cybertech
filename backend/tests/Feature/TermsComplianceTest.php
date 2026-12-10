@@ -92,10 +92,20 @@ class TermsComplianceTest extends TestCase
         return User::factory()->create(['is_admin' => true, 'admin_role' => 'owner']);
     }
 
+    /** What the admin form sends when saving a drop, with some fields changed. */
+    private function form(Competition $c, array $change): array
+    {
+        return $change + [
+            'type' => $c->type, 'title' => $c->title, 'price_pence' => $c->price_pence, 'max_tickets' => $c->max_tickets,
+            'status' => $c->status, 'closes_at' => $c->closes_at?->toIso8601String(), 'draw_at' => $c->draw_at?->toIso8601String(),
+            'skill_question' => $c->skill_question, 'skill_options' => $c->skill_options, 'skill_answer' => $c->skill_answer,
+        ];
+    }
+
     public function test_gold_only_drops_must_be_free_draws(): void
     {
         $c = $this->comp(['status' => 'draft', 'opens_at' => null]);
-        $this->actingAs($this->admin())->putJson("/api/admin/competitions/{$c->id}", ['gold_only' => true])
+        $this->actingAs($this->admin())->putJson("/api/admin/competitions/{$c->id}", $this->form($c, ['gold_only' => true]))
             ->assertStatus(422)->assertJsonValidationErrors('gold_only');
     }
 
@@ -113,7 +123,7 @@ class TermsComplianceTest extends TestCase
         $c = $this->comp(['published_at' => now()->subDays(5), 'draw_at' => now()->addDays(5)]);
         $u = User::factory()->create();
         \App\Models\Ticket::query()->create(['competition_id' => $c->id, 'user_id' => $u->id, 'number' => 1, 'code' => 'CTV-TEST-0000-0001', 'is_valid' => true]);
-        $this->actingAs($this->admin())->putJson("/api/admin/competitions/{$c->id}", ['draw_at' => now()->addDay()->startOfMinute()->toIso8601String()])->assertOk();
+        $this->actingAs($this->admin())->putJson("/api/admin/competitions/{$c->id}", $this->form($c, ['draw_at' => now()->addDay()->startOfMinute()->toIso8601String()]))->assertOk();
         Notification::assertSentTo($u, \App\Notifications\DrawTimeChanged::class);
     }
 }

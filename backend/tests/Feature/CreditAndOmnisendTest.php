@@ -50,7 +50,8 @@ class CreditAndOmnisendTest extends TestCase
         $bonus = $w->adjust($u, 200, 'tier_bonus', 'Silver');
         $this->assertTrue($promo->expires_at->between(now()->addDays(28)->addHour()->subMinute(), now()->addDays(28)->addHour()->addMinute()));
         $this->assertTrue($safe->expires_at->between(now()->addDays(28)->subMinute(), now()->addDays(28)->addMinute()));
-        $this->assertNull($bonus->expires_at);
+        // Terms 9.2(b) and 10.3: tier credit expires after 28 days too.
+        $this->assertTrue($bonus->expires_at->between(now()->addDays(28)->subMinute(), now()->addDays(28)->addMinute()));
 
         // £3 spend: the Safe credit expires first (issued an hour earlier), so £3 of it; the rest untouched.
         $w->adjust($u, -300, 'purchase', 'Order');
@@ -64,7 +65,7 @@ class CreditAndOmnisendTest extends TestCase
         $u = $this->player();
         $w = app(WalletService::class);
         $promo = $w->adjust($u, 200, 'instant_win', 'Free draw win', null, WalletService::PROMO);
-        $w->adjust($u, 300, 'tier_bonus', 'Silver');
+        $w->adjust($u, 300, 'refund', 'Card refund to wallet'); // refunded money never expires
 
         $this->travel(27)->days(); // 24h left: reminder due
         $this->artisan('ctv:credit-expiry')->assertSuccessful();
