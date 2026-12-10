@@ -270,6 +270,10 @@ class AdminController extends Controller
                     throw ValidationException::withMessages([$k => "$label can't change once a drop is live: the draw is fixed to it. Close this drop and create a new one."]);
                 }
             }
+            // The form only shows minutes, so a closing time within the same minute is "unchanged" (keeps the exact one).
+            if (! empty($data['closes_at']) && $competition->closes_at && Carbon::parse($data['closes_at'])->startOfMinute()->eq($competition->closes_at->copy()->startOfMinute())) {
+                unset($data['closes_at']);
+            }
             if (! empty($data['closes_at']) && $competition->closes_at && ! Carbon::parse($data['closes_at'])->eq($competition->closes_at)) {
                 $new = Carbon::parse($data['closes_at']);
                 if ($new->lt($competition->closes_at)) {
