@@ -54,7 +54,26 @@ const user = locals.user!;
         <!-- SAFE -->
         <section class="safe-col">
           <div class="burst" data-burst></div>
-          <img decoding="async" src="/images/safe-front.webp" alt="The Safe" class="safe door-idle" data-safe />
+          <div class="vault idle" data-vault role="img" aria-label="The Safe">
+            <img decoding="async" src="/images/safe-front.webp" alt="" class="v-body" />
+            <div class="v-cavity">
+              <div class="v-rays"></div>
+              <div class="v-glow"></div>
+              <div class="v-prize" data-prize>
+                <img decoding="async" data-prize-img alt="" hidden />
+                <b class="v-chip" data-prize-chip hidden></b>
+              </div>
+            </div>
+            <div class="v-door" data-door>
+              <div class="v-face"></div>
+              <div class="v-dial" data-dial></div>
+              <div class="v-scan"></div>
+              <div class="v-seam"></div>
+              <div class="v-edge"></div>
+              <div class="v-back"><span></span><span></span><span></span></div>
+            </div>
+            <canvas class="v-sparks" data-sparks></canvas>
+          </div>
           <p class="visually-hidden" role="status" data-sr></p>
           <div class="result chs" data-result-panel hidden>
             <span class="lbl" data-result-kicker>BREACH RESULT</span>
@@ -91,7 +110,6 @@ const user = locals.user!;
     const canvas = stage.querySelector<HTMLCanvasElement>('[data-foil]')!;
     const label = stage.querySelector<HTMLElement>('[data-foil-label]')!;
     const btn = stage.querySelector<HTMLButtonElement>('[data-scratch-btn]')!;
-    const safe = stage.querySelector<HTMLImageElement>('[data-safe]')!;
     const burst = stage.querySelector<HTMLElement>('[data-burst]')!;
     const log = stage.querySelector<HTMLOListElement>('[data-log]')!;
     const panel = stage.querySelector<HTMLElement>('[data-result-panel]')!;
@@ -132,6 +150,38 @@ const user = locals.user!;
     });
     btn.addEventListener('click', () => reveal());
 
+    const vault = stage.querySelector<HTMLElement>('[data-vault]')!;
+    const sparks = stage.querySelector<HTMLCanvasElement>('[data-sparks]')!;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const wait = (ms: number) => sleep(calm ? 0 : ms);
+    const phase = (name: string) => { vault.className = `vault ${name}`; };
+
+    // A short burst of teal, white and gold sparks from the open vault.
+    function fireSparks() {
+      if (calm) return;
+      const r = vault.getBoundingClientRect();
+      sparks.width = r.width * devicePixelRatio; sparks.height = r.height * devicePixelRatio;
+      const c = sparks.getContext('2d')!; c.scale(devicePixelRatio, devicePixelRatio);
+      const cx = r.width * 0.6, cy = r.height * 0.5;
+      const cols = ['#00F4C8', '#7CFFE6', '#FFFFFF', '#FFD66B'];
+      const ps = Array.from({ length: 140 }, () => {
+        const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 7;
+        return { x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3, life: 1, size: 1 + Math.random() * 2.6, col: cols[(Math.random() * cols.length) | 0] };
+      });
+      const tick = () => {
+        c.clearRect(0, 0, r.width, r.height);
+        let alive = 0;
+        for (const p of ps) {
+          if (p.life <= 0) continue;
+          alive++; p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.vx *= 0.985; p.life -= 0.012;
+          c.globalAlpha = Math.max(p.life, 0); c.fillStyle = p.col; c.shadowColor = p.col; c.shadowBlur = 8;
+          c.beginPath(); c.arc(p.x, p.y, p.size, 0, Math.PI * 2); c.fill();
+        }
+        if (alive) requestAnimationFrame(tick); else c.clearRect(0, 0, r.width, r.height);
+      };
+      requestAnimationFrame(tick);
+    }
+
     async function reveal() {
       if (done) return;
       done = true;
@@ -144,35 +194,49 @@ const user = locals.user!;
 
       log.lastElementChild?.remove();
       addLog('Keycard scratched & verified', 'ok');
-      safe.className = 'safe door-decrypt';
-      addLog('Decrypting keycard code…');
+      addLog('Scanning operator credentials…');
+      phase('scan');
 
+      // Ask the server while the scanner runs.
       let data: any = null;
-      if (stage!.dataset.revealed === '1') data = { ticket: { instant_win: stage!.dataset.result ? JSON.parse(stage!.dataset.result) : null } };
-      else {
-        try {
-          const res = await fetch(`/api/tickets/${encodeURIComponent(code)}/reveal`, { method: 'POST' });
-          data = await res.json();
-          if (!res.ok) throw new Error(data.message);
-        } catch (e) {
-          addLog('Connection lost. Refresh to try again.', 'bad');
-          return;
-        }
+      const ask = (async () => {
+        if (stage!.dataset.revealed === '1') return { ticket: { instant_win: stage!.dataset.result ? JSON.parse(stage!.dataset.result) : null } };
+        const res = await fetch(`/api/tickets/${encodeURIComponent(code)}/reveal`, { method: 'POST' });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.message);
+        return body;
+      })();
+      await wait(1500);
+      try { data = await ask; } catch {
+        phase('idle');
+        addLog('Connection lost. Refresh to try again.', 'bad');
+        return;
       }
-      await sleep(1400);
-      addLog('Bypassing safe bolts…');
-      safe.className = 'safe door-unlock';
-      await sleep(1300);
-
       const win = data.ticket.instant_win;
+
+      addLog('Credentials accepted. Spinning the dial…');
+      phase('dial');
+      await wait(1900);
+
       const title = panel.querySelector<HTMLElement>('[data-result-title]')!;
       const sub = panel.querySelector<HTMLElement>('[data-result-sub]')!;
       const kicker = panel.querySelector<HTMLElement>('[data-result-kicker]')!;
-      const img = panel.querySelector<HTMLImageElement>('[data-result-img]')!;
       if (win) {
-        safe.className = 'safe door-open';
+        addLog('Bolts retracting…');
+        phase('unlock');
+        await wait(900);
+        // Fill the vault with the prize before the door swings.
+        const pImg = vault.querySelector<HTMLImageElement>('[data-prize-img]')!;
+        const chip = vault.querySelector<HTMLElement>('[data-prize-chip]')!;
+        if (win.prize_type === 'credit') { chip.textContent = '£' + (win.value_pence / 100).toFixed(win.value_pence % 100 ? 2 : 0); chip.hidden = false; }
+        else if (win.image_url) { pImg.src = win.image_url; pImg.hidden = false; }
+        else { chip.textContent = 'WIN'; chip.hidden = false; }
+        phase('open');
         burst.classList.add('go');
+        await wait(700);
+        fireSparks();
         addLog('BREACH SUCCESSFUL', 'ok');
+        await wait(1500);
         kicker.textContent = 'SAFE BREACHED · INSTANT WIN';
         kicker.className = 'lbl ok';
         title.textContent = win.prize_name;
@@ -184,10 +248,11 @@ const user = locals.user!;
           wallet.textContent = '£' + ((now + win.value_pence) / 100).toFixed(2);
           wallet.closest('.wallet')?.classList.add('bump');
         }
-        if (win.image_url) { img.src = win.image_url; img.hidden = false; }
       } else {
-        safe.className = 'safe door-locked';
-        addLog('Safe held. No instant win on this keycard.');
+        addLog('Dial rejected. Safe held.', 'bad');
+        phase('denied');
+        await wait(1600);
+        addLog('No instant win on this keycard.');
         kicker.textContent = 'SAFE HELD';
         title.textContent = 'No instant win this time';
         sub.textContent = 'This code is still in the main draw.';
@@ -219,23 +284,79 @@ const user = locals.user!;
   .scratch canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
   .foil-label{position:absolute;pointer-events:none;font-family:var(--f-label);font-weight:700;font-size:15px;letter-spacing:.18em;color:#1A2226;transition:opacity .3s}
   .safe-col{position:relative;display:flex;align-items:center;justify-content:center;min-height:540px;overflow:hidden}
-  .safe{width:100%;max-width:520px;height:auto;position:relative;z-index:1}
-  .door-idle{animation:breathe 3.2s ease-in-out infinite}
-  @keyframes breathe{0%,100%{filter:drop-shadow(0 0 18px rgba(0,244,200,.25))}50%{filter:drop-shadow(0 0 42px rgba(0,244,200,.55))}}
-  .door-decrypt{animation:jitter .12s linear infinite;filter:drop-shadow(0 0 36px rgba(30,143,255,.6))}
-  @keyframes jitter{25%{transform:translate(1px,-1px)}50%{transform:translate(-1px,1px)}75%{transform:translate(1px,1px)}}
-  .door-unlock{animation:spin 1.3s cubic-bezier(.6,0,.2,1) forwards;filter:drop-shadow(0 0 60px rgba(0,244,200,.9))}
-  @keyframes spin{40%{transform:scale(1.04)}70%{transform:scale(.98)}100%{transform:scale(1.06)}}
-  .door-open{animation:open .9s cubic-bezier(.5,0,.2,1) forwards}
-  @keyframes open{from{transform:scale(1.06);opacity:1;filter:drop-shadow(0 0 60px rgba(0,244,200,.9)) brightness(1.2)}to{transform:scale(1.35);opacity:0;filter:drop-shadow(0 0 120px #00F4C8) brightness(2)}}
-  .door-locked{animation:shake .5s ease-in-out 2;filter:drop-shadow(0 0 40px rgba(255,90,90,.6))}
-  @keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  /* The Safe. Door rectangle in the artwork (633x900): x 150-605, y 95-845. */
+  .vault{--L:23.7%;--T:10.56%;--W:71.88%;--H:83.33%;position:relative;width:min(100%,430px);aspect-ratio:633/900;perspective:1600px;z-index:1}
+  .v-body{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .v-cavity,.v-door{position:absolute;left:var(--L);top:var(--T);width:var(--W);height:var(--H)}
+  .v-cavity{overflow:hidden;border-radius:6px;background:
+      radial-gradient(60% 45% at 55% 50%,rgba(0,244,200,.28),transparent 70%),
+      linear-gradient(90deg,#05090b 0%,#0b1418 18%,#0e1a1f 50%,#0b1418 82%,#05090b 100%);
+    box-shadow:inset 0 0 0 6px #1a2328,inset 0 0 0 9px #0a0f12,inset 0 0 80px 20px #000;opacity:0;transition:opacity .4s}
+  .v-cavity::before{content:"";position:absolute;inset:8% 10%;border:1px solid rgba(0,244,200,.18);box-shadow:inset 0 0 40px rgba(0,244,200,.12)}
+  .v-cavity::after{content:"";position:absolute;left:10%;right:10%;top:64%;height:3px;background:linear-gradient(90deg,transparent,rgba(0,244,200,.55),transparent);box-shadow:0 0 18px rgba(0,244,200,.6)}
+  .v-rays{position:absolute;inset:-40%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(0,244,200,.16) 0deg 6deg,transparent 6deg 18deg);mask:radial-gradient(circle,#000 10%,transparent 55%);opacity:0}
+  .v-glow{position:absolute;left:50%;top:50%;width:70%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.85),rgba(0,244,200,.55) 30%,transparent 68%);opacity:0;filter:blur(6px)}
+  .v-prize{position:absolute;left:50%;top:40%;width:62%;translate:-50% -50%;display:flex;align-items:center;justify-content:center;opacity:0}
+  .v-prize img{max-width:100%;max-height:220px;object-fit:contain;filter:drop-shadow(0 0 22px rgba(0,244,200,.7))}
+  .v-chip{display:grid;place-items:center;width:150px;aspect-ratio:1;border-radius:50%;font-family:var(--f-display);font-size:42px;color:#04120f;
+    background:radial-gradient(circle at 35% 30%,#fff,#7cffe6 30%,#00c9a5 60%,#007a66);box-shadow:0 0 0 6px rgba(0,244,200,.25),0 0 60px rgba(0,244,200,.8),inset 0 -8px 16px rgba(0,0,0,.25)}
+  .v-door{transform-origin:0% 50%;transform-style:preserve-3d;transition:transform 2.1s cubic-bezier(.25,.05,.15,1)}
+  .v-face,.v-back{position:absolute;inset:0;backface-visibility:hidden;border-radius:4px}
+  .v-face{background:url(/images/safe-front.webp) 84.27% 63.33%/139.12% 120% no-repeat}
+  .v-back{transform:rotateY(180deg);background:linear-gradient(90deg,#11191d,#1c272c 40%,#11191d);box-shadow:inset 0 0 0 10px #0b1114,inset 0 0 60px #000;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center}
+  .v-back span{width:62%;height:16px;border-radius:8px;background:linear-gradient(180deg,#56656b,#2a3438);box-shadow:0 2px 0 #000}
+  .v-edge{position:absolute;left:100%;top:0;width:7%;height:100%;transform-origin:0 50%;transform:rotateY(90deg);background:linear-gradient(90deg,#2b373c,#4c5a60 50%,#20292d)}
+  .v-dial{position:absolute;left:34.95%;top:33.87%;width:38.68%;height:23.47%;border-radius:50%;background:url(/images/safe-front.webp) 67.61% 48.2%/359.66% 511.36% no-repeat;backface-visibility:hidden;-webkit-mask:radial-gradient(circle,#000 93%,transparent 100%);mask:radial-gradient(circle,#000 93%,transparent 100%)}
+  .v-scan{position:absolute;left:74.3%;top:35.3%;width:15.4%;height:11.3%;overflow:hidden;opacity:0;backface-visibility:hidden}
+  .v-scan::after{content:"";position:absolute;left:0;right:0;height:18%;background:linear-gradient(180deg,transparent,rgba(124,255,230,.95),transparent);box-shadow:0 0 14px #00F4C8}
+  .v-seam{position:absolute;right:-1px;top:3%;bottom:3%;width:3px;background:#bffff3;box-shadow:0 0 12px #00F4C8,0 0 28px #00F4C8;opacity:0;backface-visibility:hidden}
+  .v-sparks{position:absolute;inset:-10%;width:120%;height:120%;pointer-events:none;z-index:3}
+
+  .vault.idle .v-body,.vault.idle .v-face{animation:breathe 3.2s ease-in-out infinite}
+  @keyframes breathe{0%,100%{filter:drop-shadow(0 0 14px rgba(0,244,200,.22))}50%{filter:drop-shadow(0 0 34px rgba(0,244,200,.5))}}
+  /* 1. scanner sweeps the handprint */
+  .vault.scan .v-scan{opacity:1;background:rgba(0,244,200,.12)}
+  .vault.scan .v-scan::after{animation:vsweep .75s ease-in-out infinite alternate}
+  @keyframes vsweep{from{top:-18%}to{top:100%}}
+  .vault.scan .v-face{filter:drop-shadow(0 0 30px rgba(30,143,255,.55))}
+  /* 2. dial spins with weight */
+  .vault.dial .v-dial,.vault.unlock .v-dial,.vault.open .v-dial{animation:vdial 1.9s cubic-bezier(.45,0,.2,1) forwards}
+  @keyframes vdial{0%{rotate:0deg}55%{rotate:-300deg}75%{rotate:-250deg}100%{rotate:-450deg}}
+  .vault.dial .v-face,.vault.unlock .v-face{filter:drop-shadow(0 0 40px rgba(0,244,200,.6)) brightness(1.08)}
+  /* 3. bolts release: a heavy clunk, light leaks round the seam */
+  .vault.unlock{animation:vclunk .5s cubic-bezier(.3,0,.2,1) 2}
+  @keyframes vclunk{0%,100%{translate:0 0}30%{translate:0 3px}60%{translate:0 -1px}}
+  .vault.unlock .v-seam,.vault.open .v-seam{opacity:1;animation:vseam .9s ease-in forwards}
+  @keyframes vseam{from{opacity:.2;width:2px}to{opacity:1;width:6px}}
+  .vault.unlock .v-dial{rotate:-450deg}
+  /* 4. the door swings open on its hinges and the vault lights up */
+  .vault.open .v-cavity{opacity:1}
+  .vault.open .v-door{transform:rotateY(-112deg)}
+  .vault.open .v-seam{animation:none;opacity:0;transition:opacity .4s .4s}
+  .vault.open .v-dial{rotate:-450deg;animation:none}
+  .vault.open .v-rays{animation:vrays 9s linear infinite,vfadein .8s .6s forwards}
+  @keyframes vrays{to{rotate:360deg}}
+  .vault.open .v-glow{animation:vflash 1.4s .5s ease-out forwards}
+  @keyframes vflash{0%{opacity:0;scale:.4}35%{opacity:1;scale:1.25}100%{opacity:.55;scale:1}}
+  .vault.open .v-prize{animation:vrise 1.2s .9s cubic-bezier(.2,.9,.2,1.2) forwards}
+  @keyframes vrise{from{opacity:0;translate:-50% 0%;scale:.55}to{opacity:1;translate:-50% -50%;scale:1}}
+  .vault.open .v-prize .v-chip{animation:vfloat 3s 2.2s ease-in-out infinite}
+  @keyframes vfloat{50%{translate:0 -8px}}
+  @keyframes vfadein{to{opacity:1}}
+  .vault.open .v-body{filter:drop-shadow(0 0 60px rgba(0,244,200,.55))}
+  /* no win: dial slips back, lights go red, door rattles but holds */
+  .vault.denied .v-dial{animation:vslip 1.2s cubic-bezier(.4,0,.2,1) forwards}
+  @keyframes vslip{0%{rotate:-450deg}40%{rotate:-470deg}100%{rotate:0deg}}
+  .vault.denied .v-face,.vault.denied .v-body{filter:drop-shadow(0 0 40px rgba(255,70,70,.65)) saturate(.6) hue-rotate(-150deg) brightness(.9)}
+  .vault.denied .v-door{animation:vrattle .45s ease-in-out .5s 2}
+  @keyframes vrattle{30%{transform:rotateY(-4deg)}60%{transform:rotateY(1deg)}}
+  @media (prefers-reduced-motion:reduce){.vault *,.vault{animation:none!important;transition:none!important}}
   .burst{position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(0,244,200,.8),transparent 65%);opacity:0;pointer-events:none}
   .burst.go{animation:burst 1.2s ease-out both}
   @keyframes burst{from{opacity:.9;transform:scale(.3)}to{opacity:0;transform:scale(2.2)}}
   .wallet.bump{animation:bump .9s ease-out}
   @keyframes bump{30%{transform:scale(1.12);box-shadow:0 0 24px rgba(0,244,200,.6)}100%{transform:none}}
-  .result{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:24px 28px;background:rgba(5,7,8,.94);border:1px solid var(--teal);max-width:420px}
+  .result{position:absolute;z-index:4;bottom:0;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:24px 28px;background:rgba(5,7,8,.94);border:1px solid var(--teal);max-width:420px}
   .result img{max-height:140px;object-fit:contain}
   .result.reveal{animation:rev .7s cubic-bezier(.2,.8,.2,1) both}
   @keyframes rev{from{opacity:0;transform:scale(.85) translateY(20px)}to{opacity:1;transform:none}}
