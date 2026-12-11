@@ -2,9 +2,10 @@
 /**
  * Live draw screen for the stream (add it to OBS as a Browser Source, 1920x1080). Polls the draw every 2 seconds:
  * countdown to the close, then "entries locked" and a spinning ticket reel while Verity waits for its drand round,
- * then the reel stops on the winning ticket. The reel is presentation only: the winner comes from the committed
+ * then the reel stops on the winning ticket and the 3D vault opens on the prize. The reel and the vault are presentation only: the winner comes from the committed
  * drand round, and the screen just shows what the draw engine recorded.
- *   ?bg=transparent  no background, for overlaying on a camera
+ *   ?bg=transparent  no background, for overlaying on a camera (shows the prize picture instead of the 3D vault)
+ *   ?replay          play the reveal again for a draw that has already happened
  */
 import Base from '../../layouts/Base.astro';
 import { api, ApiError } from '../../lib/api';
@@ -24,7 +25,11 @@ const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.ur
       <span class="ld-ref code" data-ref>{state.verity_ref}</span>
     </header>
     <section class="ld-mid">
-      {state.image_url && <img src={state.image_url} alt="" class="ld-img" />}
+      <div class="ld-stage" data-stage3d={transparent ? 'off' : 'on'}>
+        {state.image_url && <img src={state.image_url} alt="" class="ld-img" />}
+        <canvas data-vault-canvas aria-hidden="true"></canvas>
+        {state.image_url && <img src={state.image_url} alt="" class="ld-prize" data-prize-dom />}
+      </div>
       <div class="ld-panel">
         <span class="lbl" data-kicker>&nbsp;</span>
         <div class="ld-big" data-big>&nbsp;</div>
@@ -42,6 +47,7 @@ const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.ur
   </main>
 </Base>
 <script>
+  import type { Vault } from '../../lib/vault/scene';
   const root = document.querySelector<HTMLElement>('[data-live]')!;
   const slug = root.dataset.live!;
   const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
@@ -50,7 +56,36 @@ const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.ur
   let state = JSON.parse(root.dataset.state!);
   let offset = 0; // server clock minus this machine's clock
   let spinning: number | null = null;
-  let revealed = false;
+  let revealed = false, landed = false;
+  // The 3D vault: waits while entries are open, turns its wheel while the draw runs, opens on the prize when the winner lands.
+  const stage3d = $('[data-stage3d]'), cv = $<HTMLCanvasElement>('[data-vault-canvas]'), prizeImg = root.querySelector<HTMLImageElement>('[data-prize-dom]');
+  let vault: Vault | null = null, vShown = 'idle';
+  const vaultTo = (want: 'idle' | 'spin' | 'win' | 'lose', animate: boolean) => {
+    if (!vault || want === vShown) return;
+    const from = vShown; vShown = want;
+    if (want === 'win') { vault.setPrize(prizeImg ? { kind: 'image', label: '' } : { kind: 'text', label: 'WON', sub: 'VAULT BREACHED' }); if (animate) vault.resolve(true); else vault.finish(true); }
+    else if (want === 'lose') vault.finish(false);
+    else {
+      if (from !== 'idle') vault.reset();
+      if (want === 'spin') setTimeout(() => { if (vShown === 'spin') vault?.spin(); }, from === 'idle' ? 0 : 1100);
+    }
+  };
+  (async () => {
+    if (stage3d.dataset.stage3d !== 'on' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    try {
+      const probe = document.createElement('canvas'); if (!probe.getContext('webgl2')) return;
+      const [{ createVault }] = await Promise.all([import('../../lib/vault/scene'), (document as any).fonts?.load('700 100px Oxanium').catch(() => {})]);
+      const v = createVault(cv, {
+        onPrizeAnchor(x, y, size, visible) {
+          if (!prizeImg) return;
+          prizeImg.style.opacity = String(visible);
+          if (visible > 0) { const w = size * 1.75; prizeImg.style.width = prizeImg.style.height = w + 'px'; prizeImg.style.transform = `translate(${x - w / 2}px, ${y - w / 2}px)`; }
+        },
+      });
+      await v.ready; v.warm(); v.start(); vault = v; stage3d.classList.add('live');
+      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); vault = null; stage3d.classList.remove('live'); });
+    } catch { vault = null; }
+  })();
   const fmt = (s: number) => {
     s = Math.max(0, Math.floor(s));
     const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
@@ -86,12 +121,12 @@ const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.ur
     const remaining = s.closes_at ? (Date.parse(s.closes_at) - now()) / 1000 : 0;
     win.hidden = true;
     if (s.phase === 'open') {
-      spin(false); setDigits(0);
+      spin(false); setDigits(0); vaultTo('idle', true);
       kicker.textContent = 'ENTRIES CLOSE IN';
       big.textContent = fmt(remaining);
       sub.textContent = `${s.valid_entries.toLocaleString('en-GB')} valid entries${s.max_tickets ? ` of ${s.max_tickets.toLocaleString('en-GB')}` : ''}`;
     } else if (s.phase === 'drawing' || s.phase === 'closing' || s.phase === 'redraw') {
-      spin(true);
+      spin(true); vaultTo('spin', true);
       kicker.textContent = s.phase === 'redraw' ? 'REDRAW · ENTRIES LOCKED' : 'ENTRIES LOCKED';
       const left = s.seconds_to_round ?? null;
       big.textContent = left !== null && left > 0 ? `DRAWING IN ${fmt(left)}` : 'DRAWING NOW';
@@ -100,12 +135,21 @@ const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.ur
       kicker.textContent = 'VAULT BREACHED';
       big.textContent = 'WINNING TICKET';
       sub.textContent = `Drawn ${s.beacon_round ? `from drand round ${s.beacon_round} ` : ''}out of ${s.valid_entries.toLocaleString('en-GB')} valid entries. Anyone can re-check it at the address below.`;
-      if (!revealed) { revealed = true; await land(s.winner.ticket, spinning !== null || new URLSearchParams(location.search).has('replay')); }
+      if (!revealed) {
+        revealed = true;
+        const animate = spinning !== null || new URLSearchParams(location.search).has('replay');
+        // wait for the vault on a straight page load so the replay or the open vault is not missed
+        if (!vault && stage3d.dataset.stage3d === 'on') for (let i = 0; i < 16 && !vault; i++) await new Promise((r) => setTimeout(r, 250));
+        vaultTo('win', animate);
+        await land(s.winner.ticket, animate);
+        landed = true;
+      }
+      if (!landed) return; // the name appears once the last digit has stopped
       $('[data-handle]').textContent = s.winner.handle;
       $('[data-code]').textContent = s.winner.code;
       win.hidden = false;
     } else if (s.phase === 'unawarded') {
-      spin(false);
+      spin(false); vaultTo('lose', false);
       kicker.textContent = 'DRAW COMPLETE';
       big.textContent = 'PRIZE NOT AWARDED';
       sub.textContent = 'The winner forfeited and no redraw was possible. Full record on the verify page.';
@@ -117,7 +161,7 @@ const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.ur
       if (r.ok) {
         const next = (await r.json()).data;
         offset = Date.parse(next.server_time) - Date.now();
-        if (next.phase !== 'drawn') revealed = false;
+        if (next.phase !== 'drawn') { revealed = false; landed = false; }
         state = next;
       }
     } catch { /* keep showing the last state; try again */ }
@@ -129,13 +173,21 @@ const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.ur
 </script>
 <style>
   :global(body.tr){background:transparent!important}
-  .ld{min-height:100vh;display:flex;flex-direction:column;gap:3vh;padding:4vh 5vw;box-sizing:border-box;background:radial-gradient(ellipse at 50% 40%,rgba(0,244,200,.08),transparent 60%)}
+  .ld{min-height:100vh;display:flex;flex-direction:column;gap:1.5vh;padding:3vh 4vw;box-sizing:border-box;background:radial-gradient(ellipse at 50% 40%,rgba(0,244,200,.08),transparent 60%)}
   .ld-top{display:flex;align-items:center;gap:2vw}
   .ld-logo{height:9vh;width:auto}
   .ld-title{font-size:clamp(28px,4.4vw,72px);line-height:1.05;letter-spacing:.02em}
   .ld-ref{margin-left:auto;font-size:clamp(14px,1.4vw,22px)}
-  .ld-mid{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4vw;align-items:center}
-  .ld-img{width:100%;max-height:58vh;object-fit:contain;filter:drop-shadow(0 0 40px rgba(0,244,200,.25))}
+  .ld-mid{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:3vw;align-items:center}
+  .ld-stage{position:relative;width:100%;height:70vh;display:flex;align-items:center;justify-content:center}
+  .ld-img{width:100%;max-height:58vh;object-fit:contain;filter:drop-shadow(0 0 40px rgba(0,244,200,.25));transition:opacity .8s}
+  .ld-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .8s;mix-blend-mode:screen;pointer-events:none;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent),linear-gradient(0deg,transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;
+    mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent),linear-gradient(0deg,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
+  .ld-stage[data-stage3d="off"] canvas,.ld-stage[data-stage3d="off"] .ld-prize{display:none}
+  .ld-stage.live canvas{opacity:1}
+  .ld-stage.live .ld-img{opacity:0}
+  .ld-prize{position:absolute;left:0;top:0;width:0;height:0;object-fit:contain;opacity:0;pointer-events:none;will-change:transform,opacity;filter:drop-shadow(0 0 26px rgba(0,244,200,.55)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
   .ld-panel{display:flex;flex-direction:column;gap:2.4vh;align-items:flex-start}
   .ld-panel .lbl{font-size:clamp(14px,1.4vw,24px);color:var(--teal)}
   .ld-big{font-family:var(--f-display);font-weight:700;font-size:clamp(36px,5.6vw,104px);line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -148,5 +200,5 @@ const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.ur
   .ld-win .code{font-size:clamp(16px,1.6vw,28px)}
   .ld-sub{margin:0;color:var(--sub);font-size:clamp(16px,1.5vw,26px);max-width:44ch}
   .ld-foot{display:flex;justify-content:space-between;gap:2vw;flex-wrap:wrap;font-size:clamp(13px,1.1vw,20px)}
-  @media (max-width:800px){.ld-mid{grid-template-columns:1fr}.ld-img{max-height:30vh}}
+  @media (max-width:800px){.ld-mid{grid-template-columns:1fr}.ld-img{max-height:30vh}.ld-stage{height:40vh}}
 </style>

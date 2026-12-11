@@ -170,11 +170,13 @@ const POSE: Record<string, Pose> = {
   unlock: { tx: 0.12, ty: 0, tz: 0.1, yaw: -10, pitch: 2, w: 2.3, h: 3.0 },
   open: { tx: -0.2, ty: -0.05, tz: 0.2, yaw: 17, pitch: 4, w: 3.5, h: 3.7 },
   prize: { tx: -0.1, ty: -0.04, tz: 0.3, yaw: 9, pitch: 3, w: 3.0, h: 3.3 },
+  spin: { tx: 0.05, ty: -0.02, tz: 0.1, yaw: -13, pitch: 3, w: 2.55, h: 3.45 },
   held: { tx: -0.03, ty: -0.04, tz: -0.3, yaw: -14, pitch: 4, w: 2.85, h: 3.62 },
 };
 const CAM: Record<string, [number, string][]> = {
   idle: [[0, 'idle']],
   scan: [[0, 'idle'], [0.9, 'scan']],
+  spin: [[0, 'spin']],
   win: [[0, 'scan'], [0.7, 'dial'], [2.25, 'dial'], [3.3, 'unlock'], [5.5, 'open'], [7.5, 'prize']],
   lose: [[0, 'scan'], [0.7, 'dial'], [1.7, 'dial'], [3.0, 'held']],
 };
@@ -479,14 +481,15 @@ export function createVault(canvas: HTMLCanvasElement, opts: VaultOptions = {}) 
   let useBloom = true;
 
   // ---------- state ----------
-  type Phase = 'idle' | 'scan' | 'win' | 'lose';
+  type Phase = 'idle' | 'scan' | 'spin' | 'win' | 'lose';
   let phase: Phase = 'idle', t = 0, clock = 0, fired = 0, pendingResult: { win: boolean } | null = null, quiet = false;
-  let W = 1, H = 1, shake = 0, px = 0, py = 0, tpx = 0, tpy = 0, kick = 0, nudge = 0, closing = 0;
+  let W = 1, H = 1, shake = 0, px = 0, py = 0, tpx = 0, tpy = 0, kick = 0, nudge = 0, closing = 0, trans = 0, wheelBase = 0, wheelNow = 0;
   const cur = { swing: 0, interior: 0, alarm: 0 }, from = { swing: 0, interior: 0, alarm: 0 }; const poseFrom: Pose = { ...POSE.idle };
   const ev = (e: VaultEvent) => { if (opts.onEvent) opts.onEvent(e); };
   const wp = (o: THREE.Object3D) => o.getWorldPosition(V());
   const EVENTS: Record<Phase, [number, () => void, boolean?][]> = {
     idle: [],
+    spin: [],
     scan: [[0.05, () => ev('scan')]],
     win: [
       [0.02, () => ev('granted')], [0.4, () => ev('dial')],
@@ -523,6 +526,12 @@ export function createVault(canvas: HTMLCanvasElement, opts: VaultOptions = {}) 
     if (phase === 'scan') {
       scanA = seg(t, 0.15, 0.4); scanG = 0.6 + 0.4 * Math.sin(t * 9);
       scanBar.position.y = 0.16 + 0.19 * Math.sin(t * 4.4);
+    } else if (phase === 'spin') {
+      // the draw is running: the wheel turns steadily until a result arrives
+      const turns = 0.5 * (t + 0.8 * Math.exp(-t / 0.8) - 0.8);
+      wheelA = -TAU * turns; chase = turns % 1; dialGlow = 1.5 + 0.4 * Math.sin(t * 3);
+      scanA = seg(t, 0.1, 0.4); scanG = 0.7 + 0.4 * Math.sin(t * 7); scanBar.position.y = 0.16 + 0.19 * Math.sin(t * 3.6);
+      extLevel = 1.05 + 0.2 * Math.sin(t * 2.2);
     } else if (phase === 'win') {
       scanG = lerp(1.6, 0.35, seg(t, 0, 0.8)); scanA = 1 - seg(t, 0, 0.3);
       const sp = seg(t, 0.4, 2.2);
@@ -551,12 +560,13 @@ export function createVault(canvas: HTMLCanvasElement, opts: VaultOptions = {}) 
       const k = eio(closing); swing = from.swing * k; interior = from.interior * seg(closing, 0.35, 1); alarm = from.alarm * closing; power.fill(interior);
       (Object.keys(pose) as (keyof Pose)[]).forEach((key) => { pose[key] = lerp(POSE.idle[key], poseFrom[key], k); });
     }
+    if (trans > 0) { const k = eio(trans); (Object.keys(pose) as (keyof Pose)[]).forEach((key) => { pose[key] = lerp(pose[key], poseFrom[key], k); }); }
     cur.swing = swing; cur.interior = interior; cur.alarm = alarm;
     if (phase === 'idle' && nudge > 0) { wheelA = 0.22 * nudge * Math.sin(nudge * 22); scanG += nudge * 1.2; }
     // door
     pivot.rotation.y = -THREE.MathUtils.degToRad(swing) + rattle * 0.006;
     pivot.position.z = HZ + unseat * 0.045;
-    wheel.rotation.z = wheelA; gear.rotation.z = -wheelA * 0.5;
+    wheelNow = wheelBase + wheelA; wheel.rotation.z = wheelNow; gear.rotation.z = -wheelNow * 0.5;
     bolts.forEach((b, i) => { b.position.x = PW / 2 + 0.04 - bolt[i] * 0.2; bars[i].position.x = 0.36 - bolt[i] * 0.2; });
     // lights and neon
     for (const n of neons) {
@@ -623,6 +633,7 @@ export function createVault(canvas: HTMLCanvasElement, opts: VaultOptions = {}) 
     while (fired < list.length && t >= list[fired][0]) { const e = list[fired++]; if (!quiet || e[2]) e[1](); }
     if (phase === 'scan' && pendingResult && t >= 1.35) { phase = pendingResult.win ? 'win' : 'lose'; pendingResult = null; t = 0; fired = 0; }
     shake = Math.max(0, shake - dt * 1.5); kick = Math.max(0, kick - dt * 5); nudge = Math.max(0, nudge - dt * 1.6);
+    trans = Math.max(0, trans - dt / 0.9);
     if (closing > 0) { closing = Math.max(0, closing - dt / 0.9); if (closing === 0 && from.swing > 0) { ev('doorstop'); shake = Math.max(shake, 0.3); } }
     if (phase === 'win' && t > 4.4 && !quiet && Math.random() < dt * 14) motes.emit(V().set(rnd(0.6), rFloor + Math.random() * 2.4, rz + rnd(0.6)), V().set(rnd(0.03), 0.05 + Math.random() * 0.08, rnd(0.03)), TEAL, 0.5, 0.016 + Math.random() * 0.02, 3 + Math.random() * 2, 0, 0);
     sparks.update(dt); smoke.update(dt); motes.update(dt);
@@ -675,16 +686,22 @@ export function createVault(canvas: HTMLCanvasElement, opts: VaultOptions = {}) 
     /** Shut the safe and get ready for another keycard. */
     reset() {
       if (phase === 'win' || phase === 'lose') { from.swing = cur.swing; from.interior = cur.interior; from.alarm = cur.alarm; Object.assign(poseFrom, pose); closing = 1; }
-      phase = 'idle'; t = 0; fired = 0; pendingResult = null; sparks.clear(); smoke.clear(); motes.clear();
+      else if (phase === 'spin' || phase === 'scan') { Object.assign(poseFrom, pose); trans = 1; }
+      phase = 'idle'; t = 0; fired = 0; pendingResult = null; wheelBase = 0; sparks.clear(); smoke.clear(); motes.clear();
     },
+    /** Live draw: keep the wheel turning until the result is in. */
+    spin() { if (phase !== 'idle') return; Object.assign(poseFrom, pose); trans = 1; closing = 0; phase = 'spin'; t = 0; fired = 0; },
     scan() { if (phase !== 'idle') return; phase = 'scan'; t = 0; fired = 0; },
-    resolve(win: boolean) { if (phase === 'scan') pendingResult = { win }; else if (phase === 'idle') { phase = win ? 'win' : 'lose'; t = 0; fired = 0; } },
+    resolve(win: boolean) {
+      if (phase === 'scan') pendingResult = { win };
+      else if (phase === 'idle' || phase === 'spin') { Object.assign(poseFrom, pose); trans = 1; wheelBase = phase === 'spin' ? wheelNow % TAU : 0; phase = win ? 'win' : 'lose'; t = 0; fired = 0; }
+    },
     /** Jump straight to the end state (skip, or a keycard that was already scratched). */
     finish(win?: boolean) {
       if (win !== undefined) { phase = win ? 'win' : 'lose'; t = 0; fired = 0; pendingResult = null; }
       else if (phase === 'scan' && pendingResult) { phase = pendingResult.win ? 'win' : 'lose'; pendingResult = null; t = 0; fired = 0; }
       if (phase !== 'win' && phase !== 'lose') return;
-      quiet = true; sparks.clear(); smoke.clear(); shake = 0;
+      quiet = true; sparks.clear(); smoke.clear(); shake = 0; trans = 0; wheelBase = 0;
       const end = END[phase]; if (t < end) step(end - t);
       quiet = false;
     },
