@@ -16,11 +16,13 @@
     "@fontsource/chakra-petch": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/oxanium": "^5.3.0",
-    "astro": "^7.4.13"
+    "astro": "^7.4.13",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@types/node": "^26.6.11",
+    "@types/three": "^0.170.0",
     "typescript": "^6.0.3"
   },
   "overrides": {
