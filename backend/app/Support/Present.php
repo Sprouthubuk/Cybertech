@@ -41,6 +41,8 @@ class Present
             'gold_only' => $c->gold_only,
             'closes_at' => $c->closes_at?->toIso8601String(),
             'draw_at' => $c->draw_at?->toIso8601String(),
+            'postal_cutoff_at' => $c->type === 'free' ? null : $c->postalCutoffAt()?->toIso8601String(),
+            'postal_cutoff_custom_at' => $c->postal_cutoff_at?->toIso8601String(),
             'block' => $c->entryBlockReason($user),
             'featured' => $c->featured,
             'instant_wins_total' => $c->instant_wins_count ?? null,

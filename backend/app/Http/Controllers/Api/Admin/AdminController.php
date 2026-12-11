@@ -237,6 +237,7 @@ class AdminController extends Controller
             'gold_only' => 'boolean',
             'closes_at' => 'nullable|date',
             'draw_at' => 'nullable|date',
+            'postal_cutoff_at' => 'nullable|date',
             'skill_question' => 'required|string|max:255',
             'skill_options' => 'required|array|min:2|max:6',
             'skill_options.*' => 'required|string|max:120',
@@ -252,10 +253,30 @@ class AdminController extends Controller
         ];
     }
 
+    /**
+     * Terms 5.2(d): the postal entry cut-off is never earlier than 24 hours before the close (and can't be after it).
+     * Left blank, a drop uses exactly 24 hours before its close.
+     */
+    private function checkPostalCutoff(array $data, ?Competition $existing = null): void
+    {
+        $cutoff = array_key_exists('postal_cutoff_at', $data) ? $data['postal_cutoff_at'] : $existing?->postal_cutoff_at;
+        $close = $data['closes_at'] ?? $existing?->closes_at;
+        if (! $cutoff || ! $close) return;
+        $cutoff = Carbon::parse($cutoff)->startOfMinute();
+        $close = Carbon::parse($close)->startOfMinute();
+        if ($cutoff->gt($close)) {
+            throw ValidationException::withMessages(['postal_cutoff_at' => 'The postal entry cut-off can\'t be after the drop closes.']);
+        }
+        if ($cutoff->lt($close->copy()->subHours(Competition::POSTAL_CUTOFF_HOURS))) {
+            throw ValidationException::withMessages(['postal_cutoff_at' => 'The postal entry cut-off can\'t be more than 24 hours before the drop closes (competition terms 5.2(d)). Leave it blank to use exactly 24 hours before.']);
+        }
+    }
+
     public function storeCompetition(Request $r)
     {
         $data = $r->validate($this->competitionRules());
         $this->checkGoldOnly($data);
+        $this->checkPostalCutoff($data);
         $data['slug'] = $data['slug'] ?? Str::slug($data['title']).'-'.Str::lower(Str::random(4));
         $data['early_access_hours'] = $data['early_access_hours'] ?? 0;
         $c = DB::transaction(function () use ($data) {
@@ -272,6 +293,7 @@ class AdminController extends Controller
     {
         $data = $r->validate($this->competitionRules($competition));
         $this->checkGoldOnly($data + ['type' => $competition->type]);
+        $this->checkPostalCutoff($data, $competition);
         $oldDrawAt = $competition->draw_at;
         if ($competition->tickets()->exists() && isset($data['max_tickets']) && $data['max_tickets'] < $competition->tickets()->max('number')) {
             throw ValidationException::withMessages(['max_tickets' => 'Max tickets cannot be lower than tickets already issued.']);

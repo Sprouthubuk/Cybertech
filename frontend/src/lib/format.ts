@@ -21,6 +21,8 @@ export function short(iso: string | null | undefined) {
 
 const TZ = 'Europe/London';
 export const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ }) : '');
+/** "Saturday 16 January 2027, 7:30 pm": for times players act on, such as the postal entry cut-off. */
+export const dateTimeLong = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TZ }).replace(' at ', ', ') : '');
 export const dateTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '');
 
 /** ISO -> value for <input type="datetime-local">, in UK time. */

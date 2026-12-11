@@ -6,7 +6,7 @@ import SkillQuestion from '../../components/SkillQuestion.astro';
 import Flash from '../../components/Flash.astro';
 import Prize from '../../components/PrizeTile.astro';
 import { api, ApiError } from '../../lib/api';
-import { money, moneyShort, num, typeLabel, typeColor, date, dateTime, ticketNo } from '../../lib/format';
+import { money, moneyShort, num, typeLabel, typeColor, date, dateTime, dateTimeLong, ticketNo } from '../../lib/format';
 import type { Competition, TicketView } from '../../lib/types';
 
 const { slug } = Astro.params;
@@ -60,6 +60,16 @@ const fromPrice = isFree ? 'FREE' : money(c.price_pence);
 // Terms 9.3: wherever site credit is a prize, say it expires and needs a paid ticket.
 const creditNote = `Site credit prizes expire ${s.credit_expiry_days || 28} days after they're added, have no cash value and can only be used alongside at least one ticket paid by card.`;
 // Terms 7.2: a drop can't close early within 3 days of first being published.
+const postalCutoff = c.postal_cutoff_at ? dateTimeLong(c.postal_cutoff_at) : null;
+// The facts a player needs before entering, in one place (terms 5.2(d) and 12.5).
+const weeks = c.opens_at && c.closes_at ? Math.round((Date.parse(c.closes_at) - Date.parse(c.opens_at)) / 604800000) : 0;
+const facts: [string, string][] = isFree ? [] : ([
+  ['Ticket price', money(c.price_pence)],
+  c.max_tickets ? ['Tickets available', `${num(c.max_tickets)} maximum`] : null,
+  c.closes_at ? ['Closes', `${dateTimeLong(c.closes_at)}${weeks >= 1 ? ` (${weeks}-week draw)` : ''}`] : null,
+  c.cash_alternative_pence ? ['Cash alternative', money(c.cash_alternative_pence)] : null,
+  postalCutoff ? ['Postal entry cut-off', postalCutoff] : null,
+].filter(Boolean) as [string, string][]);
 const earlyCloseAt = c.earliest_close_at && new Date(c.earliest_close_at) > new Date() ? dateTime(c.earliest_close_at) : null;
 const earlyClose = `A drop can't close early within 3 days of first being published${earlyCloseAt ? `, so this one won't close before ${earlyCloseAt} even if it sells out` : ''}.`;
 // Prize photos: the main image first, then the gallery (duplicates dropped).
@@ -120,6 +130,12 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
           {isSafe && <div class="between lbl" style="margin-top:10px"><span>INSTANT WINS STILL SEALED</span><span class="ac">{sealed} / {instant.length}</span></div>}
           {instant.length > 0 && <p class="mut" style="margin:8px 0 0;font-size:13px">{instant.length} instant wins are fixed to ticket numbers out of {num(c.entry_limit)} when the drop goes live, locked in by its published fingerprint.</p>}
         </div>
+
+        {facts.length > 0 && (
+          <dl class="facts card">
+            {facts.map(([k, v]) => <div><dt class="lbl">{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+        )}
 
         {c.block && !(isFree && alreadyClaimed) && <div class="alert alert-info chs">{blockMsg[c.block]}{c.block !== 'closed' && c.block !== 'sold_out' && <> <a href="/tiers">How clearance works</a></>}{c.draw?.drawn_at && <> <a href="/results">See the full result</a></>}</div>}
 
@@ -192,7 +208,7 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
               )}
             </>
           )}
-          {c.cash_alternative_pence && <p class="mut" style="margin:16px 0 0;font-size:14px">Cash alternative: {money(c.cash_alternative_pence)}.</p>}
+          {c.cash_alternative_pence && <p style="margin:16px 0 0;font-size:15px"><b>Cash alternative: {money(c.cash_alternative_pence)}.</b> <span class="mut">The winner can choose this amount in place of the prize.</span></p>}
         </div>
       )}
 
@@ -200,7 +216,7 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
         <div class="card ch info-grid" style="margin-top:20px">
           <div><div class="d ac" style="font-size:17px">{c.draw_method ?? 'Live draw'}</div><div class="sub" style="font-size:15px">{isFree ? `One free entry per account, up to ${num(c.entry_limit)} entries in total. Drawn live on stream when the countdown ends, or earlier if every entry is claimed.` : `Drawn live on stream ${c.draw_at ? `on ${date(c.draw_at)}` : 'when the timer ends'}${c.max_tickets ? ` or within 24 hours of all ${num(c.max_tickets)} tickets selling, whichever comes first` : ''}.`} {earlyClose} The draw goes ahead whatever the number of tickets sold.</div></div>
           <div><div class="d ac" style="font-size:17px">Verifiable result</div><div class="sub" style="font-size:15px">Drawn on RaffleLabs Verity. The seed behind this drop was locked in when it went live, and the winner comes from a public drand round nobody can know in advance. Anyone can re-check it afterwards. {c.draw?.verity_ref && <><a href={`/verify/${c.draw.verity_ref}`}>{c.draw.verity_ref}</a> · </>}{c.draw?.seed_hash && <>Fingerprint: <span class="code" style="word-break:break-all;font-size:13px">{c.draw.seed_hash}</span></>}</div></div>
-          <div><div class="d ac" style="font-size:17px">Free postal entry</div><div class="sub" style="font-size:15px">No purchase necessary. You can enter this drop for free by post, with exactly the same chance of winning{isSafe ? ', including the instant wins' : ''}. You need an account first. Send an unenclosed postcard, or a letter in an envelope, by first or second class post to <b>{s.postal_entry_address}</b> with your full name, date of birth, address, account email, phone number, the drop name and your answer to the skill question. It must arrive at least 48 hours before the drop closes. One entry per postcard or letter. <a href="/policies/postal-entry">Full rules</a>.</div></div>
+          <div><div class="d ac" style="font-size:17px">Free postal entry</div><div class="sub" style="font-size:15px">No purchase necessary. You can enter this drop for free by post, with exactly the same chance of winning{isSafe ? ', including the instant wins' : ''}. You need an account first. Send an unenclosed postcard, or a letter in an envelope, by first or second class post to <b>{s.postal_entry_address}</b> with your full name, date of birth, address, account email, phone number, the drop name and your answer to the skill question. {postalCutoff ? <>It must reach us by the postal entry cut-off: <b>{postalCutoff}</b>.</> : 'It must reach us by the postal entry cut-off shown on this page.'} We load every postal entry received by the cut-off before the draw. One entry per postcard or letter. <a href="/policies/postal-entry">Full rules</a>.</div></div>
           <div><div class="d ac" style="font-size:17px">Skill question</div><div class="sub" style="font-size:15px">Every entry must answer a multiple-choice skill question correctly to be valid. Incorrect answers are not entered into the draw. {c.skill_correct_answer ? <>The correct answer to "{c.skill_question}" was <b>{c.skill_correct_answer}</b>.</> : 'We publish the correct answer here once the drop has closed.'}</div></div>
         </div>
       )}
@@ -283,6 +299,10 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
   .thumb img{max-width:100%;max-height:100%;object-fit:contain}
   @media (max-width:760px){.gal{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}}
   .h1{font-size:clamp(34px,4vw,52px);line-height:1.02;text-transform:uppercase}
+  .facts{margin:0;padding:14px 18px;display:grid;gap:8px}
+  .facts div{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+  .facts dt{font-size:12px;white-space:nowrap}
+  .facts dd{margin:0;text-align:right;font-weight:600;color:var(--ink);font-size:15px}
   .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
   /* Mobile "enter" bar: appears once the entry panel scrolls away. */
   .sbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:none;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(6,9,10,.96);border-top:1px solid var(--line);box-shadow:0 -12px 30px rgba(0,0,0,.5);transform:translateY(110%);transition:transform .25s ease}

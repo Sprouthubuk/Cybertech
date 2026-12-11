@@ -15,7 +15,7 @@ export interface Competition {
   prize_cost_pence?: number | null;
   id: number; type: 'vault' | 'safe' | 'rapid' | 'free'; slug: string; title: string; subtitle: string | null; prize_name?: string | null; image_url: string | null;
   price_pence: number; max_tickets: number | null; sold: number; percent: number | null; bundles: Bundle[]; status: string;
-  opens_at: string | null; opens_for_you_at: string | null; early_access_hours: number; gold_only: boolean; closes_at: string | null; draw_at: string | null;
+  opens_at: string | null; opens_for_you_at: string | null; early_access_hours: number; gold_only: boolean; closes_at: string | null; draw_at: string | null; postal_cutoff_at?: string | null; postal_cutoff_custom_at?: string | null;
   block: null | 'closed' | 'gold_only' | 'locked' | 'sold_out'; featured: boolean; instant_wins_total: number | null; instant_wins_left: number | null;
   description?: string | null; gallery?: string[]; specs?: { k: string; v: string }[]; max_per_user?: number | null; skill_question?: string | null;
   skill_options?: string[]; cash_alternative_pence?: number | null; draw_method?: string; stream_url?: string | null; instant_wins?: InstantWinView[];

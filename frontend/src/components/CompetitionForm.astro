@@ -80,6 +80,10 @@ const specs = (c.specs ?? []).map((s: any) => `${s.k}: ${s.v}`).join('\n');
       <label class="fld"><span class="lbl">Live draw</span><input name="draw_at" type="datetime-local" class="inp" value={local(c.draw_at)} /></label>
     </div>
     <div class="g3">
+      <label class="fld"><span class="lbl">Postal entry cut-off</span><input name="postal_cutoff_at" type="datetime-local" class="inp" value={local(c.postal_cutoff_custom_at)} />
+        <span class="mut" style="font-size:13px">Shown on the drop's page. Leave blank for exactly 24 hours before the close. Under terms 5.2(d) it can't be more than 24 hours before the close.</span></label>
+    </div>
+    <div class="g3">
       <label class="fld"><span class="lbl">Silver &amp; Gold early access</span><select name="early_access_hours" class="inp">{[0, 12, 24, 48].map((h) => <option value={h} selected={(c.early_access_hours ?? 0) === h}>{h ? `${h} hours before public` : 'Off'}</option>)}</select></label>
       <label class="fld"><span class="lbl">Draw method</span><input name="draw_method" class="inp" value={c.draw_method ?? 'Live stream'} /></label>
       <label class="fld"><span class="lbl">Stream URL</span><input name="stream_url" class="inp" value={c.stream_url} /></label>

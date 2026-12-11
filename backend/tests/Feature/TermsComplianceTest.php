@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Notification;
 use RuntimeException;
 use Tests\TestCase;
 
-/** Rules from Sprintlaw's competition terms v1.0 that the site enforces. */
+/** Rules from Sprintlaw's competition terms (v1.1) that the site enforces. */
 class TermsComplianceTest extends TestCase
 {
     use RefreshDatabase;
@@ -107,6 +107,25 @@ class TermsComplianceTest extends TestCase
         $c = $this->comp(['status' => 'draft', 'opens_at' => null]);
         $this->actingAs($this->admin())->putJson("/api/admin/competitions/{$c->id}", $this->form($c, ['gold_only' => true]))
             ->assertStatus(422)->assertJsonValidationErrors('gold_only');
+    }
+
+    /** Terms v1.1, 5.2(d): every paid drop shows a postal entry cut-off, never more than 24 hours before the close. */
+    public function test_postal_cutoff_defaults_to_a_day_before_the_close_and_stays_within_it(): void
+    {
+        $c = $this->comp(['status' => 'draft', 'opens_at' => null]);
+        $this->assertTrue($c->postalCutoffAt()->equalTo($c->closes_at->copy()->subDay()));
+        $admin = $this->admin();
+        $url = "/api/admin/competitions/{$c->id}";
+        $this->actingAs($admin)->putJson($url, $this->form($c, ['postal_cutoff_at' => $c->closes_at->copy()->subHours(48)->toIso8601String()]))
+            ->assertStatus(422)->assertJsonValidationErrors('postal_cutoff_at');
+        $this->actingAs($admin)->putJson($url, $this->form($c, ['postal_cutoff_at' => $c->closes_at->copy()->addHour()->toIso8601String()]))
+            ->assertStatus(422)->assertJsonValidationErrors('postal_cutoff_at');
+        $own = $c->closes_at->copy()->subHours(12)->startOfMinute();
+        $this->actingAs($admin)->putJson($url, $this->form($c, ['postal_cutoff_at' => $own->toIso8601String()]))->assertOk();
+        $this->assertTrue($c->fresh()->postalCutoffAt()->equalTo($own));
+        // players see it on the drop's page
+        $live = $this->comp();
+        $this->getJson("/api/competitions/{$live->slug}")->assertJsonPath('competition.postal_cutoff_at', $live->closes_at->copy()->subDay()->toIso8601String());
     }
 
     public function test_tier_bonus_credit_expires_like_other_site_credit(): void
