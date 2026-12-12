@@ -1,12 +1,14 @@
 ---
 import { getBreaches } from '../lib/cache';
 let items = await getBreaches();
-if (!items.length) items = [{ winner: 'CyberTech', prize_name: 'the first prize', competition: 'The Safe' }];
+const empty = !items.length;
 const loop = [...items, ...items];
+const idle = Array(6).fill('The first confirmed win will appear here');
 ---
 <section class="ticker" aria-label="Live breach feed">
   <div class="label"><span class="dot pulse"></span>LIVE BREACHES</div>
   <div class="track-wrap"><div class="track">
+    {empty && idle.map((t) => (<span><span class="ac">STANDING BY</span> · {t}</span>))}
     {loop.map((t) => (<span><span class="ac">BREACH CONFIRMED</span> · {t.winner} extracted <span class="w">{t.prize_name}</span> from {t.competition}</span>))}
   </div></div>
 </section>

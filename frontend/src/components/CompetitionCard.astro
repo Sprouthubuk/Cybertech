@@ -14,7 +14,7 @@ const cta = locked ? 'UNLOCKS SOON' : c.block === 'sold_out' ? 'SOLD OUT' : c.bl
     <span class="lbl" style="font-size:12px">{extra}</span>
   </div>
   <div class="img"><img decoding="async" src={c.image_url ?? '/images/vault-door-round.webp'} alt={c.title} loading="lazy" style={locked ? 'filter:grayscale(.6) brightness(.6)' : ''} />
-    {locked && <span class="lock chs">🔒 {c.early_access_hours}H EARLY ACCESS · SILVER &amp; GOLD</span>}
+    {locked && (c.early_access_hours > 0 ? <span class="lock chs">🔒 {c.early_access_hours}H EARLY ACCESS · SILVER &amp; GOLD</span> : <span class="lock chs">OPENING SOON</span>)}
   </div>
   <div class="d title">{c.title}</div>
   <div class="between"><span class="d ac" style="font-size:22px">{c.price_pence ? money(c.price_pence) : 'FREE'}</span><span class="lbl" style="font-size:12px">{c.max_tickets ? `${num(c.max_tickets)} TICKETS` : 'UNLIMITED'}</span></div>
@@ -24,7 +24,7 @@ const cta = locked ? 'UNLOCKS SOON' : c.block === 'sold_out' ? 'SOLD OUT' : c.bl
     <div class="lbl" style="font-size:12px">{c.entry_limit ? `Up to ${Number(c.entry_limit).toLocaleString('en-GB')} entries · ` : ''}one per account</div>
   )}
   <div class="between lbl" style="font-size:13px">
-    {locked ? <span class="gold">UNLOCKS IN <span data-until={c.opens_for_you_at} data-short>{short(c.opens_for_you_at)}</span></span> : <span>ENDS <span data-until={c.closes_at} data-short>{short(c.closes_at)}</span></span>}
+    {locked ? <span class="gold">{c.early_access_hours > 0 ? 'UNLOCKS IN' : 'OPENS IN'} <span data-until={c.opens_for_you_at} data-short>{short(c.opens_for_you_at)}</span></span> : <span>ENDS <span data-until={c.closes_at} data-short>{short(c.closes_at)}</span></span>}
     <span class="ac nw">{cta}&nbsp;→</span>
   </div>
 </a>

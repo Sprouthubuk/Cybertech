@@ -43,7 +43,7 @@ const isFree = c.type === 'free';
 const titleMain = c.title.includes(':') ? c.title.split(':').slice(1).join(':').trim() : c.title;
 const kicker = c.title.includes(':') ? c.title.split(':')[0] : typeLabel[c.type];
 const blockMsg: Record<string, string> = {
-  locked: `Early access for Silver & Gold. Opens for you ${dateTime(c.opens_for_you_at)}.`,
+  locked: c.early_access_hours > 0 ? `Early access for Silver & Gold. Opens for you ${dateTime(c.opens_for_you_at)}.` : `Not open yet. Entries open ${dateTime(c.opens_for_you_at)}.`,
   gold_only: 'This is a Gold-only drop. Reach Gold clearance to enter.',
   sold_out: 'Sold out. Every ticket has been breached.',
   closed: c.draw?.drawn_at ? `Drawn ${dateTime(c.draw.drawn_at)}. Winning ticket #${String(c.draw.winning_number ?? '').padStart(4, '0')}${c.draw.winner ? ` · ${c.draw.winner}` : ''}.` : 'Entries for this drop have closed. The draw is coming up.',
@@ -111,13 +111,13 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
 
       <!-- ENTRY PANEL -->
       <div class="stack" style="gap:20px">
-        <div class="lbl ok row" style="gap:8px;font-size:14px;letter-spacing:.16em"><span class="dot pulse"></span>{c.draw?.drawn_at ? 'DRAWN' : c.block === 'locked' ? 'EARLY ACCESS' : c.block === 'sold_out' ? 'SOLD OUT' : c.block === 'closed' ? 'CLOSED' : 'BREACH ACTIVE'} · {kicker.toUpperCase()}</div>
+        <div class="lbl ok row" style="gap:8px;font-size:14px;letter-spacing:.16em"><span class="dot pulse"></span>{c.draw?.drawn_at ? 'DRAWN' : c.block === 'locked' ? (c.early_access_hours > 0 ? 'EARLY ACCESS' : 'OPENING SOON') : c.block === 'sold_out' ? 'SOLD OUT' : c.block === 'closed' ? 'CLOSED' : 'BREACH ACTIVE'} · {kicker.toUpperCase()}</div>
         {isSafe && <img decoding="async" src="/images/banner-safe.webp" alt="The Safe" class="sbanner" />}
         <h1 class="h1">{isFree ? <>Win {/^[aeiou]/i.test(c.prize_name ?? '') ? 'an' : 'a'} <span class="ok">{c.prize_name ?? 'the launch prize'}</span> for free</> : <>{c.type === 'vault' ? 'The ' : ''}<span class="ac">{titleMain.replace(/^The /, '')}</span></>}</h1>
         <p class="sub" style="margin:0;font-size:17px">{c.subtitle}</p>
 
         <div class="card ch" style="padding:18px 20px">
-          <div class="lbl" style="margin-bottom:8px">{isFree ? 'DRAW CLOSES IN' : c.block === 'locked' ? 'UNLOCKS FOR YOU IN' : c.type === 'vault' ? 'VAULT LOCKS IN' : 'DROP CLOSES IN'}</div>
+          <div class="lbl" style="margin-bottom:8px">{isFree ? 'DRAW CLOSES IN' : c.block === 'locked' ? (c.early_access_hours > 0 ? 'UNLOCKS FOR YOU IN' : 'ENTRIES OPEN IN') : c.type === 'vault' ? 'VAULT LOCKS IN' : 'DROP CLOSES IN'}</div>
           <Countdown until={c.block === 'locked' ? c.opens_for_you_at : c.closes_at} tone={isFree ? 'green' : c.block === 'locked' ? 'gold' : ''} reload={c.block === 'locked'} />
           {c.max_tickets ? (
             <>
