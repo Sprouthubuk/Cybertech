@@ -65,4 +65,23 @@ class ContentToolsTest extends TestCase
         $this->actingAs($p)->postJson('/api/admin/content/faqs', ['question' => 'Q', 'answer' => 'A'])->assertForbidden();
         $this->actingAs($this->admin())->putJson('/api/admin/settings', ['settings' => ['announcement_link' => 'javascript:alert(1)']])->assertStatus(422);
     }
+
+    /** The live site caches in the database, which serialises: a cached copy must come back as plain lists. */
+    public function test_public_content_survives_a_serialising_cache(): void
+    {
+        config(['cache.default' => 'file']);
+        \Illuminate\Support\Facades\Cache::store('file')->forget('public.content');
+        try {
+            $first = $this->getJson('/api/content')->assertOk()->json();
+            $again = $this->getJson('/api/content')->assertOk()->json();
+            $this->assertSame($first, $again);
+            foreach (['categories', 'faqs', 'banners'] as $k) {
+                $this->assertTrue(array_is_list($again[$k]), "$k is not a list after a cache hit");
+            }
+            $this->assertNotEmpty($again['faqs']);
+            $this->assertArrayHasKey('question', $again['faqs'][0]);
+        } finally {
+            \Illuminate\Support\Facades\Cache::store('file')->forget('public.content');
+        }
+    }
 }

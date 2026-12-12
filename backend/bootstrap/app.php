@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['admin' => \App\Http\Middleware\EnsureAdmin::class]);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        // This is an API with no login page: a signed-out request gets a 401, never a redirect to a
+        // 'login' route that doesn't exist (which used to surface as a 500 for non-JSON clients).
+        $middleware->redirectGuestsTo(fn () => null);
         // Every request comes through the Astro server. Trust its X-Forwarded-For so rate limits
         // apply per player, not to the whole site. Only list the Astro server's address(es).
         $middleware->trustProxies(at: array_filter(explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1'))));

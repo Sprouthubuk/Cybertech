@@ -30,7 +30,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
 <Site>
   <link slot="head" rel="preload" as="image" href="/images/vault-door-round.webp" fetchpriority="high" />
   <div class="wrap" style="padding-bottom:0">
-    <div class="tagline"><span>UNLOCK <span class="ac">THE VAULT</span></span><span aria-hidden="true" class="sep"></span><span>UPGRADE YOUR GAME</span></div>
+    <h1 class="tagline"><span>UNLOCK <span class="ac">THE VAULT</span></span><span aria-hidden="true" class="sep"></span><span>UPGRADE YOUR GAME</span></h1>
     {banners.length > 0 && (
       <section class={`promos n${Math.min(banners.length, 3)}`} aria-label="Offers">
         {banners.map((b) => {
@@ -55,7 +55,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
             <img decoding="async" src="/images/banner-vault.webp" alt="The Vault" style="height:58px;width:auto" />
             <span class="lbl ok" style="display:inline-flex;align-items:center;gap:6px"><span class="dot pulse"></span>{vault.block === 'locked' ? 'UNLOCKING SOON' : 'BREACH ACTIVE'}</span>
           </div>
-          <h1 class="h1">{vault.title.split(':')[0]}{vault.title.includes(':') && <>:<br /><span class="ac">{vault.title.split(':').slice(1).join(':').trim()}</span></>}</h1>
+          <h2 class="h1">{vault.title.split(':')[0]}{vault.title.includes(':') && <>:<br /><span class="ac">{vault.title.split(':').slice(1).join(':').trim()}</span></>}</h2>
           <p class="sub" style="margin:0;font-size:17px;max-width:520px">{vault.subtitle}</p>
           <div class="stats">
             <div class="chs"><span class="lbl">TICKET PRICE</span><b class="ac">{money(vault.price_pence)}</b></div>
@@ -136,7 +136,9 @@ const rapidBundles = rapid[0]?.bundles ?? [];
               <img decoding="async" src={r.image_url ?? ''} alt={r.title} loading="lazy" />
               <div class="d" style="font-weight:600;font-size:16px;line-height:1.2;min-height:40px">{r.title}</div>
               <div class="bar" style="height:6px"><i style={`width:${r.percent}%;background:var(--teal);box-shadow:none`}></i></div>
-              <div class="between lbl rbot" style="font-size:14px"><span data-until={r.closes_at} data-short>{short(r.closes_at)}</span><span class="ac go">OVERRIDE DROP&nbsp;→</span></div>
+              <div class="between lbl rbot" style="font-size:14px">{r.block === 'locked'
+                ? <><span>OPENS IN <span data-until={r.opens_for_you_at} data-short>{short(r.opens_for_you_at)}</span></span><span class="ac go">VIEW DROP&nbsp;→</span></>
+                : <><span data-until={r.closes_at} data-short>{short(r.closes_at)}</span><span class="ac go">OVERRIDE DROP&nbsp;→</span></>}</div>
             </a>
           ))}
         </div>

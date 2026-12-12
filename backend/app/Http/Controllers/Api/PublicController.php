@@ -85,16 +85,19 @@ class PublicController extends Controller
         return ['competitions' => $q->get()->map(fn ($c) => Present::competition($c, $user))];
     }
 
-    /** Categories (with live drop counts), FAQs and showing banners. Cached briefly; admin edits clear it. */
+    /**
+     * Categories (with live drop counts), FAQs and showing banners. Cached briefly; admin edits clear it.
+     * Only plain arrays go into the cache: the cache refuses to rebuild objects (cache.serializable_classes).
+     */
     public function content()
     {
         return \Illuminate\Support\Facades\Cache::remember('public.content', 60, function () {
             $s = \App\Models\Setting::allPublic();
             $fill = fn (string $t) => strtr($t, ['{credit_days}' => (string) ($s['credit_expiry_days'] ?? 28), '{points_per_pound}' => (string) ($s['points_per_pound'] ?? 100)]);
             return [
-                'categories' => \App\Models\Category::query()->where('active', true)->withCount(['competitions as live_count' => fn ($q) => $q->where('status', 'live')])->orderBy('sort')->orderBy('name')->get(['id', 'name', 'slug']),
-                'faqs' => \App\Models\Faq::query()->where('active', true)->orderBy('sort')->get(['id', 'question', 'answer'])->map(fn ($f) => ['id' => $f->id, 'question' => $f->question, 'answer' => $fill($f->answer)]),
-                'banners' => \App\Models\Banner::query()->showing()->orderBy('sort')->get(['id', 'title', 'subtitle', 'image_url', 'link_url', 'button_text']),
+                'categories' => \App\Models\Category::query()->where('active', true)->withCount(['competitions as live_count' => fn ($q) => $q->where('status', 'live')])->orderBy('sort')->orderBy('name')->get(['id', 'name', 'slug'])->toArray(),
+                'faqs' => \App\Models\Faq::query()->where('active', true)->orderBy('sort')->get(['id', 'question', 'answer'])->map(fn ($f) => ['id' => $f->id, 'question' => $f->question, 'answer' => $fill($f->answer)])->values()->all(),
+                'banners' => \App\Models\Banner::query()->showing()->orderBy('sort')->get(['id', 'title', 'subtitle', 'image_url', 'link_url', 'button_text'])->toArray(),
             ];
         });
     }

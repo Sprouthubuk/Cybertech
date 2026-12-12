@@ -1,8 +1,11 @@
 ---
 import Site from '../../layouts/Site.astro';
 import PageHead from '../../components/PageHead.astro';
+import { api } from '../../lib/api';
 const ref = Astro.params.ref ?? '';
 if (!/^[A-Za-z0-9-]{1,60}$/.test(ref)) return Astro.redirect('/results');
+// A reference that doesn't exist is a real 404, not an empty verify page. (If the API is busy, show the page.)
+try { await api(`/verity/${encodeURIComponent(ref)}`); } catch (e: any) { if (e?.status === 404) return Astro.rewrite('/404'); }
 ---
 <Site title={`Verify draw ${ref}`} description="Re-check a CyberTech Vaults draw in your own browser with RaffleLabs Verity.">
   <div class="wrap">
