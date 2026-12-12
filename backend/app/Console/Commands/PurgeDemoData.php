@@ -73,6 +73,11 @@ class PurgeDemoData extends Command
             return self::SUCCESS;
         }
 
+        // Verity guards its tables with database triggers (the audit log is append-only, drawn competitions are
+        // frozen). Its own migrations lift them with drop() and put them back with install(); do the same here,
+        // and always reinstall them, even if the removal fails.
+        $guards = class_exists(\RaffleLabs\Verity\Support\IntegrityGuards::class) ? \RaffleLabs\Verity\Support\IntegrityGuards::class : null;
+        $guards && $guards::drop();
         DB::statement('SET FOREIGN_KEY_CHECKS=0');
         try {
             DB::transaction(function () use ($plan, $verity, $keepUsers) {
@@ -87,7 +92,14 @@ class PurgeDemoData extends Command
             });
         } finally {
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
+            $guards && $guards::install();
         }
+        if ($guards && ($missing = $guards::missing())) {
+            $this->error('Verity guards missing after reinstall: '.implode(', ', $missing).'. Run php artisan migrate.');
+
+            return self::FAILURE;
+        }
+        $guards && $this->info('Verity guards reinstalled.');
         Cache::flush();
         $this->info('Done. Remaining: '.DB::table('competitions')->count().' drops, '.DB::table('users')->count().' accounts, '.DB::table('tickets')->count().' tickets, '
             .$verity->sum(fn ($t) => DB::table($t)->count()).' Verity rows.');
