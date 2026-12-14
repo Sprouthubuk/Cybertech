@@ -28,7 +28,7 @@ const nav = [
         <>
           <a href="/account/wallet" class="wallet chs hide-sm"><span>USER WALLET</span><b>{money(user.wallet_pence)}</b></a>
           <a href="/account" class="btn btn-sm bo vault-btn" aria-label="My Vault">
-            <img decoding="async" src={`/images/tier-${user.tier.tier}.webp`} alt="" width="22" height="22" /><span>MY VAULT</span>
+            <img decoding="async" src={`/images/tier-${user.tier.tier}.webp`} alt="" width="22" height="22" style="object-fit:contain" /><span>MY VAULT</span>
           </a>
           {user.is_admin && <a href="/admin" class="btn btn-sm bt hide-sm">ADMIN</a>}
         </>
@@ -43,7 +43,7 @@ const nav = [
         <div class="sheet">
           {user ? (
             <div class="who">
-              <img decoding="async" src={`/images/tier-${user.tier.tier}.webp`} alt="" width="40" height="40" />
+              <img decoding="async" src={`/images/tier-${user.tier.tier}.webp`} alt="" width="40" height="40" style="object-fit:contain" />
               <div><b>{user.username ?? user.first_name}</b><span>{user.tier.tier_name.toUpperCase()} CLEARANCE</span></div>
               <a href="/account/wallet" class="wal"><span>WALLET</span><b>{money(user.wallet_pence)}</b></a>
             </div>
