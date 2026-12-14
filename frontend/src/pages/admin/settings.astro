@@ -26,7 +26,7 @@ const r = await adminAction(Astro, async (f) => {
     }),
     play: () => ({ credit_card_monthly_cap_pence: p(f.credit_cap) }),
     marketing: () => ({
-      socials: { discord: f.discord, twitch: f.twitch, tiktok: f.tiktok, instagram: f.instagram },
+      socials: { youtube: f.youtube, instagram: f.instagram, facebook: f.facebook, tiktok: f.tiktok, discord: f.discord, twitch: f.twitch },
       stream_schedule: f.schedule.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [day, time, ...t] = l.split('|').map((x) => x.trim()); return { day, time, title: t.join(' | ') }; }),
     }),
     launch: () => ({ prelaunch_mode: f.prelaunch_mode === 'on', launch_at: f.launch_at ? fromLocalInput(f.launch_at) : null, maintenance_mode: f.maintenance_mode === 'on', maintenance_message: f.maintenance_message || null }),
@@ -132,8 +132,8 @@ const pounds = (v: number) => ((v ?? 0) / 100).toFixed(2);
     {tab === 'marketing' && (
       <section class="card stack">
         <h2 style="font-size:17px">SOCIAL LINKS</h2>
-        <div class="g2">{['discord', 'twitch', 'tiktok', 'instagram'].map((k) => <label class="fld"><span class="lbl">{k}</span><input class="inp" type="url" name={k} value={s.socials?.[k]} placeholder="https://…" /></label>)}</div>
-        <span class="mut" style="font-size:13px">Leave one empty to hide its button.</span>
+        <div class="g2">{['youtube', 'instagram', 'facebook', 'tiktok', 'discord', 'twitch'].map((k) => <label class="fld"><span class="lbl">{k}</span><input class="inp" type="url" name={k} value={s.socials?.[k]} placeholder="https://…" /></label>)}</div>
+        <span class="mut" style="font-size:13px">Leave one empty to hide its button. The "Watch live" button uses YouTube, or Twitch if YouTube is empty.</span>
         <label class="fld"><span class="lbl">Stream schedule (one per line: Day | Time | Title)</span><textarea class="inp" name="schedule" rows="3">{(s.stream_schedule ?? []).map((x: any) => `${x.day} | ${x.time} | ${x.title}`).join('\n')}</textarea></label>
         <p class="mut" style="margin:0;font-size:13px">The announcement bar, homepage banners and FAQs are under <a href="/admin/content">Content &amp; categories</a>. Discount codes are under <a href="/admin/promos">Promotions</a>.</p>
       </section>

@@ -40,7 +40,7 @@ class Setting extends Model
             ['day' => 'Friday', 'time' => '20:00', 'title' => 'Vault Drop draw + Safe weekly draw'],
             ['day' => 'Sunday', 'time' => '19:00', 'title' => 'Rapid Extraction draws'],
         ],
-        'socials' => ['discord' => '', 'twitch' => '', 'tiktok' => '', 'instagram' => ''], // empty = button hidden until set in admin
+        'socials' => ['youtube' => '', 'instagram' => '', 'facebook' => '', 'tiktok' => '', 'discord' => '', 'twitch' => ''], // empty = button hidden until set in admin
         'card_fee_percent' => 0,     // card processing fee % (for profit estimates in reports)
         'card_fee_fixed_pence' => 0, // fixed fee per card payment, in pence
         'credit_card_monthly_cap_pence' => 25000, // most a player can pay by credit card per calendar month, across all drops

@@ -42,7 +42,7 @@ if (Astro.url.searchParams.get('joined') === '1') {
 const channels = joined ? [joined.e && 'email', joined.t && 'text'].filter(Boolean).join(' and ') : '';
 const launchAt: string | null = s.launch_at && new Date(s.launch_at).getTime() > Date.now() ? s.launch_at : null;
 const shareUrl = new URL('/launch?utm_source=share', Astro.site ?? Astro.url).toString();
-const socials = Object.entries((s.socials ?? {}) as Record<string, string>).filter(([, v]) => v);
+const socials = ['youtube', 'instagram', 'facebook', 'tiktok', 'discord', 'twitch'].map((k) => [k, (s.socials ?? {})[k]] as [string, string]).filter(([, v]) => v);
 ---
 <Base
   title="The Vault is almost live"
