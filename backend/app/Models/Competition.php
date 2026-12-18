@@ -55,15 +55,10 @@ class Competition extends Model
         return $from ? Carbon::instance($from)->copy()->addDays(self::NO_EARLY_CLOSE_DAYS) : null;
     }
 
-    /** How long before the close postal entries stop, unless a drop sets its own time. Terms 5.2(d): never more than this. */
-    public const POSTAL_CUTOFF_HOURS = 24;
-
-    /** The postal entry cut-off shown to players: the drop's own time, or 24 hours before it closes. */
+    /** Postal entries share the online deadline: they must be received before the drop closes (terms 5.2(d)). */
     public function postalCutoffAt(): ?Carbon
     {
-        if ($this->postal_cutoff_at) return Carbon::instance($this->postal_cutoff_at);
-
-        return $this->closes_at ? Carbon::instance($this->closes_at)->copy()->subHours(self::POSTAL_CUTOFF_HOURS) : null;
+        return $this->closes_at ? Carbon::instance($this->closes_at) : null;
     }
 
     public function tickets(): HasMany { return $this->hasMany(Ticket::class); }
