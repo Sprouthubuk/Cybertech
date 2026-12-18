@@ -153,9 +153,26 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
           )
         ) : (
           <>
-            <div class="lbl" id="enter">SELECT {c.type === 'vault' ? 'TICKETS' : 'ENTRIES'} · {money(c.price_pence)} EACH</div>
-            <BundlePicker c={c} cta={c.type === 'vault' ? 'BREACH THE VAULT' : isSafe ? 'BREACH THE SAFE' : 'OVERRIDE DROP'} />
-            <p class="mut" style="margin:0;font-size:14px">18+ only.{c.max_per_user ? ` Max ${c.max_per_user} entries per person.` : ''}{isSafe ? ' Debit cards only: Safe drops have instant wins, so credit cards are not accepted.' : ''} You'll answer the skill question at checkout. {earlyClose} No purchase necessary: <a href="/policies/postal-entry">free postal entry</a> available, see <a href="?tab=draw#info">Draw info</a>.{user && user.wallet_pence > 0 ? ` Wallet balance (${money(user.wallet_pence)}) can be applied at checkout.` : ''}</p>
+            <div class="etabs" role="tablist" aria-label="How to enter" id="enter">
+              <button type="button" role="tab" id="etab-online" aria-controls="epanel-online" aria-selected="true" class="on" data-etab="online">ONLINE ENTRY</button>
+              <button type="button" role="tab" id="etab-postal" aria-controls="epanel-postal" aria-selected="false" data-etab="postal">FREE POSTAL ENTRY</button>
+            </div>
+            <div class="stack epanel" style="gap:16px" role="tabpanel" id="epanel-online" aria-labelledby="etab-online" data-epanel="online">
+              <div class="lbl">SELECT {c.type === 'vault' ? 'TICKETS' : 'ENTRIES'} · {money(c.price_pence)} EACH</div>
+              <BundlePicker c={c} cta={c.type === 'vault' ? 'BREACH THE VAULT' : isSafe ? 'BREACH THE SAFE' : 'OVERRIDE DROP'} />
+              <p class="mut" style="margin:0;font-size:14px">18+ only.{c.max_per_user ? ` Max ${c.max_per_user} entries per person.` : ''}{isSafe ? ' Debit cards only: Safe drops have instant wins, so credit cards are not accepted.' : ''} You'll answer the skill question at checkout. {earlyClose} No purchase necessary: <a href="/policies/postal-entry">free postal entry</a> available, see <a href="?tab=draw#info">Draw info</a>.{user && user.wallet_pence > 0 ? ` Wallet balance (${money(user.wallet_pence)}) can be applied at checkout.` : ''}</p>
+            </div>
+            <div class="card ch epanel" role="tabpanel" id="epanel-postal" aria-labelledby="etab-postal" data-epanel="postal">
+              <div class="d ac" style="font-size:17px">Free postal entry</div>
+              <p class="sub" style="margin:6px 0 14px;font-size:15px">No purchase necessary. You can enter this drop for free by post, with exactly the same chance of winning{isSafe ? ', including the instant wins' : ''}.</p>
+              <ol class="psteps">
+                <li><b>Have an account.</b> You need a CyberTech Vaults account before you send your entry. {!user && <a href={`/register?next=/competitions/${c.slug}`}>Create one</a>}</li>
+                <li><b>Write your entry.</b> On an unenclosed postcard, or a letter in an envelope: your full name, date of birth, address, account email, phone number, the drop name ({c.title}) and your answer to the skill question{c.skill_question ? <>: "{c.skill_question}"</> : ''}.</li>
+                <li><b>Post it to us.</b> By first or second class post to <b>{s.postal_entry_address}</b>. One entry per postcard or letter.</li>
+                <li><b>Make sure it arrives in time.</b> {postalCutoff ? <>It must reach us by the postal entry cut-off: <b>{postalCutoff}</b>.</> : 'It must reach us by the postal entry cut-off shown on this page.'} We load every postal entry received by the cut-off before the draw.</li>
+              </ol>
+              <a href="/policies/postal-entry" class="btn bo" style="margin-top:14px">FULL POSTAL ENTRY RULES</a>
+            </div>
           </>
         )}
       </div>
@@ -230,6 +247,16 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
   )}
 </Site>
 <script>
+  // Entry box: switch between online entry and the free postal route. Without scripts both stay visible.
+  const etabs = document.querySelectorAll<HTMLElement>('[data-etab]');
+  const showEntry = (which: string) => {
+    etabs.forEach((b) => { const on = b.dataset.etab === which; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    document.querySelectorAll<HTMLElement>('[data-epanel]').forEach((p) => { p.hidden = p.dataset.epanel !== which; });
+  };
+  if (etabs.length) {
+    etabs.forEach((b) => b.addEventListener('click', () => showEntry(b.dataset.etab!)));
+    showEntry(location.hash === '#postal' ? 'postal' : 'online');
+  }
   // Prize gallery: thumbnails, arrows, swipe and arrow keys all move through the photos.
   document.querySelectorAll<HTMLElement>('[data-art]').forEach((art) => {
     const main = art.querySelector<HTMLImageElement>('.main');
@@ -281,6 +308,13 @@ const photoAlt = (i: number) => (photos.length > 1 ? `${c.prize_name ?? c.title}
 </script>
 
 <style>
+  .etabs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .etabs button{font-family:'Oxanium',sans-serif;font-weight:700;font-size:14px;letter-spacing:.1em;padding:14px 8px;min-height:48px;background:transparent;color:var(--teal,#00F4C8);border:1px solid var(--teal,#00F4C8);cursor:pointer;transition:background .2s,color .2s}
+  .etabs button.on{background:#00F4C8;color:#031412}
+  .etabs button:not(.on):hover{background:rgba(0,244,200,.1)}
+  .epanel[hidden]{display:none}
+  .psteps{margin:0;padding-left:20px;display:grid;gap:10px;font-size:15px;color:var(--sub,#A9B8B5);line-height:1.5}
+  .psteps b{color:var(--ink,#E6F2F0)}
   .sbanner{height:92px;width:auto;align-self:flex-start}
   .crumbs{margin-bottom:20px}.crumbs a{color:var(--mut)}
   .top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:32px;align-items:start}
