@@ -14,18 +14,25 @@ const [home, winners] = await Promise.all([
 ]);
 const s = Astro.locals.settings;
 const banners = (await siteContent()).banners;
-const { vault, safe, free, rapid } = home;
+const { vault, safe, free } = home;
+// The featured slot at the top: the Vault drop when there is one. Until then, the Rapid drop ticked
+// "Featured" in the Control Room (or the first Rapid drop) takes the slot, so the page never opens without one.
+const hero = vault ?? home.rapid.find((r) => r.featured) ?? home.rapid[0] ?? null;
+const heroIsVault = !!vault;
+// A drop shown in the featured slot isn't repeated in the Rapid Extraction grid.
+const rapid = home.rapid.filter((r) => r.id !== hero?.id);
 const latestMain = winners.winners.find((w) => w.source === 'main');
 const featuredPhoto = winners.featured[0];
 const tiers = (s.tiers ?? []) as { key: string; name: string; points: number; perks: string[] }[];
 const tierColor: Record<string, string> = { bronze: '#D99A6C', silver: '#C9D6D4', gold: '#F2C94C' };
-const nextDraw = [vault, safe, ...rapid].filter(Boolean).map((c) => c!.draw_at).filter(Boolean).sort()[0];
+const nextDraw = [vault, safe, ...home.rapid].filter(Boolean).map((c) => c!.draw_at).filter(Boolean).sort()[0];
 const safePool = (safe?.instant_wins ?? []).reduce((acc: any[], w) => {
   const hit = acc.find((a) => a.prize_name === w.prize_name);
   if (hit) hit.count++; else acc.push({ ...w, count: 1 });
   return acc;
 }, []);
 const rapidBundles = rapid[0]?.bundles ?? [];
+const heroLocked = hero?.block === 'locked';
 ---
 <Site>
   <link slot="head" rel="preload" as="image" href="/images/vault-door-round.webp" fetchpriority="high" />
@@ -43,31 +50,42 @@ const rapidBundles = rapid[0]?.bundles ?? [];
       </section>
     )}
 
-    {vault && (
-      <section id="vault" class="hero ch">
+    {hero && (
+      <section id={heroIsVault ? 'vault' : 'featured'} class="hero ch">
         <div class="hero-glow"></div>
-        <div class="hero-art">
-          <img decoding="async" fetchpriority="high" class="cv-glow door" src="/images/vault-door-round.webp" alt={vault.title} width="840" height="809" />
-          <img decoding="async" class="mascot hide-sm" src="/images/mascot-standing.webp" alt="CyberTech Vaults mascot standing guard" />
-        </div>
+        {heroIsVault ? (
+          <div class="hero-art">
+            <img decoding="async" fetchpriority="high" class="cv-glow door" src="/images/vault-door-round.webp" alt={hero.title} width="840" height="809" />
+            <img decoding="async" class="mascot hide-sm" src="/images/mascot-standing.webp" alt="CyberTech Vaults mascot standing guard" />
+          </div>
+        ) : (
+          <a class="hero-art prize" href={`/competitions/${hero.slug}`}>
+            <img decoding="async" class="door" src="/images/vault-door-round.webp" alt="" width="840" height="809" />
+            {hero.image_url && <img decoding="async" fetchpriority="high" class="prize-img" src={hero.image_url} alt={hero.title} />}
+          </a>
+        )}
         <div class="stack" style="gap:20px;position:relative">
           <div class="row">
-            <img decoding="async" src="/images/banner-vault.webp" alt="The Vault" style="height:58px;width:auto" />
-            <span class="lbl ok" style="display:inline-flex;align-items:center;gap:6px"><span class="dot pulse"></span>{vault.block === 'locked' ? 'UNLOCKING SOON' : 'BREACH ACTIVE'}</span>
+            {heroIsVault
+              ? <img decoding="async" src="/images/banner-vault.webp" alt="The Vault" style="height:58px;width:auto" />
+              : <span class="lbl ac feat-tag">FEATURED DROP · {hero.type === 'safe' ? 'THE SAFE' : 'RAPID EXTRACTION'}</span>}
+            <span class="lbl ok" style="display:inline-flex;align-items:center;gap:6px"><span class="dot pulse"></span>{heroLocked ? (heroIsVault ? 'UNLOCKING SOON' : 'OPENING SOON') : (heroIsVault ? 'BREACH ACTIVE' : 'LIVE NOW')}</span>
           </div>
-          <h2 class="h1">{vault.title.split(':')[0]}{vault.title.includes(':') && <>:<br /><span class="ac">{vault.title.split(':').slice(1).join(':').trim()}</span></>}</h2>
-          <p class="sub" style="margin:0;font-size:17px;max-width:520px">{vault.subtitle}</p>
+          <h2 class="h1">{hero.title.split(':')[0]}{hero.title.includes(':') && <>:<br /><span class="ac">{hero.title.split(':').slice(1).join(':').trim()}</span></>}</h2>
+          <p class="sub" style="margin:0;font-size:17px;max-width:520px">{hero.subtitle}</p>
           <div class="stats">
-            <div class="chs"><span class="lbl">TICKET PRICE</span><b class="ac">{money(vault.price_pence)}</b></div>
-            <div class="chs"><span class="lbl">MAX TICKETS</span><b>{num(vault.max_tickets)}</b></div>
-            <div class="chs"><span class="lbl">CLOSING IN</span><b data-until={vault.closes_at} data-short>{short(vault.closes_at)}</b></div>
+            <div class="chs"><span class="lbl">TICKET PRICE</span><b class="ac">{money(hero.price_pence)}</b></div>
+            <div class="chs"><span class="lbl">MAX TICKETS</span><b>{num(hero.max_tickets)}</b></div>
+            {heroLocked
+              ? <div class="chs"><span class="lbl">OPENS IN</span><b data-until={hero.opens_for_you_at} data-short>{short(hero.opens_for_you_at)}</b></div>
+              : <div class="chs"><span class="lbl">CLOSING IN</span><b data-until={hero.closes_at} data-short>{short(hero.closes_at)}</b></div>}
           </div>
           <div>
-            <div class="between lbl" style="margin-bottom:6px"><span>VAULT INTEGRITY</span><span style="color:var(--ink)">{vault.percent}% BREACHED</span></div>
-            <div class="bar"><i style={`width:${vault.percent}%`}></i></div>
+            <div class="between lbl" style="margin-bottom:6px"><span>{heroIsVault ? 'VAULT INTEGRITY' : 'DROP INTEGRITY'}</span><span style="color:var(--ink)">{hero.percent}% BREACHED</span></div>
+            <div class="bar"><i style={`width:${hero.percent}%`}></i></div>
           </div>
-          <BundlePicker c={vault} cta="BREACH THE VAULT" />
-          <p class="mut" style="margin:0;font-size:14px">Wallet balance can be applied at checkout. Every entry is issued as an encrypted code, e.g. <span class="code">CTV-7F3A-91C2-D04E</span> · <a href={`/competitions/${vault.slug}`} class="nw">Full drop details&nbsp;→</a></p>
+          <BundlePicker c={hero} cta={heroIsVault ? 'BREACH THE VAULT' : 'ENTER NOW'} />
+          <p class="mut" style="margin:0;font-size:14px">Wallet balance can be applied at checkout. Every entry is issued as an encrypted code, e.g. <span class="code">CTV-7F3A-91C2-D04E</span> · <a href={`/competitions/${hero.slug}`} class="nw">Full drop details&nbsp;→</a></p>
         </div>
       </section>
     )}
@@ -118,6 +136,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
         </section>
       )}
 
+      {rapid.length > 0 && (
       <section id="rapid" class="rapid ch">
         <div class="between" style="align-items:flex-start">
           <div>
@@ -143,6 +162,7 @@ const rapidBundles = rapid[0]?.bundles ?? [];
           ))}
         </div>
       </section>
+      )}
     </div>
 
     <section id="winners" style="margin-top:56px">
@@ -227,6 +247,10 @@ const rapidBundles = rapid[0]?.bundles ?? [];
   .hero-glow{position:absolute;inset:0;background:radial-gradient(600px 400px at 25% 50%,rgba(0,244,200,.14),transparent 70%);pointer-events:none}
   .hero-art{position:relative;display:flex;align-items:center;min-height:460px}
   .door{width:82%;max-width:420px;height:auto;opacity:.92}
+  .hero-art.prize{justify-content:center;text-decoration:none}
+  .hero-art.prize .door{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92%;max-width:470px;opacity:.2}
+  .prize-img{position:relative;width:min(92%,480px);height:auto;max-height:440px;object-fit:contain;filter:drop-shadow(0 22px 30px rgba(0,0,0,.7)) drop-shadow(0 0 26px rgba(0,244,200,.16))}
+  .feat-tag{font-size:14px;letter-spacing:.16em;border:1px solid var(--teal);padding:7px 12px}
   .mascot{position:absolute;right:0;bottom:-10px;height:92%;max-height:440px;width:auto;filter:drop-shadow(0 18px 28px rgba(0,0,0,.75)) drop-shadow(0 0 22px rgba(0,244,200,.18))}
   .h1{font-size:clamp(34px,4.4vw,56px);line-height:1.02;letter-spacing:.02em;text-transform:uppercase}
   .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -272,6 +296,10 @@ const rapidBundles = rapid[0]?.bundles ?? [];
     .hero{padding:20px 18px;gap:18px}
     .hero-art{min-height:0;justify-content:center}
     .door{width:62%;max-width:240px}
+    .hero-art.prize{min-height:210px}
+    .hero-art.prize .door{width:70%;max-width:260px}
+    .prize-img{width:min(86%,320px);max-height:230px}
+    .feat-tag{font-size:12px;padding:6px 9px}
     .h1{font-size:clamp(30px,9vw,40px)}
     /* Price and ticket cap side by side, the countdown gets its own full-width row. */
     .stats{grid-template-columns:1fr 1fr;gap:8px}
