@@ -410,7 +410,9 @@ class AdminController extends Controller
             'draws' => Competition::query()->whereIn('status', ['live', 'closed', 'drawn'])->withCount(['tickets', 'tickets as valid_tickets_count' => fn ($q) => $q->where('is_valid', true)])
                 ->with('draw.winningTicket.user')->orderBy('draw_at')->get()
                 ->map(fn ($c) => ['id' => $c->id, 'slug' => $c->slug, 'title' => $c->title, 'type' => $c->type, 'status' => $c->status, 'draw_at' => $c->draw_at?->toIso8601String(), 'closes_at' => $c->closes_at?->toIso8601String(), 'entries' => $c->tickets_count, 'valid_entries' => $c->valid_tickets_count, 'method' => $c->draw_method,
-                    'draw' => $c->draw ? Present::draw($c->draw) + ['redraw_round' => $c->draw->redraw_round, 'unawarded' => (bool) $c->draw->unawarded] : null,
+                    'draw' => $c->draw ? Present::draw($c->draw, true) + ['redraw_round' => $c->draw->redraw_round, 'unawarded' => (bool) $c->draw->unawarded,
+                        // Reveal hold: sealed until revealed on the live draw, announced shortly after (or at the fallback time).
+                        'revealed_at' => $c->draw->revealed_at?->toIso8601String(), 'announced_at' => $c->draw->announced_at?->toIso8601String(), 'announce_after' => $c->draw->announce_after?->toIso8601String()] : null,
                     // Main-draw winners, newest first (a redraw adds a new one; the forfeited one stays on record).
                     'claims' => PrizeClaim::query()->with('user')->where('competition_id', $c->id)->where('source', 'main')->latest('id')->get()->map(fn ($pc) => $this->claimForfeitRow($pc))->all(),
                 ]),
@@ -419,7 +421,7 @@ class AdminController extends Controller
 
     public function prepareDraw(Competition $competition, DrawService $draws)
     {
-        return ['draw' => Present::draw($draws->prepare($competition))];
+        return ['draw' => Present::draw($draws->prepare($competition), true)];
     }
 
     /** Link to the stream/video of a completed draw (shown on results and community pages). */
@@ -432,7 +434,29 @@ class AdminController extends Controller
         }
         $draw->update(['replay_url' => $data['replay_url'] ?: null]);
 
-        return ['draw' => Present::draw($draw->fresh())];
+        return ['draw' => Present::draw($draw->fresh(), true)];
+    }
+
+    /** "Reveal winner" on the live draw: the stream screen shows the winner now, the announcement follows shortly after. */
+    public function revealDraw(Competition $competition, \App\Services\VerityBridge $verity)
+    {
+        if (! $verity->reveal($competition)) {
+            throw ValidationException::withMessages(['draw' => 'There is no drawn winner to reveal yet.']);
+        }
+        \Illuminate\Support\Facades\Cache::forget("live-draw:{$competition->id}");
+
+        return ['draw' => Present::draw($competition->fresh()->draw, true)];
+    }
+
+    /** "Announce now": email the winner, open their claim and show the result on the site straight away. */
+    public function announceDraw(Competition $competition, \App\Services\VerityBridge $verity)
+    {
+        if (! $verity->announce($competition)) {
+            throw ValidationException::withMessages(['draw' => 'There is no drawn winner to announce yet.']);
+        }
+        \Illuminate\Support\Facades\Cache::forget("live-draw:{$competition->id}");
+
+        return ['draw' => Present::draw($competition->fresh()->draw, true)];
     }
 
     public function runDraw(Competition $competition, DrawService $draws)
@@ -443,7 +467,7 @@ class AdminController extends Controller
             throw ValidationException::withMessages(['draw' => $e->getMessage()]);
         }
 
-        return ['draw' => Present::draw($draw->fresh()), 'status' => $draws->status($competition->fresh())];
+        return ['draw' => Present::draw($draw->fresh(), true), 'status' => $draws->status($competition->fresh())];
     }
 
     /** Ask for a main-draw winner to be forfeited (with or without a redraw). A second admin must approve it. */
@@ -503,7 +527,7 @@ class AdminController extends Controller
     {
         $status = $draws->status($competition);
 
-        return ['status' => $status, 'draw' => $competition->fresh()->draw ? Present::draw($competition->fresh()->draw) : null];
+        return ['status' => $status, 'draw' => $competition->fresh()->draw ? Present::draw($competition->fresh()->draw, true) : null];
     }
 
     // ---------- Orders, players, wallet ----------

@@ -91,6 +91,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/competitions/{competition}/draw/run', [AdminController::class, 'runDraw']);
         Route::get('/competitions/{competition}/draw/status', [AdminController::class, 'drawStatus']);
         Route::post('/competitions/{competition}/draw/replay', [AdminController::class, 'setReplay']);
+        Route::post('/competitions/{competition}/draw/reveal', [AdminController::class, 'revealDraw']);
+        Route::post('/competitions/{competition}/draw/announce', [AdminController::class, 'announceDraw']);
         // Forfeit / redraw a main-draw winner: requested by one admin, approved by another.
         Route::post('/claims/{claim}/forfeit', [AdminController::class, 'requestForfeit']);
         Route::post('/claims/{claim}/forfeit/approve', [AdminController::class, 'approveForfeit']);

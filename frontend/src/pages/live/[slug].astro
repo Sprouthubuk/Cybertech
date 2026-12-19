@@ -131,6 +131,12 @@ const site = (import.meta.env.PUBLIC_SITE_URL as string | undefined) ?? Astro.ur
       const left = s.seconds_to_round ?? null;
       big.textContent = left !== null && left > 0 ? `DRAWING IN ${fmt(left)}` : 'DRAWING NOW';
       sub.textContent = `${s.valid_entries.toLocaleString('en-GB')} valid entries · the winner comes from ${s.beacon_round ? `drand round ${s.beacon_round}` : 'the next drand round'}, a public random number nobody knows yet`;
+    } else if (s.phase === 'sealed') {
+      // Drawn already, but held back until an admin presses "Reveal winner" during the live draw.
+      spin(true); vaultTo('spin', true);
+      kicker.textContent = 'ENTRIES LOCKED · WINNER DRAWN';
+      big.textContent = 'REVEAL COMING UP';
+      sub.textContent = `${s.valid_entries.toLocaleString('en-GB')} valid entries · the winning ticket has been drawn${s.beacon_round ? ` from drand round ${s.beacon_round}` : ''} and stays sealed until the live reveal`;
     } else if (s.phase === 'drawn' && s.winner) {
       kicker.textContent = 'VAULT BREACHED';
       big.textContent = 'WINNING TICKET';

@@ -39,6 +39,7 @@ class AdminPermissions
         'POST competitions/{competition}/instant-wins' => 'drops',
         'POST competitions/{competition}/postal-entry' => 'postal',
         'POST competitions/{competition}/draw/prepare' => 'draws', 'POST competitions/{competition}/draw/run' => 'draws', 'POST competitions/{competition}/draw/replay' => 'draws',
+        'POST competitions/{competition}/draw/reveal' => 'draws', 'POST competitions/{competition}/draw/announce' => 'draws',
         'POST claims/{claim}/forfeit' => 'draws', 'POST claims/{claim}/forfeit/approve' => 'draws', 'DELETE claims/{claim}/forfeit' => 'draws',
         'POST players/{user}/wallet' => 'players.manage', 'POST players/{user}/suspend' => 'players.manage',
         'PUT claims/{claim}' => 'claims', 'POST claims/{claim}/photo' => 'claims', 'GET claims/{claim}/id-document' => 'claims.id', 'DELETE claims/{claim}/id-document' => 'claims.id',

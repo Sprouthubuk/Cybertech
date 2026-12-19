@@ -191,6 +191,8 @@ class VerityBridge
     public function liveDraw(Competition $c, string $reason): array
     {
         $ref = $this->ensurePublished($c);
+        // Drawn by hand during the stream: the winner goes on screen as soon as the round is out.
+        Draw::query()->where('competition_id', $c->id)->whereNull('drawn_at')->update(['reveal_on_draw' => true]);
         $v = Verity::competition($ref);
         try {
             if (in_array($v->status, ['live', 'scheduled'], true)) {
@@ -261,10 +263,81 @@ class VerityBridge
             ])->save();
             $c->forceFill(['status' => 'drawn'])->save();
 
-            if ($ticket && $c->type !== null) {
-                $this->openMainClaim($c, $ticket, (int) $v->entries_count);
+            // The win is held until it has been revealed on the live draw (see reveal(), announce(), announceDue()).
+            if (! $ticket) {
+                $draw->forceFill(['revealed_at' => now(), 'announced_at' => now()])->save(); // no winner to hold back
+            } elseif ($draw->reveal_on_draw) {
+                $draw->forceFill(['revealed_at' => now(), 'announce_after' => now()->addSeconds(self::REVEAL_DELAY_SECONDS)])->save();
+            } else {
+                $from = $c->draw_at && $c->draw_at->gt($draw->drawn_at) ? $c->draw_at : $draw->drawn_at;
+                $draw->forceFill(['announce_after' => $from->copy()->addHours(self::FALLBACK_HOURS)])->save();
             }
         });
+    }
+
+    /** After the reveal on the stream, the email, claim and site pages follow this much later (stream delay). */
+    public const REVEAL_DELAY_SECONDS = 120;
+
+    /** If nobody reveals a draw, it is announced this long after its scheduled draw time. */
+    public const FALLBACK_HOURS = 3;
+
+    /**
+     * "Reveal winner" during the live draw: the stream screen shows the winner now; the email, the claim and the
+     * site's pages follow shortly after (announceDue). Returns false when there is nothing sealed to reveal.
+     */
+    public function reveal(Competition $c): bool
+    {
+        return DB::transaction(function () use ($c) {
+            $draw = Draw::query()->where('competition_id', $c->id)->lockForUpdate()->first();
+            if (! $draw || ! $draw->drawn_at || $draw->redraw_round) {
+                return false;
+            }
+            if ($draw->isAnnounced() || $draw->revealed_at) {
+                return true;
+            }
+            $draw->forceFill(['revealed_at' => now(), 'announce_after' => now()->addSeconds(self::REVEAL_DELAY_SECONDS)])->save();
+
+            return true;
+        });
+    }
+
+    /**
+     * Announce a drawn winner: open their claim, email them, tell Omnisend, and show the result on the site.
+     * Happens once per winner however often it is called. Returns false when there is nothing drawn to announce.
+     */
+    public function announce(Competition $c): bool
+    {
+        return DB::transaction(function () use ($c) {
+            $draw = Draw::query()->where('competition_id', $c->id)->lockForUpdate()->first();
+            if (! $draw || ! $draw->drawn_at || $draw->redraw_round) {
+                return false;
+            }
+            if ($draw->announced_at) {
+                return true;
+            }
+            $draw->forceFill(['revealed_at' => $draw->revealed_at ?? now(), 'announced_at' => now()])->save();
+            $ticket = $draw->winning_ticket_id && ! $draw->unawarded ? Ticket::query()->find($draw->winning_ticket_id) : null;
+            if ($ticket) {
+                $this->openMainClaim(Competition::query()->findOrFail($c->id), $ticket, (int) $draw->entries_count);
+            }
+
+            return true;
+        });
+    }
+
+    /** Announce every draw whose hold has ended (scheduler, every minute). Returns how many were announced. */
+    public function announceDue(): int
+    {
+        $n = 0;
+        Draw::query()->whereNotNull('drawn_at')->whereNull('announced_at')->whereNull('redraw_round')
+            ->whereNotNull('announce_after')->where('announce_after', '<=', now())->with('competition')->get()
+            ->each(function (Draw $d) use (&$n) {
+                if ($d->competition && $this->announce($d->competition)) {
+                    $n++;
+                }
+            });
+
+        return $n;
     }
 
     /** A redraw (protocol R2) picked a replacement winner: point the site's draw at them and open their claim. */
@@ -276,8 +349,11 @@ class VerityBridge
             return;
         }
         DB::transaction(function () use ($c, $ticket, $w) {
-            Draw::query()->where('competition_id', $c->id)->update(['winning_ticket_id' => $ticket->id, 'redraw_round' => null]);
-            $this->openMainClaim($c, $ticket, (int) $w->competition->entries_count);
+            // The replacement winner is held like any other: revealed by an admin, or announced at the fallback time.
+            Draw::query()->where('competition_id', $c->id)->update([
+                'winning_ticket_id' => $ticket->id, 'redraw_round' => null, 'reveal_on_draw' => false,
+                'revealed_at' => null, 'announced_at' => null, 'announce_after' => now()->addHours(self::FALLBACK_HOURS),
+            ]);
         });
     }
 
@@ -330,7 +406,8 @@ class VerityBridge
         $phase = match (true) {
             (bool) $d?->unawarded => 'unawarded',
             (bool) $d?->redraw_round => 'redraw',
-            (bool) $d?->drawn_at => 'drawn',
+            (bool) $d?->drawn_at && $d->isRevealed() => 'drawn',
+            (bool) $d?->drawn_at => 'sealed', // drawn, waiting to be revealed on the live draw
             in_array($status['status'] ?? null, ['closed', 'drawing'], true) => 'drawing',
             $c->status === 'live' && $c->closes_at && $c->closes_at->isFuture() => 'open',
             default => 'closing',

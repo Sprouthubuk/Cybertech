@@ -6,6 +6,8 @@ use RaffleLabs\Verity\Facades\Verity;
 // Server cron: * * * * * cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1
 Schedule::command('ctv:close-competitions')->everyMinute()->withoutOverlapping();
 Schedule::command('ctv:expire-orders')->everyFiveMinutes()->withoutOverlapping();
+// Main-draw winners are announced once revealed on the live draw (or at the fallback time).
+Schedule::command('ctv:announce-draws')->everyMinute()->withoutOverlapping();
 // Housekeeping: drop expired sign-in tokens and old password-reset links.
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::command('auth:clear-resets')->daily();

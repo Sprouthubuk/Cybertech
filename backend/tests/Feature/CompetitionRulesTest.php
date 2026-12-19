@@ -286,6 +286,9 @@ class CompetitionRulesTest extends TestCase
         $this->assertSame('drawn', $c->status);
         $this->assertSame(hash('sha256', hex2bin($c->draw->seed)) === $c->draw->seed_hash || hash('sha256', $c->draw->seed) === $c->draw->seed_hash, true, 'revealed seed matches the commitment');
         $this->assertSame($u->id, $c->draw->winningTicket->user_id);
+        // The winner's claim opens when the win is announced, not at the draw.
+        $this->assertSame(0, PrizeClaim::query()->where('competition_id', $c->id)->where('source', 'main')->count());
+        $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/announce")->assertOk();
         $this->assertSame(1, PrizeClaim::query()->where('competition_id', $c->id)->where('source', 'main')->count());
         $this->actingAs($admin)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertStatus(422); // only once
 

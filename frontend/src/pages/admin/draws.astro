@@ -9,16 +9,20 @@ const r = await adminAction(Astro, async (f) => {
   if (f.action === 'replay') { await A(`/competitions/${f.id}/draw/replay`, { method: 'POST', body: { replay_url: f.replay_url || null } }); return f.replay_url ? 'Replay link saved.' : 'Replay link removed.'; }
   if (f.action === 'prepare') { await A(`/competitions/${f.id}/draw/prepare`, { method: 'POST' }); return 'Published to Verity: the seed fingerprint is now public.'; }
   if (f.action === 'status') { const st = await A(`/competitions/${f.id}/draw/status`); return st.draw?.drawn_at ? `Winner: ${st.draw.winner} · ticket #${st.draw.winning_number} · ${st.draw.winning_code}` : `Waiting for drand round ${st.status?.beacon_round ?? ''} (about ${st.status?.seconds_to_round ?? 0}s).`; }
+  if (f.action === 'reveal') { await A(`/competitions/${f.id}/draw/reveal`, { method: 'POST' }); return 'Revealed. The stream screen is showing the winner now. Their email, their claim and the results pages follow in about 2 to 3 minutes.'; }
+  if (f.action === 'announce') { await A(`/competitions/${f.id}/draw/announce`, { method: 'POST' }); return 'Announced. The winner has been emailed, their claim is open and the result is on the site.'; }
   if (f.action === 'forfeit') { await A(`/claims/${f.claim}/forfeit`, { method: 'POST', body: { mode: f.mode, reason: f.reason } }); return 'Request recorded. A second admin now has to approve it on this page.'; }
   if (f.action === 'approve') { const res = await A(`/claims/${f.claim}/forfeit/approve`, { method: 'POST' }); return res.redraw ? `Approved. The redraw is tied to ${res.redraw_round ? `drand round ${res.redraw_round}` : 'the next drand round'} and runs automatically in about a minute.` : 'Approved. The prize is left unawarded (no redraw) and this is recorded on the verify page.'; }
   if (f.action === 'cancel') { await A(`/claims/${f.claim}/forfeit`, { method: 'DELETE' }); return 'Request cancelled.'; }
   const res = await A(`/competitions/${f.id}/draw/run`, { method: 'POST' });
-  if (res.draw?.drawn_at) return `Winner: ${res.draw.winner} · ticket #${res.draw.winning_number} · ${res.draw.winning_code}`;
-  return `Entries closed. The winner is drawn from drand round ${res.status?.beacon_round ?? ''} in about ${res.status?.seconds_to_round ?? 60} seconds. Keep the stream screen up: it reveals the winner automatically.`;
+  if (res.draw?.drawn_at) return `Winner: ${res.draw.winner} · ticket #${res.draw.winning_number} · ${res.draw.winning_code}. The stream screen is revealing it now; the winner's email and the results pages follow in about 2 to 3 minutes.`;
+  return `Entries closed. The winner is drawn from drand round ${res.status?.beacon_round ?? ''} in about ${res.status?.seconds_to_round ?? 60} seconds. Keep the stream screen up: it reveals the winner automatically. The winner's email and the results pages follow 2 to 3 minutes later.`;
 });
 const { draws } = await A('/draws');
 // A draw or redraw is waiting on its drand round: refresh until it's in.
 const waiting = draws.some((d: any) => (d.draw?.beacon_round && !d.draw?.drawn_at) || d.draw?.redraw_round);
+// Drawn, with a winner, but not announced yet: sealed until "Reveal winner" (or the fallback time).
+const held = (d: any) => !!d.draw?.drawn_at && !d.draw.announced_at && !d.draw.unawarded && !d.draw.redraw_round && d.draw.winning_number != null;
 const statusLabel: Record<string, string> = { live: 'ON SALE', closed: 'CLOSED', drawn: 'DRAWN' };
 ---
 <Admin title="Draw room" active="draws">
@@ -28,8 +32,10 @@ const statusLabel: Record<string, string> = { live: 'ON SALE', closed: 'CLOSED',
     <b class="d" style="font-size:16px">HOW LIVE DRAWS WORK (RAFFLELABS VERITY)</b>
     <ol class="mut steps">
       <li>Before going live, open the drop's <b>Stream screen</b> and add it to OBS as a Browser Source (1920×1080). It counts down to the close.</li>
-      <li>At the closing time Verity locks the entries and ties the draw to a public drand random number about a minute away. To draw earlier on stream, press <b>Run live draw</b>: entries lock now.</li>
-      <li>The stream screen spins and stops on the winning ticket as soon as that number is out. Nobody, admins included, can know or change the result before then.</li>
+      <li>At the closing time Verity locks the entries and draws the winner from a public drand random number about a minute later. Nobody, admins included, can know or change the result before then.</li>
+      <li>The result is then <b>sealed</b>: the winner is not emailed and does not appear anywhere on the site, and the stream screen shows "Reveal coming up". When you are ready on the live draw, press <b>Reveal winner</b>: the stream screen spins and stops on the winning ticket. The winner's email, their claim and the results pages follow 2 to 3 minutes later, so the stream is first.</li>
+      <li>If nobody presses Reveal, the winner is announced automatically 3 hours after the scheduled draw time. <b>Announce now</b> does it immediately without the stream. To draw before the closing time on stream, press <b>Run live draw</b>: entries lock now and the screen reveals the winner by itself.</li>
+      <li>The public Verity verify page shows the draw record as soon as the draw has run. That is the fair-play record and is never held back.</li>
       <li>Every result has a public verify page. If a winner can't claim, one admin requests a <b>forfeit or redraw</b> and a second admin approves it; the redraw uses a new future drand number.</li>
     </ol>
   </div>
@@ -47,6 +53,8 @@ const statusLabel: Record<string, string> = { live: 'ON SALE', closed: 'CLOSED',
           {!d.draw && <form method="post"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="prepare">PUBLISH TO VERITY</button></form>}
           {d.draw && !d.draw.drawn_at && !d.draw.beacon_round && <form method="post" onsubmit="return confirm('Lock entries and draw live now? The winner comes from the next drand round, about a minute away. This cannot be undone.')"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bp" name="action" value="run" disabled={!d.valid_entries}>RUN LIVE DRAW</button></form>}
           {d.draw && !d.draw.drawn_at && d.draw.beacon_round && <form method="post"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="status">CHECK RESULT</button></form>}
+          {held(d) && !d.draw.revealed_at && <form method="post" onsubmit="return confirm('Reveal the winner on the stream screen now? Their email and the results pages follow 2 to 3 minutes later.')"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bp" name="action" value="reveal">REVEAL WINNER</button></form>}
+          {held(d) && <form method="post" onsubmit="return confirm('Announce now? The winner is emailed straight away and the result goes on the site, whether or not it has been shown on the stream.')"><input type="hidden" name="id" value={d.id} /><button class="btn btn-sm bo" name="action" value="announce">ANNOUNCE NOW</button></form>}
         </div>
       </div>
       <div class="kv">
@@ -55,6 +63,7 @@ const statusLabel: Record<string, string> = { live: 'ON SALE', closed: 'CLOSED',
         <span class="lbl">DRAND ROUND</span><span>{d.draw?.beacon_round ? `#${d.draw.beacon_round}` : 'Chosen when entries lock'}{d.draw?.redraw_round && <span class="gold"> · redraw on #{d.draw.redraw_round}</span>}</span>
         <span class="lbl">RESULT</span>
         <span>{d.draw?.unawarded ? <span class="bad">Prize not awarded (forfeited, no redraw)</span> : d.draw?.redraw_round ? <span class="gold">Redraw pending</span> : d.draw?.drawn_at ? <span class="ok">{d.draw.winner} · ticket #{String(d.draw.winning_number).padStart(4, '0')} · <span class="code">{d.draw.winning_code}</span></span> : <span class="mut">Not drawn yet</span>}</span>
+        {held(d) && <><span class="lbl">ANNOUNCEMENT</span><span class="gold">{d.draw.revealed_at ? 'Revealed on the stream screen.' : 'Sealed: not shown to players or on the stream screen yet.'} {d.draw.announce_after ? `The winner is emailed and the result published automatically at about ${dateTime(d.draw.announce_after)}.` : ''}</span></>}
       </div>
       {d.claims?.length > 0 && (
         <div class="stack" style="gap:8px">

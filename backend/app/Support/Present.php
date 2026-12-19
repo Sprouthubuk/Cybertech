@@ -33,7 +33,8 @@ class Present
             'sold' => $sold,
             'percent' => $c->max_tickets ? (int) floor($sold / $c->max_tickets * 100) : null,
             'bundles' => self::bundles($c),
-            'status' => $c->status,
+            // A drawn drop reads as closed until its winner has been announced.
+            'status' => $c->status === 'drawn' && $c->draw && ! $c->draw->isAnnounced() ? 'closed' : $c->status,
             'opens_at' => $c->opens_at?->toIso8601String(),
             'earliest_close_at' => $c->earliestCloseAt()?->toIso8601String(),
             'opens_for_you_at' => $opensFor?->toIso8601String(),
@@ -106,17 +107,20 @@ class Present
         return $u->username ?: (explode(' ', $u->name)[0].' '.mb_substr(explode(' ', $u->name)[1] ?? '', 0, 1));
     }
 
-    public static function draw($d): array
+    /** A draw as the public sees it: nothing of the result until the winner has been announced. $staff sees it all. */
+    public static function draw($d, bool $staff = false): array
     {
+        $shown = $d->drawn_at && ($staff || $d->isAnnounced());
+
         return [
             'competition_id' => $d->competition_id,
             'seed_hash' => $d->seed_hash,
-            'seed' => $d->drawn_at ? $d->seed : null,
+            'seed' => $shown ? $d->seed : null,
             'entries' => $d->entries_count,
-            'drawn_at' => $d->drawn_at?->toIso8601String(),
-            'winning_code' => $d->drawn_at ? $d->winningTicket?->code : null,
-            'winning_number' => $d->drawn_at ? $d->winningTicket?->number : null,
-            'winner' => $d->drawn_at ? self::handle($d->winningTicket?->user) : null,
+            'drawn_at' => $shown ? $d->drawn_at->toIso8601String() : null,
+            'winning_code' => $shown ? $d->winningTicket?->code : null,
+            'winning_number' => $shown ? $d->winningTicket?->number : null,
+            'winner' => $shown ? self::handle($d->winningTicket?->user) : null,
             'replay_url' => $d->replay_url,
             // RaffleLabs Verity: the drop's reference, its drand round and the public verification page.
             'verity_ref' => $d->competition?->verity_ref,

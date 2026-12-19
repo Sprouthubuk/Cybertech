@@ -74,6 +74,8 @@ class CashflowsGateway implements PaymentGateway
         $job = $order->gateway_job_ref;
         if (! $job) return null;
         $pay = $returnParams['paymentref'] ?? $order->gateway_payment_ref;
+        // The payment reference can come from a return URL or a notification: only a well-formed one goes into a request.
+        if (! is_string($pay) || preg_match('/^[A-Za-z0-9_-]{1,64}$/', $pay) !== 1) $pay = null;
 
         // With a payment reference, read that payment; otherwise read the job and look for a paid payment.
         $res = $pay

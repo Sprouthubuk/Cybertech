@@ -138,6 +138,7 @@ class PublicController extends Controller
     public function results()
     {
         $drawn = Competition::query()->with(['draw.winningTicket.user', 'draw.competition'])->whereHas('draw', fn ($q) => $q->whereNotNull('drawn_at'))->get()
+            ->filter(fn ($c) => $c->draw->isAnnounced()) // sealed until the winner has been announced
             ->sortByDesc(fn ($c) => $c->draw->drawn_at)->values()
             ->map(fn ($c) => ['competition' => ['title' => $c->title, 'slug' => $c->slug, 'type' => $c->type, 'image_url' => $c->image_url, 'max_tickets' => $c->max_tickets], 'draw' => Present::draw($c->draw)]);
         $upcoming = Competition::query()->where('status', 'live')->whereNotNull('draw_at')->orderBy('draw_at')->with('draw')->get()
@@ -172,7 +173,9 @@ class PublicController extends Controller
         }
 
         $draw = $t->competition->draw;
-        $isWinner = $draw && $draw->drawn_at && $draw->winning_ticket_id === $t->id;
+        // The result is only given once the winner has been announced (the Verity verify page is the public record).
+        $drawn = $draw && $draw->isAnnounced();
+        $isWinner = $drawn && ! $draw->unawarded && $draw->winning_ticket_id === $t->id;
 
         return [
             'found' => true,
@@ -183,11 +186,11 @@ class PublicController extends Controller
             'is_valid' => $t->is_valid,
             'issued_at' => $t->created_at->toIso8601String(),
             'instant_win' => $t->revealed_at && $t->instantWin ? $t->instantWin->prize_name : null,
-            'draw_status' => $draw?->drawn_at ? ($isWinner ? 'winner' : 'not_drawn_winner') : 'pending',
+            'draw_status' => $drawn ? ($isWinner ? 'winner' : 'not_drawn_winner') : 'pending',
             // Re-check the whole draw (seed, drand round, entries, winner) on the Verity verify page.
             'verity_ref' => $t->competition->verity_ref,
             'verify_url' => VerityBridge::verifyUrl($t->competition->verity_ref),
-            'check' => $draw?->drawn_at ? [
+            'check' => $drawn ? [
                 'seed' => $draw->seed,
                 'seed_hash' => $draw->seed_hash,
                 'entries' => $draw->entries_count,
@@ -235,7 +238,7 @@ class PublicController extends Controller
             'stats' => [
                 'prizes_won' => PrizeClaim::query()->count() + InstantWin::query()->whereNotNull('ticket_id')->where('prize_type', 'credit')->count(),
                 'credit_paid_pence' => (int) InstantWin::query()->whereNotNull('ticket_id')->where('prize_type', 'credit')->sum('value_pence'),
-                'draws_completed' => Draw::query()->whereNotNull('drawn_at')->count(),
+                'draws_completed' => Draw::query()->whereNotNull('drawn_at')->where(fn ($q) => $q->whereNotNull('announced_at')->orWhere('unawarded', true))->count(),
             ],
         ];
     }

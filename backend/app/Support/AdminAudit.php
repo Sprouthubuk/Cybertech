@@ -14,6 +14,7 @@ class AdminAudit
         'DELETE competitions/{competition}' => 'Deleted a drop', 'POST competitions/{competition}/instant-wins' => 'Added instant wins',
         'POST competitions/{competition}/postal-entry' => 'Added a postal entry', 'POST competitions/{competition}/draw/prepare' => 'Prepared a draw',
         'POST competitions/{competition}/draw/run' => 'Ran a draw', 'POST competitions/{competition}/draw/replay' => 'Set a draw replay link',
+        'POST competitions/{competition}/draw/reveal' => 'Revealed a draw winner', 'POST competitions/{competition}/draw/announce' => 'Announced a draw winner',
         'POST claims/{claim}/forfeit' => 'Requested a forfeit', 'POST claims/{claim}/forfeit/approve' => 'Approved a forfeit', 'DELETE claims/{claim}/forfeit' => 'Cancelled a forfeit',
         'POST players/{user}/wallet' => 'Adjusted a player\'s credit', 'POST players/{user}/suspend' => 'Suspended or restored a player',
         'PUT claims/{claim}' => 'Updated a prize claim', 'POST claims/{claim}/photo' => 'Reviewed a winner photo', 'GET claims/{claim}/id-document' => 'Viewed an ID document', 'DELETE claims/{claim}/id-document' => 'Deleted an ID document', 'POST staff/{user}/reset-two-factor' => 'Reset a staff member\'s two-factor sign-in',

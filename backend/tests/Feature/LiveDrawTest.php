@@ -51,6 +51,10 @@ class LiveDrawTest extends TestCase
         $this->assertSame($first->user->username, $live->json('data.winner.handle'));
         $this->assertArrayNotHasKey('email', $live->json('data.winner'));
 
+        // The claim opens once the winner is announced (here straight away, with "Announce now").
+        $this->assertSame(0, PrizeClaim::query()->where('competition_id', $c->id)->count());
+        $this->actingAs($admin1)->postJson("/api/admin/competitions/{$c->id}/draw/announce")->assertOk();
+
         // Forfeit + redraw: requested by admin 1, refused for admin 1, approved by admin 2.
         $claim = PrizeClaim::query()->where('competition_id', $c->id)->where('source', 'main')->firstOrFail();
         $this->actingAs($admin1)->postJson("/api/admin/claims/{$claim->id}/forfeit", ['mode' => 'redraw', 'reason' => 'short'])->assertStatus(422);
@@ -65,6 +69,10 @@ class LiveDrawTest extends TestCase
         $d = $c->fresh()->draw;
         $this->assertNull($d->redraw_round);
         $this->assertNotSame($first->id, $d->winning_ticket_id);
+        // The replacement winner is sealed until an admin reveals or announces them.
+        $this->getJson('/api/live/live-test')->assertJsonPath('data.phase', 'sealed')->assertJsonPath('data.winner', null);
+        $this->assertSame(1, PrizeClaim::query()->where('competition_id', $c->id)->where('source', 'main')->count());
+        $this->actingAs($admin2)->postJson("/api/admin/competitions/{$c->id}/draw/announce")->assertOk();
         $this->assertSame(2, PrizeClaim::query()->where('competition_id', $c->id)->where('source', 'main')->count());
         $this->getJson('/api/live/live-test')->assertJsonPath('data.phase', 'drawn')->assertJsonPath('data.winner.ticket', $d->winningTicket->number);
         $this->getJson('/api/verity/'.$c->fresh()->verity_ref)->assertOk();
@@ -80,6 +88,7 @@ class LiveDrawTest extends TestCase
         $admin1 = $this->player(); $admin1->forceFill(['is_admin' => true])->save();
         $admin2 = $this->player(); $admin2->forceFill(['is_admin' => true])->save();
         $this->actingAs($admin1)->postJson("/api/admin/competitions/{$c->id}/draw/run")->assertOk();
+        $this->actingAs($admin1)->postJson("/api/admin/competitions/{$c->id}/draw/announce")->assertOk();
         $claim = PrizeClaim::query()->where('competition_id', $c->id)->firstOrFail();
         $this->actingAs($admin1)->postJson("/api/admin/claims/{$claim->id}/forfeit", ['mode' => 'forfeit', 'reason' => 'Winner failed the age check'])->assertOk();
         $this->actingAs($admin2)->postJson("/api/admin/claims/{$claim->id}/forfeit/approve")->assertOk();
